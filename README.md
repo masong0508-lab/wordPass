@@ -17,7 +17,8 @@ Hindi tile IDs are pinned against the previously delivered ROM.
 
 For a local combined build, generate assets with
 `python3 experiments/cjk/gen_extended.py --include-greek --out native-packs`,
-prepare the real RU/UK packs following `docs/CYR-SOURCES.md`, and build with
+and prepare the real RU/UK packs following `docs/CYR-SOURCES.md`. Run `make clean`
+before switching ROM flavors, then build with
 `make WP_21_MAIN=1 CYR_EXTERNAL_DIR=sourced-preview CJK_ASSETS_DIR=native-packs`.
 The original 11-language build, 13/16/20-language configurations and standalone
 engineering preview remain available. The earlier build descriptions below
@@ -774,6 +775,9 @@ make
 
 Produces `wordPass.nds`. Run it in melonDS or DeSmuME, or on hardware with a
 flashcart.
+
+Run `make clean` before switching ROM flavors or changing
+`WP_EXPERIMENTAL_LOCKDOWN_RAMP` so every object uses the selected build flags.
 
 Without a local toolchain, the devkitPro Docker image works:
 

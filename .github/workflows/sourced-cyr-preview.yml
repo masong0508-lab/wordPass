@@ -44,6 +44,7 @@ on:
       - 'tools/check/cjk_records_test.c'
       - 'source/script_career.h'
       - 'tools/emu/test_cjk_integration.py'
+      - 'tools/emu/test_cjk_damaged_pack.py'
       - '.github/workflows/sourced-cyr-preview.yml'
   workflow_dispatch:
 
@@ -444,8 +445,12 @@ jobs:
           python3 tools/emu/test_integrated_languages.py wordPass.nds wordPass.elf existing-out
       - name: Eight native-script language gameplay and save regression
         run: python3 tools/emu/test_cjk_integration.py wordPass.nds wordPass.elf extended-out 21
+      - name: Damaged native payloads preserve a playable saved selection
+        run: python3 tools/emu/test_cjk_damaged_pack.py wordPass.nds wordPass.elf damaged-native-out
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: wordPass-21-language-screens
-          path: extended-out/*.png
+          path: |
+            extended-out/*.png
+            damaged-native-out/**/*.png

@@ -366,7 +366,11 @@ static void startSelectedGame(int mode,bool training,u32 seed)
         if(cjkEnter(idx-LANG_ZH_HANS,seed,mode==MODE_DAILY?G.dailySeed:0,training,S.fire,
                     settingsPersistent()?settingsCfgPath():NULL)){
             G.state=ST_CJK_PLAY;G.mode=mode;G.training=0;
-        }else setMsg("CJK PACK LOAD FAILED",180);
+        }else{
+            gameSetLanguage(LANG_EN);
+            settingsSave();
+            setMsg("LANGUAGE LOAD FAILED - ENGLISH",180);
+        }
         return;
     }
 #endif
@@ -983,6 +987,7 @@ int main(void)
         else
 #endif
         if (langAvailable(want) && langLoad(want)) S.language = (u8)langCur();
+        if (S.language!=want) settingsSave();
     }
     boardNewShelf(&G);
     refreshClock();

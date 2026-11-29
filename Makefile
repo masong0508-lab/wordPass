@@ -57,6 +57,13 @@ override WP_CYR_MAIN := 1
 ifeq ($(strip $(CJK_ASSETS_DIR)),)
 $(error WP_CJK_MAIN requires CJK_ASSETS_DIR with generated CJK packs)
 endif
+CJK_PACKS := 0.bin 1.bin 2.bin
+ifeq ($(WP_20_MAIN),1)
+CJK_PACKS += 3.bin 4.bin 5.bin 6.bin
+endif
+ifeq ($(WP_21_MAIN),1)
+CJK_PACKS += 7.bin
+endif
 CFLAGS += -DWP_CJK_MAIN
 endif
 ifeq ($(WP_CYR_MAIN),1)
@@ -137,6 +144,24 @@ export NITRO_FILES := $(CURDIR)/$(NITRO)
 endif
 
 $(BUILD):
+	@set -e; \
+	if [ "$(WP_CJK_MAIN)" = "1" ]; then \
+	    for pack in $(CJK_PACKS); do \
+	        source="$(CJK_ASSETS_DIR)/$$pack"; \
+	        if [ ! -f "$$source" ]; then \
+	            printf 'Missing required CJK pack: %s\n' "$$source" >&2; exit 1; \
+	        fi; \
+	    done; \
+	    mkdir -p "$(NITRO)"; \
+	    work=$$(mktemp -d "$(NITRO)/.cjk.XXXXXX"); \
+	    trap 'rm -rf "$$work"' EXIT; \
+	    mkdir "$$work/cjk"; \
+	    for pack in $(CJK_PACKS); do cp "$(CJK_ASSETS_DIR)/$$pack" "$$work/cjk/"; done; \
+	    rm -rf "$(NITRO)/cjk"; \
+	    mv "$$work/cjk" "$(NITRO)/cjk"; \
+	elif [ -n "$(strip $(NITRO))" ]; then \
+	    rm -rf "$(NITRO)/cjk"; \
+	fi
 	@mkdir -p $@
 	@if [ -n "$(strip $(NITRO))" ]; then rm -rf $(NITRO)/lang && mkdir -p $(NITRO)/lang && cp -r data/lang/. $(NITRO)/lang/ && rm -f $(NITRO)/lang/manifest.txt $(NITRO)/lang/NOTICE; fi
 	@if [ -n "$(strip $(NITRO))" ]; then python3 tools/lang/sanitize_retail.py $(NITRO)/lang; fi
@@ -145,7 +170,6 @@ $(BUILD):
 	        python3 tools/lang/install_cyr_preview.py --input-root "$(CYR_EXTERNAL_DIR)" --output-root "$(NITRO)/cyrpreview"; \
 	    else python3 tools/lang/build_preview.py $(NITRO)/cyrpreview; fi; \
 	else rm -rf $(NITRO)/cyrpreview; fi
-	@if [ "$(WP_CJK_MAIN)" = "1" ]; then rm -rf $(NITRO)/cjk; mkdir -p $(NITRO)/cjk; if [ "$(WP_20_MAIN)" = "1" ]; then cp "$(CJK_ASSETS_DIR)"/[0123456].bin $(NITRO)/cjk/; else cp "$(CJK_ASSETS_DIR)"/[012].bin $(NITRO)/cjk/; fi; else rm -rf $(NITRO)/cjk; fi
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
 # Regenerate the dictionary from a word list, marking COMMON words as the common tier:
@@ -170,6 +194,7 @@ variants:
 CHECK_SRC := tools/check/board_test.c tools/check/stubs.c source/board.c source/dict.c source/pools.c source/lang.c source/langload.c source/music.c source/songs.c source/guide.c source/font.c source/ui.c source/ui_strings.c
 LANG_SRC  := tools/check/lang_test.c tools/check/stubs.c source/dict.c source/pools.c
 check: check-lockdown-ramp
+	python3 tools/check/cjk_staging_test.py
 	@mkdir -p $(BUILD)
 	gcc -std=gnu11 -Wall -Wextra -Wshadow -I tools/check/stub -I source -DCFG_PATH='"$(BUILD)/settings_test.cfg"' \
 	    tools/check/settings_test.c source/settings.c -Wl,--wrap=rename,--wrap=fwrite,--wrap=remove -o $(BUILD)/settings_check

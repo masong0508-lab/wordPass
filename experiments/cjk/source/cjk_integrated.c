@@ -46,10 +46,26 @@ static uint32_t rd32(const unsigned char *b){return rd16(b)|((uint32_t)rd16(b+2)
 static uint32_t hash(const unsigned char *p,size_t n){
     uint32_t h=2166136261u;while(n--)h=(h^*p++)*16777619u;return h;
 }
+static bool probePack(FILE *f){
+    unsigned char header[16],chunk[256];
+    if(fread(header,1,sizeof header,f)!=sizeof header||memcmp(header,"CJK1",4))return false;
+    unsigned count=rd16(header+4),ng=rd16(header+6),nu=rd16(header+8);
+    if(!count||count>1024||!ng||ng>1024||nu!=UI_COUNT||rd16(header+10))return false;
+    size_t remaining=76u*count+34u*ng+30u*nu+950u;
+    if(remaining+sizeof header>65536)return false;
+    uint32_t checksum=2166136261u;
+    while(remaining){
+        size_t n=remaining<sizeof chunk?remaining:sizeof chunk;
+        if(fread(chunk,1,n,f)!=n)return false;
+        for(size_t j=0;j<n;j++)checksum=(checksum^chunk[j])*16777619u;
+        remaining-=n;
+    }
+    return checksum==rd32(header+12)&&fgetc(f)==EOF&&!ferror(f);
+}
 void cjkProbe(void){
     for(int i=0;i<CJ_LOCALE_COUNT;i++){
-        FILE *f=fopen(packPaths[i],"rb");char magic[4];
-        available[i]=f&&fread(magic,1,4,f)==4&&!memcmp(magic,"CJK1",4);
+        FILE *f=fopen(packPaths[i],"rb");
+        available[i]=f&&probePack(f);
         if(f)fclose(f);
     }
 }
@@ -308,10 +324,10 @@ bool cjkEnter(int locale,u32 initialSeed,int date,bool training,int difficulty,c
     cjkLeave();
     if(!cjkAvailable(locale))return false;
     FILE *f=fopen(packPaths[locale],"rb");
-    if(!f)return false;
-    if(fseek(f,0,SEEK_END)){fclose(f);return false;}
+    if(!f)goto bad;
+    if(fseek(f,0,SEEK_END)){fclose(f);goto bad;}
     long bytes=ftell(f);
-    if(bytes<16||bytes>65536||fseek(f,0,SEEK_SET)){fclose(f);return false;}
+    if(bytes<16||bytes>65536||fseek(f,0,SEEK_SET)){fclose(f);goto bad;}
     cjkPack=malloc((size_t)bytes);
     if(!cjkPack){fclose(f);return false;}
     bool loaded=fread(cjkPack,1,(size_t)bytes,f)==(size_t)bytes;fclose(f);
@@ -320,7 +336,7 @@ bool cjkEnter(int locale,u32 initialSeed,int date,bool training,int difficulty,c
     if(!count||count>1024||!ng||ng>1024||nu!=UI_COUNT||rd16(cjkPack+10)||
        16u+76u*count+34u*ng+30u*nu+950u!=(unsigned)bytes||
        hash(cjkPack+16,(size_t)bytes-16)!=rd32(cjkPack+12))goto bad;
-    words=calloc(count,sizeof *words);if(!words)goto bad;
+    words=calloc(count,sizeof *words);if(!words)goto unavailableMemory;
     for(unsigned i=0;i<count;i++){
         const unsigned char *r=cjkPack+16+76*i;
         unsigned n=r[12];if(n<2||n>CJ_MAX||r[13]||!memchr(r+14,0,31)||!memchr(r+45,0,31))goto bad;
@@ -349,6 +365,10 @@ bool cjkEnter(int locale,u32 initialSeed,int date,bool training,int difficulty,c
     cjkDailyRanked=daily&&!training&&scriptDailyCareerClaim(cfg,recordLanguage(),date);
     resetInput();cjkEpoch++;return true;
 bad:
+    // A definitive file failure must disable this chooser row until the
+    // next boot probe. A temporary allocation failure may be retried.
+    available[locale]=false;
+unavailableMemory:
     cjkLeave();return false;
 }
 bool cjkInput(u32 down,u32 held,u32 up,const touchPosition *t){

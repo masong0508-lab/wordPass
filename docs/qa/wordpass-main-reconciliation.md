@@ -58,6 +58,15 @@ glosses are retained unchanged under `experiments/cjk/recovered`.
   and subsequent shelves.
 - All ten independent non-Latin careers, torn-write recovery, Greek candidate
   migration, and historical Daily pool boundaries passed native tests.
+- Independent review compared the delivered and integrated ROM files directly:
+  no NitroFS files were removed, and all seven released vocabulary prefixes
+  remained byte-identical.
+- Review regressions reproduced and then repaired two failures: incomplete
+  native asset sets silently built, and a corrupt native pack remained selected.
+  Real Make staging tests now cover all three pack counts and copy failure.
+  Corrupt-payload and malformed-record emulator tests verify disabled choices,
+  persisted English fallback, and playable English after a power cycle.
+- The full native suite passed again after the stricter asset staging change.
 
 Final ROM hashes, exact build identity, packed counts, memory reports and emulator
 results belong to the delivered build's manifest. Native tests alone do not

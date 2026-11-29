@@ -55,7 +55,7 @@ def main():
         f"{n} seeds per language, player and shelf; baseline {summary['baseline']}.",
         "The baseline and candidate share the current clue-aware bot, packs and",
         "seed schedule. **These are bot-policy outcomes, not human clear rates.**",
-        "Shelves 14 and 19 are unchanged controls and must have identical full CSV rows.",
+        "Shelves 14 and 23 are unchanged controls and must have identical full CSV rows.",
         "",
         "| Language | Player | Baseline 14-23 clear rates | Staged 14-23 clear rates | Largest consecutive drop: baseline / staged |",
         "| --- | --- | --- | --- | --- |",

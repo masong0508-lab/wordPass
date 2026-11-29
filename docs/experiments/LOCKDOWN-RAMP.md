@@ -2,6 +2,8 @@
 
 The alternative ladder is retained in source and can be built with
 `make WP_EXPERIMENTAL_LOCKDOWN_RAMP=1`. Ordinary builds keep the published rules.
+Run `make clean` before enabling or disabling the switch so every object uses
+the selected rules.
 The previous two-seed-batch study did not establish a consistent improvement:
 the largest adjacent clear-rate drop worsened in 13 of 22 weak-bot comparisons.
 The original branch and its commits remain part of main's history.
