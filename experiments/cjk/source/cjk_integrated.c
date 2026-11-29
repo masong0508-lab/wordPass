@@ -25,12 +25,18 @@ unsigned cjkEpoch;
 static const char *const packPaths[CJ_LOCALE_COUNT]={"nitro:/cjk/0.bin","nitro:/cjk/1.bin","nitro:/cjk/2.bin",
 #ifdef WP_20_MAIN
     "nitro:/cjk/3.bin","nitro:/cjk/4.bin","nitro:/cjk/5.bin","nitro:/cjk/6.bin",
+#ifdef WP_21_MAIN
+    "nitro:/cjk/7.bin",
+#endif
 #endif
 };
 const char *cjkLocaleName(int locale){
     static const char *const names[CJ_LOCALE_COUNT]={"ZH-HANS","ZH-HANT","JAPANESE",
 #ifdef WP_20_MAIN
         "KOREAN","HINDI","INDONESIAN","TURKISH",
+#ifdef WP_21_MAIN
+        "GREEK",
+#endif
 #endif
     };
     return locale>=0&&locale<CJ_LOCALE_COUNT?names[locale]:"LANGUAGE";
@@ -125,6 +131,9 @@ static bool tileCodeOK(int locale,unsigned cp){
     if(locale==4)return cp>=0xe000&&cp<0xf000;
     if(locale==5)return cp>='a'&&cp<='z';
     if(locale==6)return (cp>='a'&&cp<='z')||cp==0xe7||cp==0x11f||cp==0x131||cp==0xf6||cp==0x15f||cp==0xfc||cp==0xe2||cp==0xee||cp==0xfb;
+#ifdef WP_21_MAIN
+    if(locale==7)return cp>=0x370&&cp<=0x3ff;
+#endif
 #else
     (void)locale;
 #endif
@@ -331,7 +340,7 @@ bool cjkEnter(int locale,u32 initialSeed,int date,bool training,int difficulty,c
         for(unsigned j=0;uiLabels[i][j];j++)if(glyphIndex(uiLabels[i][j])<0)goto bad;
     }
     ascii8=(const uint8_t (*)[10])(cjkPack+16+76*count+34*ng+30*nu);
-    lex.words=words;lex.count=(uint16_t)(locale<3?cjDailyVocabulary(count,date):count);
+    lex.words=words;lex.count=(uint16_t)cjDailyVocabularyForLocale((unsigned)locale,count,date);
     bool daily=date!=0;
     if(!cjStartMode(&cjkGame,&lex,initialSeed,training?CJ_FIRE_OFF:daily?CJ_FIRE_NORMAL:difficulty,1,0))goto bad;
     lang=locale;dailyMode=daily;dailyDate=date;recordPath=cfg;recorded=false;

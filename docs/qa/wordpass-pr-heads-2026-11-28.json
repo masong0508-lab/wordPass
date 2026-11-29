@@ -1,0 +1,322 @@
+[
+  {
+    "number": 30,
+    "title": "Reduce the Lockdown IV difficulty cliff with an extended staged fire ramp",
+    "head": "feat/lockdown-gradual-ramp-20261122",
+    "head_sha": "a86857de960c8890caf160a3c36dcd01558eae92",
+    "base": "main",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/30"
+  },
+  {
+    "number": 57,
+    "title": "Make wordPass teach its gameplay with a replayable guided practice shelf",
+    "head": "feat/wordpass-guided-practice-20261126",
+    "head_sha": "7d4a200b3d018ebc8b230579aceba3f802b37997",
+    "base": "main",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/57"
+  },
+  {
+    "number": 58,
+    "title": "Teach Russian and Ukrainian gameplay with a playable four-stage tutorial",
+    "head": "feat/wordpass-cyr-playable-tutorial-20261126",
+    "head_sha": "4d2086e3af858b225d32b38bb790c519875522d2",
+    "base": "feat/wordpass-guided-practice-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/58"
+  },
+  {
+    "number": 59,
+    "title": "Explain the playable tutorial and catch title regressions early",
+    "head": "qa/wordpass-fast-onboarding-gate-20261126",
+    "head_sha": "e629e9dda1644f492765b9822df87deff7b42d7b",
+    "base": "feat/wordpass-cyr-playable-tutorial-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/59"
+  },
+  {
+    "number": 60,
+    "title": "Explain incorrect tutorial peels with localized live feedback",
+    "head": "fix/wordpass-tutorial-feedback-20261126",
+    "head_sha": "9b4af1a6b55933fd87fb55d9eaa61a9b8fbb29ce",
+    "base": "qa/wordpass-fast-onboarding-gate-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/60"
+  },
+  {
+    "number": 61,
+    "title": "Give Russian and Ukrainian tutorials stage-specific corrective coaching",
+    "head": "fix/wordpass-ru-uk-tutorial-coaching-20261126",
+    "head_sha": "1b2014efd77689466f2dcbbfd450d67e8a2b9e29",
+    "base": "fix/wordpass-tutorial-feedback-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/61"
+  },
+  {
+    "number": 62,
+    "title": "Expand Russian and Ukrainian long-password coverage across all 40 themes",
+    "head": "draft/wordpass-long-password-coverage-20261126",
+    "head_sha": "56bddcc02d7accd9df606b51136c329e61709836",
+    "base": "fix/wordpass-ru-uk-tutorial-coaching-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/62"
+  },
+  {
+    "number": 63,
+    "title": "Align Russian and Ukrainian tutorial hints with the numbered lesson",
+    "head": "fix/wordpass-tutorial-hint-route-20261126",
+    "head_sha": "647bb7b33b8e471ee817fcf4c6f6ae0cfac6df6b",
+    "base": "draft/wordpass-long-password-coverage-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/63"
+  },
+  {
+    "number": 64,
+    "title": "Make tutorial coaching react to the player's selected word in every language",
+    "head": "fix/wordpass-tutorial-action-coaching-20261126",
+    "head_sha": "35bfa108accbe494c5cfd40f24209bbc3e53716e",
+    "base": "fix/wordpass-tutorial-hint-route-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/64"
+  },
+  {
+    "number": 65,
+    "title": "Teach a logically forced password deduction instead of a secret arrow",
+    "head": "fix/wordpass-tutorial-real-deduction-20261126",
+    "head_sha": "b2f29e9c92f77c1f269233457fec1e39d5077f37",
+    "base": "fix/wordpass-tutorial-action-coaching-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/65"
+  },
+  {
+    "number": 66,
+    "title": "Teach real fire extinguishing before password deduction",
+    "head": "fix/wordpass-tutorial-fire-lesson-20261126",
+    "head_sha": "e490faf7a33f8c1a60c2ae1d84c38cf47fcb72ea",
+    "base": "fix/wordpass-tutorial-real-deduction-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/66"
+  },
+  {
+    "number": 67,
+    "title": "Let players finish the tutorial by solving real public clues",
+    "head": "feat/wordpass-independent-tutorial-20261126",
+    "head_sha": "85d40deda1f4711bf62b2552308fc14395b6ff36",
+    "base": "fix/wordpass-tutorial-fire-lesson-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/67"
+  },
+  {
+    "number": 68,
+    "title": "Make tutorial clue inspection and completion controls deliberate",
+    "head": "fix/wordpass-tutorial-touch-handoff-20261126",
+    "head_sha": "f0d9ca4638cebad6bf75c264d3078d8902b893d4",
+    "base": "feat/wordpass-independent-tutorial-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/68"
+  },
+  {
+    "number": 69,
+    "title": "Carry tutorial clue inspection into ordinary gameplay",
+    "head": "fix/wordpass-classic-clue-handoff-20261126",
+    "head_sha": "b4dc6fc4b698513b2a0c394669fbb28db040bdf3",
+    "base": "fix/wordpass-tutorial-touch-handoff-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/69"
+  },
+  {
+    "number": 70,
+    "title": "Make WordPass tutorial screen explain its live objective and deduction",
+    "head": "fix/wordpass-tutorial-screen-20261126",
+    "head_sha": "4ccbb159b41499e79b7c0c0b309ca31cd6dcbf9f",
+    "base": "fix/wordpass-classic-clue-handoff-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/70"
+  },
+  {
+    "number": 71,
+    "title": "Give the playable tutorial direct touch controls for assistance and practice",
+    "head": "feat/wordpass-tutorial-touch-controls-20261126",
+    "head_sha": "bfbfd0df919212b0e19173aa1cc17233b6c95ee2",
+    "base": "fix/wordpass-tutorial-screen-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/71"
+  },
+  {
+    "number": 72,
+    "title": "Integrate Russian and Ukrainian into WordPass's shared main menu and saved language selection",
+    "head": "feat/wordpass-integrated-ru-uk-20261126",
+    "head_sha": "3438ff6cafe9b728e119ebff561fd1c67410a566",
+    "base": "feat/wordpass-tutorial-touch-controls-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/72"
+  },
+  {
+    "number": 73,
+    "title": "Localize integrated options and connect Classic fire settings to Russian and Ukrainian",
+    "head": "fix/wordpass-integrated-options-20261126",
+    "head_sha": "b6a944f41f5ec072de7bbe8aab228f7ee76c45aa",
+    "base": "feat/wordpass-integrated-ru-uk-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/73"
+  },
+  {
+    "number": 74,
+    "title": "Integrate persistent Russian and Ukrainian Classic career records",
+    "head": "feat/wordpass-integrated-career-20261126",
+    "head_sha": "93835d211f815ec0ab45ec3f291ae2cbdf8c1b6d",
+    "base": "fix/wordpass-integrated-options-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/74"
+  },
+  {
+    "number": 75,
+    "title": "Restore integrated RAM headroom and add full Russian/Ukrainian game guides",
+    "head": "fix/wordpass-integrated-vram-guide-20261126",
+    "head_sha": "9b9968b927e7d1ca419d7343afcdab3454c07d81",
+    "base": "feat/wordpass-integrated-career-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/75"
+  },
+  {
+    "number": 76,
+    "title": "Add independent scored Daily attempts and dated records to the unified Russian/Ukrainian game",
+    "head": "feat/wordpass-integrated-daily-20261127",
+    "head_sha": "408491f3c55670765cea9776252c30216bf6cd88",
+    "base": "fix/wordpass-integrated-vram-guide-20261126",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/76"
+  },
+  {
+    "number": 77,
+    "title": "Give integrated Russian and Ukrainian Classic/Daily full touch actions and safer peels",
+    "head": "feat/wordpass-integrated-touch-play-20261127",
+    "head_sha": "daf23c6aba28a28d1e7fa43788fca2fe0cd9fdc8",
+    "base": "feat/wordpass-integrated-daily-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/77"
+  },
+  {
+    "number": 78,
+    "title": "Cache Russian and Ukrainian letter gems in LCDC VRAM and animate live feedback",
+    "head": "perf/wordpass-integrated-gem-cache-20261127",
+    "head_sha": "0defaef6c282951b708757859723b72078b0edb5",
+    "base": "feat/wordpass-integrated-touch-play-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/78"
+  },
+  {
+    "number": 79,
+    "title": "Complete touch-only Russian and Ukrainian tutorial lessons",
+    "head": "feat/wordpass-integrated-touch-tutorial-20261127",
+    "head_sha": "74efe762082ade97ba52d4aafe53d115a26daa32",
+    "base": "perf/wordpass-integrated-gem-cache-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/79"
+  },
+  {
+    "number": 80,
+    "title": "Make the full localized rules accessible by touch during play",
+    "head": "feat/wordpass-touch-rules-20261127",
+    "head_sha": "a973b3b0c7073951e9830ad6f17b6679e53bf0f2",
+    "base": "feat/wordpass-integrated-touch-tutorial-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/80"
+  },
+  {
+    "number": 81,
+    "title": "Explain live clue deduction in Russian and Ukrainian Classic and Daily",
+    "head": "feat/wordpass-live-clue-feedback-20261127",
+    "head_sha": "f4c63abacc5ced7c891a2fe877a19a703deb143d",
+    "base": "feat/wordpass-touch-rules-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/81"
+  },
+  {
+    "number": 82,
+    "title": "Show valid-word heat cost and explain short words and spent hints",
+    "head": "feat/wordpass-word-action-feedback-20261127",
+    "head_sha": "4fc18e22a000a70775fd3ba0a1a7a73cbddfaa5e",
+    "base": "feat/wordpass-live-clue-feedback-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/82"
+  },
+  {
+    "number": 83,
+    "title": "Make heat danger and password progress visible in the integrated DS HUD",
+    "head": "ui/wordpass-readable-meters-20261127",
+    "head_sha": "36757ef93e393140c18e0d11605e21a95f7a5187",
+    "base": "feat/wordpass-word-action-feedback-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/83"
+  },
+  {
+    "number": 84,
+    "title": "Improve integrated score readability and distinguish scored Daily from practice",
+    "head": "ui/wordpass-readable-score-mode-20261127",
+    "head_sha": "902b090a3d6d66fc0a11ed1ba78dfe326443d04c",
+    "base": "ui/wordpass-readable-meters-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/84"
+  },
+  {
+    "number": 85,
+    "title": "Add deliberate touch-accessible word recovery after a spent hint",
+    "head": "feat/wordpass-touch-recovery-20261127",
+    "head_sha": "9806b5314fd957ed1f1d9976e762b4047ee883f4",
+    "base": "ui/wordpass-readable-score-mode-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/85"
+  },
+  {
+    "number": 86,
+    "title": "Prioritize dangerous flames when finding a playable hint",
+    "head": "feat/wordpass-fire-priority-hints-20261127",
+    "head_sha": "3a070bbb047129739a39b14e26424c9a2a4b2d5e",
+    "base": "feat/wordpass-touch-recovery-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/86"
+  },
+  {
+    "number": 87,
+    "title": "Start Chinese and Japanese native-character WordPass practice ROM",
+    "head": "feat/wordpass-cjk-starter-20261127",
+    "head_sha": "b120fcb469ac28c930549dae27c9eefb9a56c06a",
+    "base": "feat/wordpass-touch-recovery-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/87"
+  },
+  {
+    "number": 88,
+    "title": "Expand CJK vocabulary and localize deduction gameplay",
+    "head": "feat/wordpass-cjk-native-ui-20261127",
+    "head_sha": "5f90ddd0c01aa7327b24324becc267a7bec2e471",
+    "base": "feat/wordpass-cjk-starter-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/88"
+  },
+  {
+    "number": 89,
+    "title": "Integrate Chinese and Japanese into WordPass's main 16-language selector",
+    "head": "feat/wordpass-16-language-integration-20261127",
+    "head_sha": "72fa4e782cd2cdf20e1848ac0649761a4c1bb884",
+    "base": "feat/wordpass-cjk-native-ui-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/89"
+  },
+  {
+    "number": 90,
+    "title": "Add safe word recovery to Chinese and Japanese gameplay",
+    "head": "feat/wordpass-16-language-recovery-20261127",
+    "head_sha": "1601cd1267fdec9a16ebd7638dafde0ce09fb14b",
+    "base": "feat/wordpass-16-language-integration-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/90"
+  },
+  {
+    "number": 91,
+    "title": "Bring CJK Classic gameplay to life with fire, heat and shelf progression",
+    "head": "feat/wordpass-16-language-classic-fire-20261127",
+    "head_sha": "b6700de00eeef703860b42b1f2b455ceeb8f5a02",
+    "base": "feat/wordpass-16-language-recovery-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/91"
+  },
+  {
+    "number": 92,
+    "title": "Add persistent Chinese and Japanese careers and ranked Daily challenges",
+    "head": "feat/wordpass-16-language-careers-20261127",
+    "head_sha": "883147b2457c04ffaf81aa632fad83c57b6a1f30",
+    "base": "feat/wordpass-16-language-classic-fire-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/92"
+  },
+  {
+    "number": 93,
+    "title": "Expand CJK vocabulary to 756 entries and optimize hints, training and redraws",
+    "head": "feat/wordpass-16-language-vocabulary-performance-20261127",
+    "head_sha": "716ce4791fab563e42afa710b6317582215e66e0",
+    "base": "feat/wordpass-16-language-careers-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/93"
+  },
+  {
+    "number": 94,
+    "title": "Add Hindi, Korean, Indonesian and Turkish to WordPass; audit and correct localization",
+    "head": "feat/wordpass-20-language-expansion-20261127",
+    "head_sha": "1f90b8b4e3e43641a896dbbcdc31c1bb1af0aa2d",
+    "base": "feat/wordpass-16-language-vocabulary-performance-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/94"
+  },
+  {
+    "number": 95,
+    "title": "Expand WordPass to 20 languages: Korean, Hindi, Greek and Turkish",
+    "head": "feat/wordpass-16-language-to-20-language-20261127",
+    "head_sha": "1fea780174fd8cba7433cf9d5ffbdc1075bf487d",
+    "base": "feat/wordpass-16-language-vocabulary-performance-20261127",
+    "url": "https://github.com/masong0508-lab/wordPass/pull/95"
+  }
+]

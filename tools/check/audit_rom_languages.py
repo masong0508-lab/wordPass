@@ -13,7 +13,7 @@ import dict_v4,pools_v2,tiles_v2
 from sanitize_retail import WIDTHS,unpack_word,unreachable,passwords
 
 LANGS=('en','es','fr','de','it','pt','nl','sv','pl','da','fi')
-EXT=('zh-Hans','zh-Hant','ja','ko','hi','id','tr')
+EXT=('zh-Hans','zh-Hant','ja','ko','hi','id','tr','el')
 def u32(d,o):return struct.unpack_from('<I',d,o)[0]
 
 def nitro(rom):
@@ -93,6 +93,7 @@ def native(data,locale):
         if locale=='hi':return 0xe000<=cp<0xf000
         if locale=='id':return 97<=cp<=122
         if locale=='tr':return chr(cp) in 'abcçdefgğhıijklmnoöprsştuüvyzâîû'
+        if locale=='el':return 0x370<=cp<=0x3ff and chr(cp).isalpha()
         return 0x3000<=cp<=0xffff and not 0xd800<=cp<=0xdfff
     for j in range(n):
         *codes,length,r,g=struct.unpack_from('<6HBx31s31s',data,16+76*j)
@@ -110,7 +111,7 @@ def native(data,locale):
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('rom',type=Path);p.add_argument('elf',type=Path)
-    p.add_argument('--nm',default='nm');p.add_argument('--expected',type=int,choices=(16,20),default=20)
+    p.add_argument('--nm',default='nm');p.add_argument('--expected',type=int,choices=(16,20,21),default=21)
     p.add_argument('--output',type=Path,required=True);a=p.parse_args()
     rom=a.rom.read_bytes();files=nitro(rom);enD,enP=english(rom,a.elf,a.nm);report={}
     for code in LANGS:

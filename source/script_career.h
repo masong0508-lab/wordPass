@@ -6,7 +6,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 #define SCRIPT_CAREER_BYTES 44
-#if defined(WP_20_MAIN)
+#if defined(WP_21_MAIN)
+#define SCRIPT_CAREER_COUNT 10
+#elif defined(WP_20_MAIN)
 #define SCRIPT_CAREER_COUNT 9
 #elif defined(WP_CJK_MAIN)
 #define SCRIPT_CAREER_COUNT 5

@@ -7,8 +7,9 @@ from wp import symbol
 from elf_abi import member_offsets
 
 def main(rom,elf,output,flavor="16"):
-    twenty=flavor=="20"
-    last=20 if twenty else 16
+    twenty=flavor in ("20","21")
+    last=int(flavor) if twenty else 16
+    pick_step=21 if last==21 else 23
     out=Path(output);out.mkdir(parents=True,exist_ok=True)
     dldi=patch_dldi(rom,str(out/"wordPass-integrated.nds"))
     card=str(out/"integrated-card.img")
@@ -36,7 +37,7 @@ def main(rom,elf,output,flavor="16"):
     def select(i):
         if e.state()["state"]==0:e.tap(55,14,settle=12)
         wait(8)
-        if i>=13:e.tap(213,(23+23*(i-13)+10) if twenty else (28+40*(i-13)+12),settle=12)
+        if i>=13:e.tap(213,(23+pick_step*(i-13)+9) if twenty else (28+40*(i-13)+12),settle=12)
         else:e.tap(80,23+i*12+5,settle=12)
         wait(0)
         assert int(e.mem.unsigned[symbol(elf,"S")+so["language"]])==i
@@ -49,6 +50,7 @@ def main(rom,elf,output,flavor="16"):
         cp=read("tile",2)
         if i==16:assert 0xac00<=cp<=0xd7a3
         elif i==17:assert 0xe000<=cp<0xf000
+        elif i==20:assert 0x370<=cp<=0x3ff
         elif i>=18:assert 0x61<=cp<=0x17f
         else:assert cp>255
         # Both cached VRAM banks must display the same settled board.

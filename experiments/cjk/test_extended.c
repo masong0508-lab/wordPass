@@ -5,14 +5,14 @@
 #include <string.h>
 int main(void){
     unsigned boards=0,turns=0;
-    for(int l=0;l<4;l++){
-        const CjLexicon *lex=&extraLexicons[l];assert(lex->count>=100);
+    for(unsigned l=0;l<sizeof extraLexicons/sizeof *extraLexicons;l++){
+        const CjLexicon *lex=&extraLexicons[l];assert(lex->count>=(l==4?90:100));
         for(unsigned i=0;i<lex->count;i++){
             const CjWord *w=&lex->words[i];
             assert(cjLookup(lex,w->text,w->len)==(int)i);
             for(int j=0;j<w->len;j++){
                 unsigned cp=w->text[j];
-                assert(l==0?(cp>=0xac00&&cp<=0xd7a3):l==1?(cp>=0xe000&&cp<0xf000):cp>=0x61&&cp<=0x17f);
+                assert(l==0?(cp>=0xac00&&cp<=0xd7a3):l==1?(cp>=0xe000&&cp<0xf000):l==4?(cp>=0x370&&cp<=0x3ff):cp>=0x61&&cp<=0x17f);
             }
         }
         for(unsigned seed=1;seed<=256;seed++){

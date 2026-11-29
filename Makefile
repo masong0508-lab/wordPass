@@ -44,6 +44,10 @@ CFLAGS   := -g -Wall -Wextra -Wshadow -O2 -ffunction-sections -fdata-sections\
 # The regular ROM keeps its 11-language picker and settings format.
 # The integrated development candidate must use the real, validated source
 # packs. Never silently promote the small engineering fixture vocabulary.
+ifeq ($(WP_21_MAIN),1)
+override WP_20_MAIN := 1
+CFLAGS += -DWP_21_MAIN
+endif
 ifeq ($(WP_20_MAIN),1)
 override WP_CJK_MAIN := 1
 CFLAGS += -DWP_20_MAIN
@@ -210,6 +214,12 @@ check: check-lockdown-ramp
 	$(BUILD)/cjk_records_check
 	gcc -std=gnu11 -O2 -Wall -Wextra -Werror -DWP_CJK_MAIN -DWP_20_MAIN -I source tools/check/cjk_records_test.c source/script_career.c source/script_daily.c -o $(BUILD)/extended_records_check
 	$(BUILD)/extended_records_check
+	gcc -std=gnu11 -O2 -Wall -Wextra -Werror -DWP_CJK_MAIN -DWP_20_MAIN -DWP_21_MAIN -I source tools/check/cjk_records_test.c source/script_career.c source/script_daily.c -o $(BUILD)/all_records_check
+	$(BUILD)/all_records_check
+	gcc -std=gnu11 -O2 -Wall -Wextra -Werror -DWP_CYR_MAIN -DWP_CJK_MAIN -DWP_20_MAIN -DWP_21_MAIN -Itools/check/stub -Isource tools/check/greek_career_migration_test.c source/script_career.c source/script_daily.c -o $(BUILD)/greek_career_check
+	$(BUILD)/greek_career_check
+	gcc -std=c11 -O2 -Wall -Wextra -Werror -Iexperiments/cjk/source experiments/cjk/test_daily_compatibility.c experiments/cjk/source/cjk_core.c -o $(BUILD)/cjk_daily_check
+	$(BUILD)/cjk_daily_check
 	gcc -std=gnu11 -O2 -Wall -Wextra -Wshadow -DWP_CYR_PREVIEW -I source tools/check/script_preview_test.c source/script_preview.c source/script_rules.c source/script_board.c source/script_ledger.c source/script_daily.c source/script_checkpoint.c source/pools_v2.c source/tiles_v2.c source/dict_v4.c -o $(BUILD)/script_preview_check
 	$(BUILD)/script_preview_check $(BUILD)/cyrpreview/ru/dict.bin $(BUILD)/cyrpreview/uk/dict.bin $(BUILD)/cyrpreview/ru/tiles.bin $(BUILD)/cyrpreview/uk/tiles.bin $(BUILD)/cyrpreview/ru/pools.bin $(BUILD)/cyrpreview/uk/pools.bin
 	gcc -std=gnu11 -O2 -Wall -Wextra -Wshadow -I source tools/check/script_ledger_test.c source/script_ledger.c -o $(BUILD)/script_ledger_check

@@ -53,6 +53,7 @@ bool cjHint(CjGame *g);
 int cjTrainingStep(const CjGame *g);
 // Preserve the original Daily vocabulary for dates already released.
 unsigned cjDailyVocabulary(unsigned count,int date);
+unsigned cjDailyVocabularyForLocale(unsigned locale,unsigned count,int date);
 #ifdef CJ_HINT_TEST
 extern unsigned cjHintVisits;
 #endif

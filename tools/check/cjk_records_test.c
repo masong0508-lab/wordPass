@@ -14,6 +14,9 @@ int main(void)
     const char *names[]={"RU","UK","ZS","ZT","JA",
 #ifdef WP_20_MAIN
         "KO","HI","ID","TR",
+#ifdef WP_21_MAIN
+        "EL",
+#endif
 #endif
     };
     assert(sizeof names/sizeof *names==SCRIPT_CAREER_COUNT);

@@ -62,6 +62,9 @@ static bool pathFor(const char *cfg,unsigned lang,unsigned slot,char kind,char p
         {'Z','S'},{'Z','T'},{'J','A'},
 #ifdef WP_20_MAIN
         {'K','O'},{'H','I'},{'I','D'},{'T','R'},
+#ifdef WP_21_MAIN
+        {'E','L'},
+#endif
 #endif
 #endif
     };
@@ -79,7 +82,14 @@ static bool readSlot(const char *cfg,unsigned lang,unsigned slot,ScriptCareer *r
     FILE *f=fopen(path,"rb"); if(!f) return false;
     size_t n=fread(data,1,sizeof data,f);
     bool ok=!ferror(f); if(fclose(f)) ok=false;
-    return ok && scriptCareerDecode(lang,data,n,r);
+    if(!ok)return false;
+    if(scriptCareerDecode(lang,data,n,r))return true;
+#ifdef WP_21_MAIN
+    // Only the WPEL path reaches this case. The unreleased Greek sibling
+    // encoded its own records as 7, now assigned to published Indonesian.
+    if(lang==9)return scriptCareerDecode(7,data,n,r);
+#endif
+    return false;
 }
 static int newest(const char *cfg,unsigned lang,ScriptCareer *r)
 {
@@ -173,8 +183,12 @@ static bool dailyRead(const char *cfg,unsigned lang,unsigned slot,ScriptDailyCar
     if(!f) return false;
     size_t n=fread(data,1,sizeof data,f);
     bool ok=!ferror(f);if(fclose(f)) ok=false;
-    if(!ok || n!=SCRIPT_CAREER_BYTES || memcmp(data,"WDR1",4) ||
-       data[4]!=lang || data[5] || data[6] || data[7] ||
+    if(!ok || n!=SCRIPT_CAREER_BYTES)return false;
+    bool sameLanguage=data[4]==lang;
+#ifdef WP_21_MAIN
+    sameLanguage|=lang==9&&data[4]==7; // Legacy identity, only in WPEL files.
+#endif
+    if(memcmp(data,"WDR1",4) || !sameLanguage || data[5] || data[6] || data[7] ||
        get32(data+40)!=checksum(data,40)) return false;
     ScriptDailyCareer d={get32(data+8),get32(data+12),get32(data+16),
         get32(data+20),get32(data+24),get32(data+28),get32(data+32),get32(data+36)};

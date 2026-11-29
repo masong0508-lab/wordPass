@@ -485,6 +485,9 @@ enum { LANG_RU = LANG_COUNT, LANG_UK,
        LANG_ZH_HANS, LANG_ZH_HANT, LANG_JA,
 #ifdef WP_20_MAIN
        LANG_KO, LANG_HI, LANG_ID, LANG_TR,
+#ifdef WP_21_MAIN
+       LANG_EL,
+#endif
 #endif
 #endif
        LANG_PICK_COUNT };

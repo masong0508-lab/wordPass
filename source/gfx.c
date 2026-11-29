@@ -2961,10 +2961,10 @@ static void drawScriptPreviewBoard(void)
         for(int i=0;i<4;++i) {
             bool active=i==0?(step==5 || (chainValidNow && !scriptPreviewTouchPeek)):
                         i==1?true:i==2?(step==1 || step==4):(step>=2 && step<=4);
-            bool selected=i==3 && scriptPreviewTouchPeek;
+            bool buttonSelected=i==3 && scriptPreviewTouchPeek;
             int y=110+18*i;
-            roundRect(panelX+4,y,70,16,selected?lerp15(BLACK,ACCENT,6):DIM);
-            rectOutline(panelX+4,y,70,16,selected?GOLD_LT:active?ACCENT:DIM_TEXT);
+            roundRect(panelX+4,y,70,16,buttonSelected?lerp15(BLACK,ACCENT,6):DIM);
+            rectOutline(panelX+4,y,70,16,buttonSelected?GOLD_LT:active?ACCENT:DIM_TEXT);
             drawTextCenter(panelX+39,y+5,actions[i],active?WHITE:DIM_TEXT,1);
         }
         fillRect(panelX+4,180,70,10,DIM);
@@ -3007,11 +3007,11 @@ static void drawScriptPreviewBoard(void)
             bool active=i==0?(!running || (chainValidNow && !scriptPreviewTouchPeek)):
                 running && (i!=2 || !scriptPreviewHints || recover);
             int y=110+18*i;
-            bool selected=(i==3 && scriptPreviewTouchPeek) ||
+            bool buttonSelected=(i==3 && scriptPreviewTouchPeek) ||
                           (i==2 && recover && scriptPreviewTouchRescue);
-            u16 outline=selected?GOLD_LT:active?ACCENT:DIM_TEXT;
+            u16 outline=buttonSelected?GOLD_LT:active?ACCENT:DIM_TEXT;
             if(i==0 && active) outline=lerp15(GOLD_LT,WHITE,tri16(frame,40)/3);
-            roundRect(panelX+4,y,70,16,selected?lerp15(BLACK,ACCENT,6):DIM);
+            roundRect(panelX+4,y,70,16,buttonSelected?lerp15(BLACK,ACCENT,6):DIM);
             rectOutline(panelX+4,y,70,16,outline);
             drawTextCenter(panelX+39,y+5,actions[i],active?WHITE:DIM_TEXT,1);
         }
@@ -4302,9 +4302,9 @@ int gfxLangPickRowAt(int x, int y)
 {
 #ifdef WP_CJK_MAIN
 #ifdef WP_20_MAIN
-    if(x>=174&&x<252&&y>=23&&y<23+23*CJ_LOCALE_COUNT){
-        int r=(y-23)/23;
-        return (y-23)%23<21?LANG_ZH_HANS+r:-1;
+    if(x>=174&&x<252&&y>=CJ_PICK_Y0&&y<CJ_PICK_Y0+CJ_PICK_DY*CJ_LOCALE_COUNT){
+        int r=(y-CJ_PICK_Y0)/CJ_PICK_DY;
+        return (y-CJ_PICK_Y0)%CJ_PICK_DY<CJ_PICK_HEIGHT?LANG_ZH_HANS+r:-1;
     }
 #else
     if(x>=174&&x<252&&y>=28&&y<148){
@@ -4357,11 +4357,11 @@ static void drawLangPick(const Game *g)
 #ifdef WP_20_MAIN
     drawTextCenter(213,12,"MORE LANGS",GOLD_LT,1);
     for(int i=0;i<CJ_LOCALE_COUNT;i++){
-        int y=23+23*i;bool on=g->langPick==LANG_ZH_HANS+i;
+        int y=CJ_PICK_Y0+CJ_PICK_DY*i;bool on=g->langPick==LANG_ZH_HANS+i;
         u16 fg=cjkAvailable(i)?WHITE:DIM_TEXT;
-        fillRect(174,y,78,21,on?DIM:BLACK);
-        rectOutline(174,y,78,21,on?GOLD_LT:ACCENT);
-        drawTextCenter(213,y+7,cjkLocaleName(i),fg,1);
+        fillRect(174,y,78,CJ_PICK_HEIGHT,on?DIM:BLACK);
+        rectOutline(174,y,78,CJ_PICK_HEIGHT,on?GOLD_LT:ACCENT);
+        drawTextCenter(213,y+(CJ_PICK_HEIGHT-7)/2,cjkLocaleName(i),fg,1);
         if(S.language==LANG_ZH_HANS+i)drawChar(176,y+2,'*',GOLD_LT,1);
     }
 #else

@@ -2,11 +2,16 @@
 #define WORDPASS_CJK_INTEGRATED_H
 #include <nds.h>
 #include <stdbool.h>
-#ifdef WP_20_MAIN
+#if defined(WP_21_MAIN)
+#define CJ_LOCALE_COUNT 8
+#elif defined(WP_20_MAIN)
 #define CJ_LOCALE_COUNT 7
 #else
 #define CJ_LOCALE_COUNT 3
 #endif
+#define CJ_PICK_Y0 23
+#define CJ_PICK_DY (CJ_LOCALE_COUNT>7?21:23)
+#define CJ_PICK_HEIGHT (CJ_PICK_DY-2)
 const char *cjkLocaleName(int locale);
 void cjkProbe(void);
 bool cjkAvailable(int locale);

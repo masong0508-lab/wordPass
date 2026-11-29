@@ -1,0 +1,34 @@
+{
+  "source_commit": "1f90b8b4e3e43641a896dbbcdc31c1bb1af0aa2d",
+  "daily_through": 20261128,
+  "locales": {
+    "zh-Hans": {
+      "count": 252,
+      "records_sha256": "8f1faadd83376cf16692e831d1138cc7f74103c9a7b5efc94626e2e657958d9e"
+    },
+    "zh-Hant": {
+      "count": 252,
+      "records_sha256": "2f59ae789e74e325e8702745d810ef37803c97b5d62eabf2fdb9e9455d98cd9a"
+    },
+    "ja": {
+      "count": 252,
+      "records_sha256": "cd016699f777a4848f156c4e7af3dfffe7bfc9e4003e58dccdc808fe81b770df"
+    },
+    "ko": {
+      "count": 141,
+      "records_sha256": "920056b409cb7655e23c3deecf65be14a501a38c6cb6afb2b004de95cb433f7e"
+    },
+    "hi": {
+      "count": 157,
+      "records_sha256": "dfbd4b21f7ad2ff80c19e7ea44b30cff715043163e086e469f6b49572b86e1e0"
+    },
+    "id": {
+      "count": 160,
+      "records_sha256": "9a1b6ccabfa3ab6d9f19a45a849d2fd0971a0794609f189279c98cc8ce3ec9c7"
+    },
+    "tr": {
+      "count": 165,
+      "records_sha256": "cf35bb4f8732c126e184ebe26612ee3470eee0dc15c246bb957e0622162bc034"
+    }
+  }
+}

@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFont, features
 import gen_assets as base
 
 ROOT=Path(__file__).resolve().parent
-NEW=('ko','hi','id','tr')
+NEW=('ko','hi','id','tr','el')
 UI_NEW={
   "ko": [
     "점수",
@@ -152,6 +152,7 @@ UI_NEW={
     "Türkçe"
   ]
 }
+UI_NEW['el']=json.loads((ROOT/'recovered/pr95_ui.json').read_text(encoding='utf8'))['el']+['Ελληνικά']
 MAX_LABEL={'SCORE':4,'ACCEPT':4,'CLEAR':4,'HINT':4,'OPEN':4,'CANCEL':4,
            'NEXT':4,'MENU':4,'RETRY':4,'RECOVER':4,'PASS':2,'MOVES':2,
            'SHELF':2,'HEAT':2,'CLUE':9,'LOCALE_TITLE':4}
@@ -184,6 +185,7 @@ def split_word(locale,word):
     if locale=='ko':assert all(0xac00<=ord(c)<=0xd7a3 for c in word)
     if locale=='id':assert all('a'<=c<='z' for c in word)
     if locale=='tr':assert all(c in 'abcçdefgğhıijklmnoöprsştuüvyzâîû' for c in word)
+    if locale=='el':assert all(0x370<=ord(c)<=0x3ff and c.isalpha() for c in word)
     return list(word)
 
 def rows_for_new():
@@ -201,7 +203,17 @@ def rows_for_new():
             continue
         seen[locale].add(word)
         rows[locale].append((word,units,reading,gloss))
-    assert all(len(rows[l])>=100 for l in NEW),{l:len(v) for l,v in rows.items()}
+    # Keep every published record in place. The sibling's source remains
+    # intact, and only genuinely new spellings are appended in its order.
+    for n,line in enumerate((ROOT/'recovered/pr95_words.tsv').read_text(encoding='utf8').splitlines(),1):
+        locale,segmented,reading,gloss=line.split('\t')
+        word=segmented.replace('|','')
+        if word in seen[locale]:continue
+        units=split_word(locale,word)
+        assert units==segmented.split('|') and 2<=len(units)<=6,(n,word)
+        assert reading.isascii() and gloss.isascii() and 0<len(reading)<=30 and 0<len(gloss)<=30,(n,word)
+        seen[locale].add(word);rows[locale].append((word,units,reading,gloss))
+    assert all(len(rows[l])>=(90 if l=='el' else 100) for l in NEW),{l:len(v) for l,v in rows.items()}
     assert all(any(len(x[1])==2 for x in rows[l]) for l in NEW)
     print('Excluded outside 2..6 playable units:',rejected)
     return rows
@@ -228,9 +240,17 @@ def raster_text(text,path,index,max_tiles):
 
 def pack_locale(locale,rows,labels,font,index,dest,idx):
     units=sorted({unit for _,u,_,_ in rows for unit in u})
-    # IDs are stable within a pack; deterministic lexical sort. Hindi
-    # syllables get private IDs rather than invalid Unicode scalar fragments.
-    ids={unit:(0xe000+i if locale=='hi' else ord(unit)) for i,unit in enumerate(units)}
+    # Pin the IDs actually shipped in 1f90b8b. Sorting a larger Hindi
+    # alphabet would otherwise change every historical Daily board's tiles.
+    if locale=='hi':
+        ids=json.loads((ROOT/'hindi_tile_ids.json').read_text(encoding='utf8'))
+        assert set(ids)<=set(units) and len(set(ids.values()))==len(ids)
+        next_id=max(ids.values())+1
+        for unit in units:
+            if unit not in ids:ids[unit]=next_id;next_id+=1
+        assert next_id<=0xf000
+    else:
+        ids={unit:ord(unit) for unit in units}
     assert len(units)<0x1000
     glyphs={ids[u]:raster_text(u,font,index,1)[0] for u in units}
     labelids=[];next_id=0xf000
@@ -263,6 +283,7 @@ def pack_locale(locale,rows,labels,font,index,dest,idx):
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('--out',type=Path,required=True)
+    p.add_argument('--include-greek',action='store_true',help='build the reconciled 21-language set')
     p.add_argument('--cjk-font',default='/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc')
     p.add_argument('--hindi-font',default='/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf')
     p.add_argument('--latin-font',default='/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf')
@@ -285,18 +306,19 @@ def main():
     assert all(len(UI_NEW[l])==len(base.UI) for l in NEW),[(l,len(UI_NEW[l]),len(base.UI)) for l in NEW]
     names={font_at(args.cjk_font,16,i).getname()[0]:i for i in range(5)}
     manifest=[]
-    for i,l in enumerate(NEW,3):
+    selected=NEW if args.include_greek else NEW[:4]
+    for i,l in enumerate(selected,3):
         path=args.cjk_font if l=='ko' else args.hindi_font if l=='hi' else args.latin_font
         manifest.append(pack_locale(l,rows[l],UI_NEW[l],path,names['Noto Sans CJK KR'] if l=='ko' else 0,args.out,i))
-    # Generate portable C records for the four new native test dictionaries.
+    # Generate portable C records for the selected native test dictionaries.
     out=['#include "cjk_core.h"']
-    for i,l in enumerate(NEW):
+    for i,l in enumerate(selected):
         mapping=manifest[i]['tile_map'];out.append(f'static const CjWord extra{i}[]={{')
         for _,units,r,g in rows[l]:
             codes=','.join(hex(mapping[u]) for u in units)
             out.append('{{'+codes+'},'+str(len(units))+','+json.dumps(r)+','+json.dumps(g)+'},')
         out.append('};')
-    out.append('static const CjLexicon extraLexicons[4]={'+','.join('{extra%d,sizeof extra%d/sizeof *extra%d}'%(i,i,i) for i in range(4))+'};')
+    out.append('static const CjLexicon extraLexicons[]={'+','.join('{extra%d,sizeof extra%d/sizeof *extra%d}'%(i,i,i) for i in range(len(selected)))+'};')
     (args.out/'extended_words.h').write_text('\n'.join(out)+'\n',encoding='ascii')
     (args.out/'EXTENDED-MANIFEST.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
 if __name__=='__main__':main()

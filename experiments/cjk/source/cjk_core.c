@@ -287,6 +287,13 @@ int cjTrainingStep(const CjGame *g){
 unsigned cjDailyVocabulary(unsigned count,int date){
     return date>0&&date<=20261127&&count>132?132:count;
 }
+unsigned cjDailyVocabularyForLocale(unsigned locale,unsigned count,int date){
+    static const uint16_t published[8]={252,252,252,141,157,160,165,93};
+    if(locale<3)count=cjDailyVocabulary(count,date);
+    if(locale<8&&date>0&&date<=20261128&&count>published[locale])
+        count=published[locale];
+    return count;
+}
 bool cjRecover(CjGame *g){
     if(!g||!g->lex||!g->lex->words||!g->lex->count||cjEnded(g))return false;
     CjGame probe=*g;

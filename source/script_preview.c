@@ -143,18 +143,18 @@ static unsigned char *readPreview(const char *code, const char *file,
     memcpy(path + prefixLen, code, codeLen);
     path[prefixLen + codeLen] = '/';
     memcpy(path + prefixLen + codeLen + 1, file, fileLen + 1);
-    FILE *fp = fopen(path, "rb");
-    if (!fp) return NULL;
-    if (fseek(fp, 0, SEEK_END) != 0) { fclose(fp); return NULL; }
-    long length = ftell(fp);
+    FILE *resourceFile = fopen(path, "rb");
+    if (!resourceFile) return NULL;
+    if (fseek(resourceFile, 0, SEEK_END) != 0) { fclose(resourceFile); return NULL; }
+    long length = ftell(resourceFile);
     if (length <= 0 || (unsigned long)length > maximum ||
-        fseek(fp, 0, SEEK_SET) != 0) { fclose(fp); return NULL; }
+        fseek(resourceFile, 0, SEEK_SET) != 0) { fclose(resourceFile); return NULL; }
     unsigned char *data = malloc((size_t)length);
-    if (!data) { fclose(fp); return NULL; }
-    if (fread(data, 1, (size_t)length, fp) != (size_t)length) {
-        free(data); fclose(fp); return NULL;
+    if (!data) { fclose(resourceFile); return NULL; }
+    if (fread(data, 1, (size_t)length, resourceFile) != (size_t)length) {
+        free(data); fclose(resourceFile); return NULL;
     }
-    fclose(fp);
+    fclose(resourceFile);
     *size = (size_t)length;
     return data;
 }
