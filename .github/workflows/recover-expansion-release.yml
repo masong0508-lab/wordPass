@@ -1,0 +1,464 @@
+name: Verify and package WordPass expansion recovery
+
+on:
+  push:
+    branches: [recovery/wordpass-expansion-cf839f9]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  native:
+    if: github.ref == 'refs/heads/recovery/wordpass-expansion-cf839f9'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run native rules, documentation, music, and packaging checks
+        run: |
+          mkdir -p evidence
+          make check 2>&1 | tee evidence/native-checks.log
+          python3 tools/check_guide.py 2>&1 | tee -a evidence/native-checks.log
+          make music-check 2>&1 | tee -a evidence/native-checks.log
+          python3 -m py_compile tools/*.py tools/emu/*.py tools/lang/*.py tools/music/*.py tools/check/*.py
+          python3 tools/check/package_roms.py --selftest 2>&1 | tee -a evidence/native-checks.log
+          python3 tools/lang/quality_report.py evidence/language-quality.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: recovery-native-evidence
+          path: evidence/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  assets:
+    if: github.ref == 'refs/heads/recovery/wordpass-expansion-cf839f9'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the native asset build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil fonts-noto-cjk fonts-noto-core
+      - name: Generate and verify expanded native packs
+        run: |
+          mkdir -p evidence
+          /usr/bin/python3 experiments/cjk/gen_extended.py --include-greek --out legacy-twenty-packs 2>&1 | tee evidence/expanded-assets.log
+          /usr/bin/python3 tools/check/native_preservation_test.py 2>&1 | tee -a evidence/expanded-assets.log
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -no-pie -fsanitize=address,undefined -Iexperiments/cjk/source -Ilegacy-twenty-packs experiments/cjk/test_extended.c experiments/cjk/source/cjk_core.c -o "$RUNNER_TEMP/extended-check"
+          "$RUNNER_TEMP/extended-check" 2>&1 | tee -a evidence/expanded-assets.log
+          /usr/bin/python3 tools/check/expanded_import_test.py 2>&1 | tee -a evidence/expanded-assets.log
+          /usr/bin/python3 tools/check/expanded_pack_test.py 2>&1 | tee -a evidence/expanded-assets.log
+          /usr/bin/python3 experiments/cjk/gen_expanded.py --out twenty-packs 2>&1 | tee -a evidence/expanded-assets.log
+          /usr/bin/python3 tools/check/expanded_preservation_test.py --assets twenty-packs 2>&1 | tee -a evidence/expanded-assets.log
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iexperiments/cjk/source experiments/cjk/test_pack_roundtrip.c experiments/cjk/source/cjk_pack.c -o "$RUNNER_TEMP/native-pack-roundtrip"
+          /usr/bin/python3 tools/check/native_pack_roundtrip_test.py "$RUNNER_TEMP/native-pack-roundtrip" twenty-packs 2>&1 | tee -a evidence/expanded-assets.log
+          cp /usr/share/doc/fonts-noto-cjk/copyright twenty-packs/CJK-FONT-NOTICE.txt
+          cp /usr/share/doc/fonts-noto-core/copyright twenty-packs/CORE-FONT-NOTICE.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: recovery-native-assets
+          path: |
+            twenty-packs/
+            evidence/expanded-assets.log
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  source-packs:
+    if: github.ref == 'refs/heads/recovery/wordpass-expansion-cf839f9'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Verify the pinned RU and UK build provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p evidence
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46222474647" > "$RUNNER_TEMP/source-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15294174380" > "$RUNNER_TEMP/source-artifact.json"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          temporary = Path(os.environ["RUNNER_TEMP"])
+          run = json.loads((temporary / "source-run.json").read_text())
+          artifact = json.loads((temporary / "source-artifact.json").read_text())
+          baseline = "05ac36fd9ed4ff4b7906a73d46decedfbcca277b"
+          assert run["id"] == 46222474647 and run["head_sha"] == baseline
+          assert run["path"] == ".github/workflows/sourced-cyr-preview.yml"
+          assert run["event"] == "push" and run["conclusion"] == "success"
+          assert artifact["id"] == 15294174380 and artifact["workflow_run"]["id"] == run["id"]
+          assert artifact["name"] == "wordPass-ru-uk-sourced-lexicons" and not artifact["expired"]
+          assert artifact["digest"] == "sha256:05b970167210847e79d3766b0cf0ed7d8c5a18b7b36dc1c6e4a5b59dbe8ec953"
+          provenance = {
+              "commit": baseline, "url": run["html_url"], "workflow": run["path"],
+              "run_id": run["id"], "artifact_id": artifact["id"],
+              "artifact_name": artifact["name"], "artifact_digest": artifact["digest"],
+          }
+          Path("evidence/sourced-provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
+          PY
+          git diff --exit-code 05ac36fd9ed4ff4b7906a73d46decedfbcca277b HEAD -- \
+            data/cyrlex tools/lang/fetch_cyr_upstream.py tools/lang/import_cyr_hunspell.py \
+            tools/lang/hunspell.py tools/lang/dict_v4.py tools/lang/pools_v2.py tools/lang/tiles_v2.py
+      - uses: actions/download-artifact@v7
+        with:
+          artifact-ids: 15294174380
+          merge-multiple: true
+          run-id: 46222474647
+          github-token: ${{ github.token }}
+          path: source-pinned
+      - name: Verify and stage the sourced Cyrillic packs
+        run: |
+          for code in ru uk; do
+            python3 tools/lang/dict_v4.py --verify "source-pinned/sourced-preview/$code/dict.bin" 2>&1 | tee -a evidence/sourced-packs.log
+            python3 tools/lang/pools_v2.py --verify "source-pinned/sourced-preview/$code/dict.bin" "source-pinned/sourced-preview/$code/pools.bin" 2>&1 | tee -a evidence/sourced-packs.log
+          done
+          python3 tools/lang/install_cyr_preview.py --input-root source-pinned/sourced-preview --output-root "$RUNNER_TEMP/staged-preview" 2>&1 | tee -a evidence/sourced-packs.log
+          python3 - <<'PY' | tee -a evidence/sourced-packs.log
+          import json
+          from hashlib import sha256
+          from pathlib import Path
+          from tools.lang.fetch_cyr_upstream import FILES, PIN, REPO, accept
+
+          root = Path("source-pinned")
+          lock = json.loads((root / "source-cache/SOURCE-LOCK.json").read_text())
+          assert lock["upstream"] == REPO and lock["commit"] == PIN
+          for code, extra in (("ru", 229), ("uk", 222)):
+              directory = root / "sourced-preview" / code
+              manifest = json.loads((directory / "SOURCE-MANIFEST.json").read_text())
+              assert manifest["retained_word_count"] == 100000
+              assert manifest["starter_password_count"] == 160
+              assert manifest["extra_password_count"] == extra
+              assert manifest["total_password_count"] == 160 + extra
+              assert manifest["dictionary_bytes"] <= 1536 * 1024
+              assert manifest["apostrophe_password_count"] == (17 if code == "uk" else 0)
+              assert (manifest["ukrainian_apostrophe_forms_retained"] > 0) == (code == "uk")
+              for kind, (path, blob) in FILES[code].items():
+                  data = accept((root / "source-cache" / path).read_bytes(), blob)
+                  entry = lock["languages"][code][kind]
+                  assert entry["sha256"] == sha256(data).hexdigest() and entry["bytes"] == len(data)
+              print(f"{code}: pinned input hashes, 100,000 words and {160 + extra} password candidates")
+          PY
+          gcc -std=gnu11 -O2 -Wall -Wextra -Wshadow -I source tools/check/script_pass_test.c source/script_board.c source/pools_v2.c source/tiles_v2.c source/dict_v4.c -o "$RUNNER_TEMP/sourced-script-pass-check"
+          "$RUNNER_TEMP/sourced-script-pass-check" \
+            source-pinned/sourced-preview/ru/dict.bin source-pinned/sourced-preview/uk/dict.bin \
+            source-pinned/sourced-preview/ru/tiles.bin source-pinned/sourced-preview/uk/tiles.bin \
+            source-pinned/sourced-preview/ru/pools.bin source-pinned/sourced-preview/uk/pools.bin \
+            2>&1 | tee -a evidence/sourced-packs.log
+          cp source-pinned/source-cache/SOURCE-LOCK.json evidence/sourced-lock.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: recovery-sourced-packs
+          path: |
+            source-pinned/sourced-preview/
+            evidence/sourced-packs.log
+            evidence/sourced-provenance.json
+            evidence/sourced-lock.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  roms:
+    needs: [assets, source-packs]
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:20240511
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: recovery-native-assets
+          path: native-input
+      - uses: actions/download-artifact@v7
+        with:
+          name: recovery-sourced-packs
+          path: source-input
+      - name: Build and audit the expanded 21-language ROM
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p recovery-roms/expanded/build recovery-roms/evidence
+          make clean
+          make WP_BUILD_REV="${GITHUB_SHA:0:7}" WP_21_MAIN=1 CYR_EXTERNAL_DIR=source-input/source-pinned/sourced-preview CJK_ASSETS_DIR=native-input/twenty-packs 2>&1 | tee recovery-roms/evidence/expanded-build.log
+          test "$(find nitrofiles/cjk -name '*.bin' | wc -l)" -eq 8
+          python3 tools/check/audit_rom_languages.py wordPass.nds wordPass.elf --nm "$DEVKITARM/bin/arm-none-eabi-nm" --expected 21 --expanded-manifest native-input/twenty-packs/EXPANDED-MANIFEST.json --output build/language-packed-audit.json 2>&1 | tee -a recovery-roms/evidence/expanded-build.log
+          python3 tools/check/rom_budget.py --rom wordPass.nds --elf wordPass.elf --mode expanded --preview-root nitrofiles/cyrpreview --native-root nitrofiles/cjk --nm "$DEVKITARM/bin/arm-none-eabi-nm" --forbid-float-printf --output build/rom-budget-integrated.json 2>&1 | tee -a recovery-roms/evidence/expanded-build.log
+          sha256sum wordPass.nds > wordPass.nds.sha256
+          cp wordPass.nds wordPass.elf wordPass.nds.sha256 recovery-roms/expanded/
+          cp build/rom-budget-integrated.json build/language-packed-audit.json recovery-roms/expanded/build/
+      - name: Rebuild retail from a clean toolchain tree and check its original budget
+        run: |
+          mkdir -p recovery-roms/retail/build
+          make clean
+          make WP_BUILD_REV="${GITHUB_SHA:0:7}" 2>&1 | tee recovery-roms/evidence/retail-build.log
+          test "$(find nitrofiles/lang -name '*.bin' | wc -l)" -eq 30
+          test "$(find nitrofiles/lang -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 10
+          grep -aq 'letters.bin' wordPass.nds
+          python3 tools/check/rom_budget.py --rom wordPass.nds --elf wordPass.elf --mode retail --nm "$DEVKITARM/bin/arm-none-eabi-nm" --forbid-float-printf --output build/rom-budget-retail.json 2>&1 | tee -a recovery-roms/evidence/retail-build.log
+          sha256sum wordPass.nds > wordPass.nds.sha256
+          cp wordPass.nds wordPass.elf wordPass.nds.sha256 recovery-roms/retail/
+          cp build/rom-budget-retail.json recovery-roms/retail/build/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: recovery-built-roms
+          path: recovery-roms/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  emulator:
+    needs: roms
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: recovery-built-roms
+          path: roms
+      - name: Verify ROM checksums and install the headless emulator
+        run: |
+          (cd roms/expanded && sha256sum --check wordPass.nds.sha256)
+          (cd roms/retail && sha256sum --check wordPass.nds.sha256)
+          python3 -m pip install py-desmume pillow numpy
+          mkdir -p evidence/emulator
+      - name: All eight native languages including source-backed records and FAT reboot
+        timeout-minutes: 25
+        run: python3 tools/emu/test_cjk_integration.py roms/expanded/wordPass.nds roms/expanded/wordPass.elf "$RUNNER_TEMP/native-emulator" 21 2>&1 | tee evidence/emulator/native-emulator.log
+      - name: Integrated Latin and Cyrillic regressions on the expanded ROM
+        timeout-minutes: 15
+        run: python3 tools/emu/test_integrated_languages.py roms/expanded/wordPass.nds roms/expanded/wordPass.elf "$RUNNER_TEMP/integrated-emulator" 2>&1 | tee evidence/emulator/integrated-emulator.log
+      - name: Damaged checksum and checksummed invalid record fallbacks
+        timeout-minutes: 10
+        run: python3 tools/emu/test_cjk_damaged_pack.py roms/expanded/wordPass.nds roms/expanded/wordPass.elf "$RUNNER_TEMP/damaged-emulator" 2>&1 | tee evidence/emulator/damaged-emulator.log
+      - name: Retail emulator smoke test
+        timeout-minutes: 5
+        run: |
+          mkdir -p "$RUNNER_TEMP/retail-emulator"
+          python3 tools/emu/smoke.py roms/retail/wordPass.nds "$RUNNER_TEMP/retail-emulator" 2>&1 | tee evidence/emulator/retail-emulator.log
+      - name: Expose selected native screenshots for visual review
+        run: |
+          python3 - <<'PY'
+          from base64 import b64encode
+          import os
+          from pathlib import Path
+
+          screenshots = Path(os.environ["RUNNER_TEMP"]) / "native-emulator"
+          for locale in (15, 17, 20):
+              screenshot = screenshots / f"cjk-{locale}-expanded-accepted.png"
+              if screenshot.is_file():
+                  encoded = b64encode(screenshot.read_bytes()).decode("ascii")
+                  print(f"WORDPASS_VISUAL {locale} {encoded}")
+          PY
+      - name: Collect screenshot evidence
+        if: always()
+        run: |
+          for suite in native integrated damaged retail; do
+            from="$RUNNER_TEMP/$suite-emulator"
+            if [ -d "$from" ]; then
+              mkdir -p "evidence/emulator/$suite"
+              evidence="$PWD/evidence/emulator/$suite"
+              (cd "$from" && find . -type f -name '*.png' -exec cp --parents {} "$evidence" +)
+            fi
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: recovery-emulator-evidence
+          path: evidence/emulator/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  package:
+    needs: [native, assets, source-packs, roms, emulator]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Fetch retained branch and pull-request histories for the recovery bundle
+        run: git fetch --no-tags origin '+refs/heads/*:refs/remotes/origin/*' '+refs/pull/*/head:refs/audit/pull/*/head'
+      - uses: actions/download-artifact@v7
+        with:
+          name: recovery-native-evidence
+          path: ${{ runner.temp }}/recovery/verification/native
+      - uses: actions/download-artifact@v7
+        with:
+          name: recovery-native-assets
+          path: ${{ runner.temp }}/recovery/assets
+      - uses: actions/download-artifact@v7
+        with:
+          name: recovery-sourced-packs
+          path: ${{ runner.temp }}/recovery/sourced
+      - uses: actions/download-artifact@v7
+        with:
+          name: recovery-built-roms
+          path: ${{ runner.temp }}/recovery/roms
+      - uses: actions/download-artifact@v7
+        with:
+          name: recovery-emulator-evidence
+          path: ${{ runner.temp }}/recovery/verification/emulator
+      - name: Record passed gates and package the matching ROM and full source release
+        run: |
+          bundle="$RUNNER_TEMP/recovery"
+          mkdir -p "$bundle/verification/build"
+          cp -r "$bundle/assets/evidence" "$bundle/verification/assets"
+          cp -r "$bundle/sourced/evidence" "$bundle/verification/sourced"
+          cp "$bundle/roms/evidence/"*.log "$bundle/verification/build/"
+          cp "$bundle/roms/retail/build/rom-budget-retail.json" "$bundle/verification/build/"
+          python3 - "$bundle/verification/gate-summary.json" <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          gates = (
+              "native", "expanded_assets", "sourced_packs", "expanded_rom", "retail_rom",
+              "native_emulator", "integrated_emulator", "damaged_emulator", "retail_emulator",
+          )
+          summary = {
+              "schema_version": 1, "commit": os.environ["GITHUB_SHA"],
+              "run_url": os.environ["RUN_URL"], "gates": dict.fromkeys(gates, "pass"),
+          }
+          Path(sys.argv[1]).write_text(json.dumps(summary, indent=2) + "\n")
+          PY
+          python3 tools/check/package_expanded_release.py \
+            --assets "$bundle/assets/twenty-packs" --rom-dir "$bundle/roms/expanded" \
+            --sourced "$bundle/sourced/source-pinned/sourced-preview" \
+            --verification "$bundle/verification" --out "$bundle/final" \
+            --commit "$GITHUB_SHA" --run-url "$RUN_URL"
+          (cd "$bundle/final" && test "$(find . -maxdepth 1 -type f | wc -l)" -eq 2 && sha256sum -- *.nds *.zip) | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: WordPass-expanded-release-${{ github.sha }}
+          path: ${{ runner.temp }}/recovery/final/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: wordpass-expansion-release-${{ github.sha }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: WordPass-expanded-release-${{ github.sha }}
+          path: ${{ runner.temp }}/release
+      - name: Publish the verified ROM and full release ZIP as a prerelease
+        run: |
+          short="${GITHUB_SHA:0:7}"
+          tag="wordpass-expanded-$short"
+          rom="$RUNNER_TEMP/release/WordPass-21-language-expanded-$short.nds"
+          zip="$RUNNER_TEMP/release/WordPass-21-language-expanded-$short.zip"
+          test -s "$rom"
+          test -s "$zip"
+          rom_sha=$(sha256sum "$rom" | cut -d ' ' -f 1)
+          zip_sha=$(sha256sum "$zip" | cut -d ' ' -f 1)
+          notes="$RUNNER_TEMP/release-notes.md"
+          cat > "$notes" <<EOF
+          Verified 21-language WordPass expansion at commit \`$GITHUB_SHA\`.
+          [Build and verification run]($RUN_URL)
+
+          The ROM contains 135,184 native-script records, including all 1,539
+          published records in their original order. The ZIP contains the matching
+          ROM and ELF, source manifests and notices, verification evidence, and
+          the recovery bundle with retained branch and pull-request histories.
+          Physical Nintendo DS playtesting and native-language editorial review
+          remain pending.
+
+          - ROM SHA-256 \`$rom_sha\`
+          - ZIP SHA-256 \`$zip_sha\`
+          EOF
+
+          tag_sha() {
+            gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" |
+              jq -r --arg ref "refs/tags/$tag" '
+                .[] | select(.ref == $ref) | .object |
+                if .type == "commit" then .sha else error("expected a lightweight tag") end'
+          }
+          release_snapshot() {
+            gh api --paginate "repos/$GITHUB_REPOSITORY/releases" |
+              jq -cs --arg tag "$tag" '
+                map(.[]) | map(select(.tag_name == $tag)) |
+                if length <= 1 then .[0] else error("ambiguous release tag") end'
+          }
+          verify_asset() {
+            local snapshot="$1" file="$2" digest="$3"
+            jq -e --arg name "$(basename "$file")" --arg digest "sha256:$digest" \
+              --argjson size "$(stat -c %s "$file")" '
+                [.assets[] | select(.name == $name)] |
+                length == 1 and .[0].state == "uploaded" and
+                .[0].digest == $digest and .[0].size == $size' <<< "$snapshot" > /dev/null
+          }
+          verify_pair() {
+            local snapshot="$1"
+            jq -e '.prerelease and (.assets | length == 2)' <<< "$snapshot" > /dev/null
+            verify_asset "$snapshot" "$rom" "$rom_sha"
+            verify_asset "$snapshot" "$zip" "$zip_sha"
+          }
+          stage_asset() {
+            local snapshot="$1" file="$2" digest="$3"
+            if jq -e --arg name "$(basename "$file")" 'any(.assets[]; .name == $name)' <<< "$snapshot" > /dev/null; then
+              verify_asset "$snapshot" "$file" "$digest"
+            else
+              gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "$file"
+            fi
+          }
+
+          existing_sha=$(tag_sha)
+          if [ -z "$existing_sha" ]; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" > /dev/null
+          fi
+          test "$(tag_sha)" = "$GITHUB_SHA"
+          snapshot=$(release_snapshot)
+          if [ "$snapshot" = null ]; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --draft --prerelease --latest=false --title "WordPass 21-language expansion ($short)" \
+              --notes-file "$notes"
+            snapshot=$(release_snapshot)
+          fi
+
+          if jq -e '.draft and .prerelease' <<< "$snapshot" > /dev/null; then
+            stage_asset "$snapshot" "$rom" "$rom_sha"
+            stage_asset "$snapshot" "$zip" "$zip_sha"
+            snapshot=$(release_snapshot)
+            verify_pair "$snapshot"
+            test "$(tag_sha)" = "$GITHUB_SHA"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file "$notes" --draft=false
+          fi
+          snapshot=$(release_snapshot)
+          jq -e '.draft == false' <<< "$snapshot" > /dev/null
+          verify_pair "$snapshot"
+          test "$(tag_sha)" = "$GITHUB_SHA"
+          printf 'Release %s\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$tag" | tee -a "$GITHUB_STEP_SUMMARY"
