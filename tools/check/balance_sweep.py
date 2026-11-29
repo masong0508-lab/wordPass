@@ -38,6 +38,8 @@ def main():
     parser.add_argument('--attempts', type=int, default=200)
     parser.add_argument('--seed-base', type=int, default=1000)
     parser.add_argument('--baseline', help='optional Git revision for a paired comparison')
+    parser.add_argument('--lockdown-ramp', action='store_true',
+                        help='compare the opt-in ramp with the same current sources under default rules')
     parser.add_argument('--require-identical', action='store_true', help='fail if paired per-shelf reports differ')
     parser.add_argument('--output', type=Path, help='save CSV reports and the JSON summary in this directory')
     args = parser.parse_args()
@@ -45,11 +47,18 @@ def main():
         parser.error('require shelves 1..39 in order and attempts 1..1000')
     if not 0 <= args.seed_base <= 0xffffffff:
         parser.error('--seed-base must fit an unsigned 32-bit value')
-    if args.require_identical and not args.baseline:
+    if args.lockdown_ramp and args.baseline:
+        parser.error('--lockdown-ramp and --baseline select different comparisons')
+    if args.require_identical and not (args.baseline or args.lockdown_ramp):
         parser.error('--require-identical needs --baseline')
     implementations = {'current': ((ROOT / 'source/board.c').read_text(), (ROOT / 'source/dict.c').read_text())}
     sha = None
-    if args.baseline:
+    if args.lockdown_ramp:
+        sha = 'current-default'
+        implementations['baseline'] = implementations['current']
+        board,dictionary = implementations['current']
+        implementations['current'] = ('#define WP_EXPERIMENTAL_LOCKDOWN_RAMP 1\n'+board,dictionary)
+    elif args.baseline:
         sha = run(['git', 'rev-parse', '--verify', '--end-of-options', args.baseline + '^{commit}']).strip()
         if not re.fullmatch(r'[0-9a-f]{40}', sha):
             raise RuntimeError('baseline did not resolve to a commit')

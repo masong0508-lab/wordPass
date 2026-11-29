@@ -4,7 +4,7 @@
 .SUFFIXES:
 
 # `make check` (native rule tests) and `make dict` run without devkitARM
-NATIVE_GOALS := check dict pools variants guide guide-check songs music-render music-check bot bot-run
+NATIVE_GOALS := check check-lockdown-ramp dict pools variants guide guide-check songs music-render music-check bot bot-run
 ifneq ($(MAKECMDGOALS),)
 ifeq ($(filter-out $(NATIVE_GOALS),$(MAKECMDGOALS)),)
 NATIVE := 1
@@ -69,6 +69,9 @@ endif
 # without .git still identify themselves as BUILD source, never a random date.
 WP_BUILD_REV ?= $(shell git rev-parse --short=7 HEAD 2>/dev/null || printf source)
 CFLAGS += -DWP_BUILD_REV=\"$(WP_BUILD_REV)\"
+ifeq ($(WP_EXPERIMENTAL_LOCKDOWN_RAMP),1)
+CFLAGS += -DWP_EXPERIMENTAL_LOCKDOWN_RAMP=1
+endif
 CXXFLAGS := $(CFLAGS) -fno-rtti -fno-exceptions
 ASFLAGS  := -g $(ARCH)
 LDFLAGS   = -specs=ds_arm9.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
@@ -162,7 +165,7 @@ variants:
 #   make check
 CHECK_SRC := tools/check/board_test.c tools/check/stubs.c source/board.c source/dict.c source/pools.c source/lang.c source/langload.c source/music.c source/songs.c source/guide.c source/font.c source/ui.c source/ui_strings.c
 LANG_SRC  := tools/check/lang_test.c tools/check/stubs.c source/dict.c source/pools.c
-check:
+check: check-lockdown-ramp
 	@mkdir -p $(BUILD)
 	gcc -std=gnu11 -Wall -Wextra -Wshadow -I tools/check/stub -I source -DCFG_PATH='"$(BUILD)/settings_test.cfg"' \
 	    tools/check/settings_test.c source/settings.c -Wl,--wrap=rename,--wrap=fwrite,--wrap=remove -o $(BUILD)/settings_check
@@ -232,6 +235,16 @@ check:
 # The balance bot (tools/check/bot.c): plays the real rules code headlessly with a competent and a weak player model and
 # prints per-shelf tables (docs/BALANCE.md). `make bot` builds build/bot; `make bot-run` runs English and the other
 # languages in parallel into build/bot-<code>.md (about ten minutes). `make check` only runs its --selftest.
+.PHONY: check-lockdown-ramp
+check-lockdown-ramp:
+	@mkdir -p $(BUILD)
+	@for mode in 0 1; do \
+	  gcc -std=gnu11 -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections \
+	    -Itools/check/stub -Isource -DWP_EXPERIMENTAL_LOCKDOWN_RAMP=$$mode \
+	    tools/check/lockdown_ramp_test.c source/board.c -Wl,--gc-sections \
+	    -o $(BUILD)/lockdown-ramp-$$mode && $(BUILD)/lockdown-ramp-$$mode || exit 1; \
+	done
+
 BOT_SRC := tools/check/bot.c tools/check/stubs.c source/board.c source/dict.c source/pools.c source/lang.c source/langload.c source/music.c source/songs.c source/ui.c source/ui_strings.c
 BOT_LANGS ?= en es de fr fi
 bot:
