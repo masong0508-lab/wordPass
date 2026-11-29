@@ -189,7 +189,9 @@ jobs:
           path: source-input
       - name: Build and audit the expanded 21-language ROM
         run: |
-          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
+          # The pinned container Git predates command-scope safe.directory support.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           mkdir -p recovery-roms/expanded/build recovery-roms/evidence
           make clean
           make WP_BUILD_REV="${GITHUB_SHA:0:7}" WP_21_MAIN=1 CYR_EXTERNAL_DIR=source-input/source-pinned/sourced-preview CJK_ASSETS_DIR=native-input/twenty-packs 2>&1 | tee recovery-roms/evidence/expanded-build.log
