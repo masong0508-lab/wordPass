@@ -1,6 +1,8 @@
-name: WordPass sourced Russian and Ukrainian experimental ROM
+name: WordPass integrated languages and sourced ROMs
 
 on:
+  push:
+    branches: [main]
   pull_request:
     paths:
       - 'data/cyrlex/*_source_candidates.json'
@@ -284,7 +286,7 @@ jobs:
           retention-days: 7
 
   cjk-assets:
-    if: github.event_name == 'workflow_dispatch' || contains(github.head_ref, '16-language')
+    if: github.event_name != 'pull_request' || contains(github.head_ref, '16-language') || contains(github.head_ref, '20-language') || contains(github.head_ref, '21-language')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -370,7 +372,7 @@ jobs:
           path: cjk-screens/
 
   twenty-assets:
-    if: contains(github.head_ref, '20-language')
+    if: github.event_name != 'pull_request' || contains(github.head_ref, '20-language') || contains(github.head_ref, '21-language')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -378,14 +380,15 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y python3-pil fonts-noto-cjk fonts-noto-core
-          /usr/bin/python3 experiments/cjk/gen_extended.py --out twenty-packs
+          /usr/bin/python3 experiments/cjk/gen_extended.py --include-greek --out twenty-packs
+          /usr/bin/python3 tools/check/native_preservation_test.py
           gcc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -Iexperiments/cjk/source -Itwenty-packs experiments/cjk/test_extended.c experiments/cjk/source/cjk_core.c -o /tmp/extended-check
           /tmp/extended-check
           cp /usr/share/doc/fonts-noto-cjk/copyright twenty-packs/CJK-FONT-NOTICE.txt
           cp /usr/share/doc/fonts-noto-core/copyright twenty-packs/CORE-FONT-NOTICE.txt
       - uses: actions/upload-artifact@v7
         with:
-          name: wordPass-20-language-assets
+          name: wordPass-21-language-assets
           path: twenty-packs/
   twenty-rom:
     needs: [source-packs, twenty-assets]
@@ -399,19 +402,19 @@ jobs:
           path: .
       - uses: actions/download-artifact@v7
         with:
-          name: wordPass-20-language-assets
+          name: wordPass-21-language-assets
           path: twenty-packs
-      - name: Build unified twenty-language ROM
+      - name: Build unified 21-language ROM
         run: |
           make clean
-          make WP_20_MAIN=1 CYR_EXTERNAL_DIR=sourced-preview CJK_ASSETS_DIR=twenty-packs
-          test "$(find nitrofiles/cjk -name '*.bin' | wc -l)" -eq 7
-          python3 tools/check/audit_rom_languages.py wordPass.nds wordPass.elf --nm "$DEVKITARM/bin/arm-none-eabi-nm" --expected 20 --output build/language-packed-audit.json
+          make WP_21_MAIN=1 CYR_EXTERNAL_DIR=sourced-preview CJK_ASSETS_DIR=twenty-packs
+          test "$(find nitrofiles/cjk -name '*.bin' | wc -l)" -eq 8
+          python3 tools/check/audit_rom_languages.py wordPass.nds wordPass.elf --nm "$DEVKITARM/bin/arm-none-eabi-nm" --expected 21 --output build/language-packed-audit.json
           python3 tools/check/rom_budget.py --rom wordPass.nds --elf wordPass.elf --mode preview --preview-root nitrofiles/cyrpreview --nm "$DEVKITARM/bin/arm-none-eabi-nm" --forbid-float-printf --output build/rom-budget-integrated.json
           sha256sum wordPass.nds > wordPass.nds.sha256
       - uses: actions/upload-artifact@v7
         with:
-          name: wordPass-20-language-main-candidate
+          name: wordPass-21-language-main-candidate
           path: |
             wordPass.nds
             wordPass.elf
@@ -432,17 +435,17 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
         with:
-          name: wordPass-20-language-main-candidate
+          name: wordPass-21-language-main-candidate
           path: .
       - run: python3 -m pip install py-desmume pillow numpy
       - name: Existing Latin and Cyrillic integration regression
         run: |
           sha256sum -c wordPass.nds.sha256
           python3 tools/emu/test_integrated_languages.py wordPass.nds wordPass.elf existing-out
-      - name: Seven native-script language gameplay and save regression
-        run: python3 tools/emu/test_cjk_integration.py wordPass.nds wordPass.elf extended-out 20
+      - name: Eight native-script language gameplay and save regression
+        run: python3 tools/emu/test_cjk_integration.py wordPass.nds wordPass.elf extended-out 21
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: wordPass-20-language-screens
+          name: wordPass-21-language-screens
           path: extended-out/*.png

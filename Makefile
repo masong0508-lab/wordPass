@@ -71,7 +71,7 @@ CFLAGS += -DWP_CYR_PREVIEW
 endif
 # Compile an immutable revision string into both ROM flavors. Archive builds
 # without .git still identify themselves as BUILD source, never a random date.
-WP_BUILD_REV ?= $(shell git rev-parse --short=7 HEAD 2>/dev/null || printf source)
+WP_BUILD_REV ?= $(shell if [ -n "$$GITHUB_SHA" ]; then printf '%.7s' "$$GITHUB_SHA"; else git rev-parse --short=7 HEAD 2>/dev/null || printf source; fi)
 CFLAGS += -DWP_BUILD_REV=\"$(WP_BUILD_REV)\"
 ifeq ($(WP_EXPERIMENTAL_LOCKDOWN_RAMP),1)
 CFLAGS += -DWP_EXPERIMENTAL_LOCKDOWN_RAMP=1

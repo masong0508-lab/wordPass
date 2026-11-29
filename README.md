@@ -1,5 +1,32 @@
 # wordPass
 
+## Current integrated build: 21 languages
+
+Main now contains the complete pending tutorial and language-integration stack,
+including both Indonesian and the recovered Greek branch. The combined DS build
+is produced by the **WordPass integrated languages and sourced ROMs** workflow;
+its artifact is `wordPass-21-language-main-candidate`. The workflow runs on main
+pushes as well as relevant pull requests and manual runs.
+
+The 21-language build retains language IDs 0–19 and adds Greek at 20. It restores
+67 additional Korean, Hindi and Turkish words and 93 Greek words. The eight
+native-script packs contain 1,539 starter entries in total. They complement the
+large Latin and source-backed Russian/Ukrainian dictionaries; they are not
+complete dictionaries. Existing word order, historical Daily vocabulary and
+Hindi tile IDs are pinned against the previously delivered ROM.
+
+For a local combined build, generate assets with
+`python3 experiments/cjk/gen_extended.py --include-greek --out native-packs`,
+prepare the real RU/UK packs following `docs/CYR-SOURCES.md`, and build with
+`make WP_21_MAIN=1 CYR_EXTERNAL_DIR=sourced-preview CJK_ASSETS_DIR=native-packs`.
+The original 11-language build, 13/16/20-language configurations and standalone
+engineering preview remain available. The earlier build descriptions below
+explain those configurations.
+
+The [reconciliation record](docs/qa/wordpass-main-reconciliation.md) records the
+pending PR heads, preservation decisions and validation. The older staged fire
+ramp is retained as an [explicit experiment](docs/experiments/LOCKDOWN-RAMP.md).
+
 **Bookworm × Minesweeper for the Nintendo DS.**
 Find every letter of a hidden password to clear the shelf. Chain the visible
 letter gems into words to score, put out flames and earn clues. Hold a shoulder
