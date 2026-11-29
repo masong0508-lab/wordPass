@@ -31,10 +31,19 @@ def main(rom,elf,output,flavor="16"):
         a=symbol(elf,"cjkDailyRanked")
         return int.from_bytes(bytes(e.mem.unsigned[a:a+4]),"little")
     ga=symbol(elf,"cjkGame")
-    fields=member_offsets(elf,"cjkGame",("len","turns","score","focus","tile","back","opened","heat","heatLimit","burnEvery","burnTick","flame","loss","shelf","passLen","foundMask","dealSeed","bankedScore","words","lastWord"))
+    fields=member_offsets(elf,"cjkGame",("len","chain","turns","score","focus","tile","back","opened","heat","heatLimit","burnEvery","burnTick","flame","loss","shelf","passLen","foundMask","dealSeed","bankedScore","words","lastWord"))
     def read(name,n=1):
         a=ga+fields[name]
         return int.from_bytes(bytes(e.mem.unsigned[a:a+n]),"little")
+    def chain():
+        a=ga+fields["chain"]
+        return list(e.mem.unsigned[a:a+read("len")])
+    def touch(x,y):
+        e.emu.input.touch_set_pos(x,y)
+        e.run(5)
+    def lift():
+        e.emu.input.touch_release()
+        e.run(5)
     def wait(state):
         for _ in range(3000):
             if e.state()["state"]==state:
@@ -66,6 +75,38 @@ def main(rom,elf,output,flavor="16"):
         assert first==second,"stable CJK frame differs between VRAM banks"
         assert read("heatLimit")==10 and read("burnEvery")==4 and read("shelf",2)==1
         e.shot(str(out/f"cjk-{i}-fresh.png"))
+        touch(18,20)
+        touch(18,95)
+        assert chain()==[0,1,2,3],("fast native stroke",i,chain())
+        touch(18,170)
+        assert chain()==[0,1,2,3,4,5],("fast native stroke beyond the board",i,chain())
+        touch(18,45)
+        assert chain()==[0,1],("fast native backtrack",i,chain())
+        lift()
+        e.tap(215,77,settle=12)
+        # The diagonal crosses the hole at cell 1 before reaching cell 6,
+        # even though 6 is adjacent to the initial cell 0.
+        hole=ga+fields["opened"]+1
+        back=ga+fields["back"]+1
+        hidden=e.mem.unsigned[back]
+        e.mem.unsigned[hole]=1
+        e.mem.unsigned[back]=0
+        touch(12,29)
+        touch(38,41)
+        touch(46,34)
+        assert chain()==[0],("fast native stroke across a hole",i,chain())
+        lift()
+        e.tap(215,77,settle=12)
+        touch(18,20)
+        touch(18,170)
+        touch(46,34)
+        assert chain()==[0],("native overshoot across a hole",i,chain())
+        lift()
+        e.tap(46,34,settle=12)
+        assert chain()==[0,6] and read("turns",4)==0,("native retouch",i,chain())
+        e.mem.unsigned[back]=hidden
+        e.mem.unsigned[hole]=0
+        e.tap(215,77,settle=12)
         e.tap(215,105,settle=12)
         assert 2<=read("len")<=6
         e.tap(215,49,settle=12)
@@ -188,5 +229,5 @@ def main(rom,elf,output,flavor="16"):
     e.press("B",settle=12);wait(0)
     assert int(e.mem.unsigned[symbol(elf,"S")+so["language"]])==last-1
     select(0);e.tap(52,147,settle=18);wait(1)
-    print("CJK INTEGRATION OK: words, expanded entries and text cache, peels, fire, retry, progression, training, independent careers, ranked Daily reservation, replay and reboot")
+    print("CJK INTEGRATION OK: fast strokes, backtracking, holes, words, expanded entries and text cache, peels, fire, retry, progression, training, independent careers, ranked Daily reservation, replay and reboot")
 if __name__=="__main__":main(*sys.argv[1:])

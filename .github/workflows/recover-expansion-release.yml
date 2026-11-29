@@ -55,6 +55,7 @@ jobs:
           "$RUNNER_TEMP/extended-check" 2>&1 | tee -a evidence/expanded-assets.log
           /usr/bin/python3 tools/check/expanded_import_test.py 2>&1 | tee -a evidence/expanded-assets.log
           /usr/bin/python3 tools/check/expanded_pack_test.py 2>&1 | tee -a evidence/expanded-assets.log
+          /usr/bin/python3 tools/check/native_forms_test.py 2>&1 | tee -a evidence/expanded-assets.log
           /usr/bin/python3 experiments/cjk/gen_expanded.py --out twenty-packs 2>&1 | tee -a evidence/expanded-assets.log
           /usr/bin/python3 tools/check/expanded_preservation_test.py --assets twenty-packs 2>&1 | tee -a evidence/expanded-assets.log
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iexperiments/cjk/source experiments/cjk/test_pack_roundtrip.c experiments/cjk/source/cjk_pack.c -o "$RUNNER_TEMP/native-pack-roundtrip"
@@ -386,12 +387,16 @@ jobs:
           test -s "$zip"
           rom_sha=$(sha256sum "$rom" | cut -d ' ' -f 1)
           zip_sha=$(sha256sum "$zip" | cut -d ' ' -f 1)
+          native_records=$(unzip -p "$zip" MANIFEST.json | jq -er '
+            .locale_record_counts as $counts |
+            ["zh-Hans", "zh-Hant", "ja", "ko", "hi", "id", "tr", "el"] |
+            map($counts[.]) | add')
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<EOF
           Verified 21-language WordPass expansion at commit \`$GITHUB_SHA\`.
           [Build and verification run]($RUN_URL)
 
-          The ROM contains 135,184 native-script records, including all 1,539
+          The ROM contains $native_records native-script records, including all 1,539
           published records in their original order. The ZIP contains the matching
           ROM and ELF, source manifests and notices, verification evidence, and
           the recovery bundle with retained branch and pull-request histories.

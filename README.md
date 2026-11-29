@@ -9,9 +9,12 @@ its artifact is `wordPass-21-language-main-candidate`. The workflow runs on main
 pushes as well as relevant pull requests and manual runs.
 
 The 21-language build retains language IDs 0–19 and adds Greek at 20. Its
-eight native dictionaries now contain **135,184 playable entries**, including
-**133,645 additions** from pinned CC-CEDICT, JMdict and English Wiktionary/Kaikki
-sources. Every one of the 1,539 previously released native records keeps its
+eight native dictionaries now contain **137,672 playable entries** from pinned
+CC-CEDICT, JMdict and English Wiktionary/Kaikki sources. This pass appends
+**1,751 Greek** and **737 Turkish** source-attested noun/adjective forms.
+All **135,184 entries from the preceding expansion** retain their original order,
+readings and meanings, and its glyphs remain identical. Every one of the 1,539
+originally released native records also keeps its
 word order, reading, meaning and tile IDs. Released glyphs, UI strips and the
 ASCII font are retained exactly. Historical Daily vocabulary stays unchanged
 through November 29, 2026; Classic and later Daily dates use the expanded pools.
@@ -24,8 +27,17 @@ through November 29, 2026; Classic and later Daily dates use the expanded pools.
 | Korean | 25,000 |
 | Hindi | 15,662 |
 | Indonesian | 8,151 |
-| Turkish | 7,095 |
-| Greek | 4,276 |
+| Turkish | 7,832 |
+| Greek | 6,027 |
+
+The native-language board now follows quick stylus drags through crossed tiles,
+including reverse drags that shorten the selected word. Crossing an empty hole
+stops that gesture until the stylus is lifted; revealed diamonds remain playable.
+Hint first searches for a word clearing every flame about to escape on the next
+fire step, including flames above open-hole chimneys. The search has a fixed work
+limit and retains the existing fallback if it cannot find a saving word within
+that limit. Training and turns without imminent fire keep their previous hint
+order. See the [playability pass record](docs/qa/wordpass-playability-20261129.md).
 
 Readings retain Japanese kana and source accents. Longer English meanings are
 stored in full, with wrapping and visible clipping on the DS screen. The new

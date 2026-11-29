@@ -248,5 +248,31 @@
       "NotoSans-Regular.ttf": "89c3c497f618fdaa0b2d1e98fef93582f28c71debd2c4a8cdf41f190ced2909d",
       "NotoSansDevanagari-Regular.ttf": "79a470365ccb210fa3c7d8d8ff2e005ef9d983cfd067f735a0caf7e15070ca9f"
     }
+  },
+  "supplements": {
+    "el": {
+      "filename": "el-forms.tsv.gz",
+      "sha256_gzip": "de7f86c024f1953e7d767523450b62130bf8b10d41ac45ed6c9ee25819e6ba4c",
+      "added": 1751,
+      "previous_total": 4276,
+      "total": 6027,
+      "candidates": 1751,
+      "source_id": "kaikki-en-el",
+      "source_sha256_gzip": "cbf73c15005e143c496dc46c155a593e8d59880ef2059761d26e89fe2f96ff25",
+      "base_selection_sha256_gzip": "0f84a6daa57c658cc27caf1d7af5721b02e06c8c8534d6d8789e4128c098f3da",
+      "policy": "Attested modern noun/adjective declensions; parent matches selected source sense and POS; ambiguous parent meanings, multiple qualifying parents and unknown tags rejected; complete parent meaning; source sense IDs retained; original record order unchanged."
+    },
+    "tr": {
+      "filename": "tr-forms.tsv.gz",
+      "sha256_gzip": "93c31f0748286928c425ce2b107ef79ea7f3133110bfd3104fb0dbf4d13681a9",
+      "added": 737,
+      "previous_total": 7095,
+      "total": 7832,
+      "candidates": 737,
+      "source_id": "kaikki-en-tr",
+      "source_sha256_gzip": "ccaa8909f6f6ad3403d5891cbbd94799b56c67176d18967502f20baa29a6cb32",
+      "base_selection_sha256_gzip": "dff6d5739ac93ee54ddc1fecbdcac07c50b8feecb98860026b48b3fd63b8fe85",
+      "policy": "Attested modern noun/adjective declensions; parent matches selected source sense and POS; ambiguous parent meanings, multiple qualifying parents and unknown tags rejected; complete parent meaning; source sense IDs retained; original record order unchanged."
+    }
   }
 }

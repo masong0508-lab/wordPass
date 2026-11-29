@@ -387,6 +387,7 @@ jobs:
           /tmp/extended-check
           /usr/bin/python3 tools/check/expanded_import_test.py
           /usr/bin/python3 tools/check/expanded_pack_test.py
+          /usr/bin/python3 tools/check/native_forms_test.py
           /usr/bin/python3 experiments/cjk/gen_expanded.py --out twenty-packs
           /usr/bin/python3 tools/check/expanded_preservation_test.py --assets twenty-packs
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iexperiments/cjk/source experiments/cjk/test_pack_roundtrip.c experiments/cjk/source/cjk_pack.c -o /tmp/native-pack-roundtrip

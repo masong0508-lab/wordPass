@@ -251,6 +251,10 @@ check: check-lockdown-ramp
 	$(BUILD)/cjk_text_check
 	gcc -std=c11 -O2 -Wall -Wextra -Werror -DCJ_PACK_TEST_FAULTS -Iexperiments/cjk/source experiments/cjk/test_pack.c experiments/cjk/source/cjk_pack.c -Wl,--wrap=malloc,--wrap=calloc,--wrap=free,--wrap=fopen,--wrap=fclose,--wrap=fread -o $(BUILD)/cjk_pack_check
 	$(BUILD)/cjk_pack_check $(BUILD)/cjk_pack_fixture.bin
+	gcc -std=c11 -O2 -Wall -Wextra -Werror -Iexperiments/cjk/source experiments/cjk/test_fire.c experiments/cjk/source/cjk_core.c -o $(BUILD)/cjk_fire_check
+	$(BUILD)/cjk_fire_check
+	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -DWP_CJK_MAIN -DWP_20_MAIN -DWP_21_MAIN -Itools/check/stub/cjk_input -Iexperiments/cjk/source tools/check/cjk_input_test.c experiments/cjk/source/cjk_integrated.c experiments/cjk/source/cjk_core.c experiments/cjk/source/cjk_pack.c experiments/cjk/source/cjk_text.c source/script_career.c source/script_daily.c -o $(BUILD)/cjk_input_check
+	$(BUILD)/cjk_input_check
 	gcc -std=gnu11 -O2 -Wall -Wextra -Wshadow -DWP_CYR_PREVIEW -I source tools/check/script_preview_test.c source/script_preview.c source/script_rules.c source/script_board.c source/script_ledger.c source/script_daily.c source/script_checkpoint.c source/pools_v2.c source/tiles_v2.c source/dict_v4.c -o $(BUILD)/script_preview_check
 	$(BUILD)/script_preview_check $(BUILD)/cyrpreview/ru/dict.bin $(BUILD)/cyrpreview/uk/dict.bin $(BUILD)/cyrpreview/ru/tiles.bin $(BUILD)/cyrpreview/uk/tiles.bin $(BUILD)/cyrpreview/ru/pools.bin $(BUILD)/cyrpreview/uk/pools.bin
 	gcc -std=gnu11 -O2 -Wall -Wextra -Wshadow -I source tools/check/script_ledger_test.c source/script_ledger.c -o $(BUILD)/script_ledger_check

@@ -32,6 +32,26 @@ static bool reference(CjGame *g,int urgent){
         }
     return false;
 }
+static void checkHintBudget(void){
+    CjWord words[128]={0};
+    for(unsigned i=0;i<sizeof words/sizeof words[0];i++){
+        words[i].len=6;
+        for(int j=0;j<5;j++)words[i].text[j]='A';
+        words[i].text[5]=(uint16_t)(0x5000+i);
+    }
+    const CjLexicon lex={words,sizeof words/sizeof words[0],NULL,0};
+    CjGame g;
+    assert(cjStartMode(&g,&lex,7,CJ_FIRE_NORMAL,1,0));
+    for(int i=0;i<CJ_CELLS;i++)g.tile[i]='A';
+    g.flame[5]=g.flame[11]=1;
+    // Every word looks promising until its final glyph, which is absent.
+    assert(!cjHint(&g));
+    unsigned nonDue=cjHintVisits;
+    g.burnTick=g.burnEvery-1;
+    assert(!cjHint(&g));
+    printf("CJK HINT BUDGET: %u non-due and %u due DFS visits\n",nonDue,cjHintVisits);
+    assert(nonDue==36000&&cjHintVisits==48000);
+}
 int main(void){
     unsigned checked=0;unsigned long long former=0,optimized=0;
     for(int a=0;a<CJ_CELLS;a++)for(int b=0;b<CJ_CELLS;b++)assert(cjAdjacent(a,b)==adj(a,b));
@@ -66,4 +86,5 @@ int main(void){
     }
     assert(optimized<former/2);
     printf("CJK OPTIMIZATION OK: %u identical hints; %llu old vs %llu new DFS visits (not FPS); tutorial and legacy date checks\n",checked,former,optimized);
+    checkHintBudget();
 }

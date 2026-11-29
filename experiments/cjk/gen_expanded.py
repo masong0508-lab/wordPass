@@ -3,6 +3,7 @@
 import argparse
 import gzip
 import hashlib
+from itertools import chain
 import json
 from pathlib import Path
 import shutil
@@ -161,6 +162,24 @@ def selected(path,expected):
             yield Candidate(*line.rstrip('\n').split('\t'))
 
 
+def selection_spec(manifest, locale):
+    """Return ordered, pinned inputs and totals without replacing earlier rows."""
+    primary = manifest['selections'][locale]
+    inputs = [primary]
+    added, total = primary['added'], primary['total']
+    supplement = manifest.get('supplements', {}).get(locale)
+    if supplement is not None:
+        if (supplement['previous_total'] != total or supplement['added'] <= 0
+                or supplement['total'] != total + supplement['added']
+                or supplement['total'] > 25000
+                or supplement['base_selection_sha256_gzip'] != primary['sha256_gzip']):
+            raise ValueError(f'{locale}: inconsistent supplemental selection')
+        inputs.append(supplement)
+        added += supplement['added']
+        total = supplement['total']
+    return inputs, added, total
+
+
 def copy_source_notices(source, out):
     notices = out/'source-notices'
     notices.mkdir(parents=True,exist_ok=True)
@@ -184,10 +203,11 @@ def main():
         shutil.copyfile(baseline.path/'cjk_ui_ids.h',out/'cjk_ui_ids.h')
         for index,locale in enumerate(LOCALES):
             old,ids = baseline.get(index)
-            selection = manifest['selections'][locale]
-            rows = selected(source/selection['filename'],selection['sha256_gzip'])
+            selections, expected_added, expected_total = selection_spec(manifest, locale)
+            rows = chain.from_iterable(selected(source/item['filename'], item['sha256_gzip'])
+                                       for item in selections)
             records,glyphs,mapping,added = extend(locale,old,rows,ids,Renderer(locale))
-            if len(added)!=selection['added'] or len(records)!=selection['total']:
+            if len(added)!=expected_added or len(records)!=expected_total:
                 raise ValueError(f'{locale}: fonts or baseline cannot reproduce vetted selection')
             blob = encode_v2(records,glyphs,old['labels'],old['ascii_font'])
             parsed = decode_pack(blob)

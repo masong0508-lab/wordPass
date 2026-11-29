@@ -149,13 +149,17 @@ bool cjPeelBlocked(const CjGame *g,int cell){
 }
 // Fire is an overlay on the character tiles. Movement uses only public
 // tile geometry; secret coordinates and characters never affect ignition.
+static int fireLanding(const CjGame *g,int cell,int end){
+    int below=cell+1;
+    while(below<end&&g->opened[below]&&!g->back[below])below++;
+    return below;
+}
 static bool fireStep(CjGame *g){
     for(int c=0;c<CJ_COLS;c++)if(g->flame[c*CJ_ROWS+CJ_ROWS-1])return false;
     for(int c=0;c<CJ_COLS;c++)for(int r=CJ_ROWS-2;r>=0;r--){
         int p=c*CJ_ROWS+r;
         if(!g->flame[p])continue;
-        int q=p+1,end=(c+1)*CJ_ROWS;
-        while(q<end&&g->opened[q]&&!g->back[q])q++;
+        int end=(c+1)*CJ_ROWS,q=fireLanding(g,p,end);
         if(q==end)return false;
         if(g->opened[q]||g->flame[q])continue;
         g->flame[p]=0;g->flame[q]=1;
@@ -252,19 +256,35 @@ unsigned cjHintVisits;
 #else
 #define HINT_VISIT() ((void)0)
 #endif
+enum { HINT_FIRE_BUDGET=12000,HINT_GENERAL_BUDGET=24000 };
+static uint64_t fireExitMask(const CjGame *g){
+    uint64_t exits=0;
+    for(int c=0;c<CJ_COLS;c++){
+        int end=(c+1)*CJ_ROWS;
+        for(int p=c*CJ_ROWS;p<end;p++)
+            if(g->flame[p]&&fireLanding(g,p,end)==end)exits|=UINT64_C(1)<<p;
+    }
+    return exits;
+}
+// For the fallback's deepest row, any matching flame is enough. The due
+// pass has no row restriction and must clear each cell in its target mask.
 static bool walk(const CjGame *g,const CjWord *w,int cell,int d,uint64_t used,
-                 uint8_t path[CJ_MAX],unsigned *budget,int urgent,bool hitFire){
-    if(!*budget||!tileOK(g,cell)||(used&(UINT64_C(1)<<cell)))return false;
+                 uint8_t path[CJ_MAX],unsigned *budget,int urgent,uint64_t pending){
+    if(!*budget||!tileOK(g,cell))return false;
+    uint64_t bit=UINT64_C(1)<<cell;
+    if(used&bit)return false;
     HINT_VISIT();--*budget;
     if(g->tile[cell]!=w->text[d])return false;
-    hitFire|=g->flame[cell]&&cell%CJ_ROWS==urgent;
-    int left=w->len-d-1,row=cell%CJ_ROWS;
-    if(urgent>=0&&!hitFire&&(row+left<urgent||row-left>urgent))return false;
+    if(pending&bit)pending=urgent>=0?0:pending&~bit;
+    if(pending&&urgent>=0){
+        int left=w->len-d-1,row=cell%CJ_ROWS;
+        if(row+left<urgent||row-left>urgent)return false;
+    }
     path[d]=(uint8_t)cell;
-    if(d+1==w->len)return urgent<0||hitFire;
-    used|=UINT64_C(1)<<cell;
+    if(d+1==w->len)return !pending;
+    used|=bit;
     for(const uint8_t *p=neighbors[cell];*p!=255;p++)
-        if(walk(g,w,*p,d+1,used,path,budget,urgent,hitFire))return true;
+        if(walk(g,w,*p,d+1,used,path,budget,urgent,pending))return true;
     return false;
 }
 // Stack-only index of playable root tiles, ordered by codepoint then cell.
@@ -285,13 +305,17 @@ static unsigned rootFirst(const HintRoots *roots,uint16_t cp){
     while(lo<hi){unsigned mid=(lo+hi)/2;if(roots->key[mid]<key)lo=mid+1;else hi=mid;}
     return lo;
 }
-static bool findHint(CjGame *g,const HintRoots *roots,int urgent,unsigned budget){
+static bool findHint(CjGame *g,const HintRoots *roots,int urgent,uint64_t target,unsigned budget){
+    unsigned minLen=0;
+    if(urgent<0)for(uint64_t mask=target;mask;mask&=mask-1)minLen++;
+    if(minLen>CJ_MAX)return false;
     uint8_t path[CJ_MAX];
     for(unsigned w=0;w<g->lex->count&&budget;w++){
         const CjWord *word=&g->lex->words[w];
+        if(word->len<minLen)continue;
         uint16_t first=word->text[0];
         for(unsigned i=rootFirst(roots,first);i<roots->count&&budget&&(roots->key[i]>>6)==first;i++)
-            if(walk(g,word,(int)(roots->key[i]&63),0,0,path,&budget,urgent,false)){
+            if(walk(g,word,(int)(roots->key[i]&63),0,0,path,&budget,urgent,target)){
                 g->len=word->len;memcpy(g->chain,path,g->len);return true;
             }
     }
@@ -303,10 +327,24 @@ bool cjHint(CjGame *g){
 #endif
     if(!g||!g->lex||cjEnded(g))return false;
     HintRoots roots;rootsBuild(g,&roots);
-    int urgent=-1;
-    for(int i=0;i<CJ_CELLS;i++)if(g->flame[i]&&i%CJ_ROWS>urgent)urgent=i%CJ_ROWS;
-    if(urgent>=0&&findHint(g,&roots,urgent,12000))return true;
-    return findHint(g,&roots,-1,24000);
+    if(g->heatLimit&&(uint8_t)(g->burnTick+1)>=g->burnEvery){
+        // Submitting a word clears flames and refills glyphs while keeping
+        // the openings, so the visible exit geometry already predicts loss.
+        uint64_t exits=fireExitMask(g);
+        if(exits&&findHint(g,&roots,-1,exits,HINT_FIRE_BUDGET))return true;
+    }
+    for(int row=CJ_ROWS-1;row>=0;row--){
+        uint64_t flames=0;
+        for(int c=0;c<CJ_COLS;c++){
+            int cell=c*CJ_ROWS+row;
+            if(g->flame[cell])flames|=UINT64_C(1)<<cell;
+        }
+        if(flames){
+            if(findHint(g,&roots,row,flames,HINT_FIRE_BUDGET))return true;
+            break;
+        }
+    }
+    return findHint(g,&roots,-1,0,HINT_GENERAL_BUDGET);
 }
 int cjTrainingStep(const CjGame *g){
     if(!g||!g->lex||g->heatLimit||cjEnded(g))return 0;

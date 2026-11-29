@@ -50,6 +50,7 @@ static u16 *surface;
 CjGame cjkGame;
 static int lang=-1, armed=-1;
 static bool peek, dirty=true, noHint=false,recoveryBlocked=false,drag,suppress,peelBlocked;
+static int lastTouchX,lastTouchY;
 #ifndef WP_20_MAIN
 static const uint16_t titles[3][5]={{0x7b80,0x4f53,0x4e2d,0x6587,0},{0x7e41,0x9ad4,0x4e2d,0x6587,0},{0x65e5,0x672c,0x8a9e,0,0}};
 #endif
@@ -135,10 +136,54 @@ static void displayWord(unsigned index,int readingY,int meaningY,unsigned lines)
     n=cjMeaningLines(meaning,wrapped,lines);
     for(unsigned i=0;i<n;i++)centered(meaningY+(int)i*11,wrapped[i],WHITE);
 }
-static void origin(int i,int *x,int *y){int c=i/CJ_ROWS,r=i%CJ_ROWS;*x=5+28*c;*y=10+25*r+((c&1)?12:0);}
+enum {
+    TOUCH_WIDTH=256, TOUCH_HEIGHT=192,
+    BOARD_X=5, BOARD_Y=10, COL_STEP=28, ROW_STEP=25, ODD_OFFSET=12,
+    TILE_WIDTH=26, TILE_HEIGHT=23,
+    BOARD_RIGHT=BOARD_X+(CJ_COLS-1)*COL_STEP+TILE_WIDTH,
+    BOARD_BOTTOM=BOARD_Y+(CJ_ROWS-1)*ROW_STEP+ODD_OFFSET+TILE_HEIGHT
+};
+static void origin(int i,int *x,int *y){
+    int col=i/CJ_ROWS,row=i%CJ_ROWS;
+    *x=BOARD_X+COL_STEP*col;*y=BOARD_Y+ROW_STEP*row+(col&1)*ODD_OFFSET;
+}
+static bool inBoardBounds(int x,int y){
+    return x>=BOARD_X&&x<BOARD_RIGHT&&y>=BOARD_Y&&y<BOARD_BOTTOM;
+}
 static int hit(int x,int y){
-    for(int i=0;i<CJ_CELLS;i++){int a,b;origin(i,&a,&b);if(x>=a&&x<a+26&&y>=b&&y<b+23)return i;}
-    return -1;
+    if(!inBoardBounds(x,y))return -1;
+    x-=BOARD_X;
+    int col=x/COL_STEP;
+    y-=BOARD_Y+(col&1)*ODD_OFFSET;
+    if(x%COL_STEP>=TILE_WIDTH||y<0||y>=CJ_ROWS*ROW_STEP||y%ROW_STEP>=TILE_HEIGHT)return -1;
+    return col*CJ_ROWS+y/ROW_STEP;
+}
+static bool isHole(int i){return cjkGame.opened[i]&&!cjkGame.back[i];}
+static void dragCell(int i){
+    if(i<0)return;
+    if(isHole(i))drag=false;
+    else dirty|=cjAdd(&cjkGame,i);
+}
+static void dragTo(int x,int y){
+    // Ignore missing touch readings before updating the last screen position.
+    if(x<0||x>=TOUCH_WIDTH||y<0||y>=TOUCH_HEIGHT||(x==0&&y==0))return;
+    int fromX=lastTouchX,fromY=lastTouchY;
+    if(fromX==x&&fromY==y)return;
+    lastTouchX=x;lastTouchY=y;
+    // Bresenham sampling walks at most 255 steps, including any board
+    // crossing on a segment to or from the margin. A hole ends the stroke.
+    int dx=abs(x-fromX),dy=abs(y-fromY);
+    int sx=fromX<x?1:-1,sy=fromY<y?1:-1;
+    int error=dx-dy,steps=dx>dy?dx:dy;
+    int previous=hit(fromX,fromY);
+    for(int step=0;step<steps&&drag;step++){
+        int twice=2*error;
+        if(twice>-dy){error-=dy;fromX+=sx;}
+        if(twice<dx){error+=dx;fromY+=sy;}
+        int cell=hit(fromX,fromY);
+        if(cell!=previous)dragCell(cell);
+        previous=cell;
+    }
 }
 static int selectionOrder(int i){for(int k=0;k<cjkGame.len;k++)if(cjkGame.chain[k]==i)return k+1;return 0;}
 static void button(int y,int id,u16 col){
@@ -255,13 +300,13 @@ void cjkDraw(u16 *target,bool upper,int y0,int y1){
     char msg[48];
     for(int i=0;i<CJ_CELLS;i++){
         int a,b;origin(i,&a,&b);
-        bool hole=cjkGame.opened[i]&&!cjkGame.back[i];
+        bool hole=isHole(i);
         int order=selectionOrder(i);
         u16 border=order?WHITE:cjkGame.focus==i?TEAL:GOLD;
         if(evidence&&!order&&!cjkGame.opened[i]&&cjAdjacent(cjkGame.focus,i))
             border=remaining==0?TEAL:remaining==covered?WHITE:RGB(11,19,29);
         if(cjkGame.flame[i]||(peek&&cjPeelBlocked(&cjkGame,i)))border=RED;
-        box(a,b,26,23,hole?BG:cjkGame.flame[i]?RGB(13,4,3):PANEL,border);
+        box(a,b,TILE_WIDTH,TILE_HEIGHT,hole?BG:cjkGame.flame[i]?RGB(13,4,3):PANEL,border);
         if(!hole)glyph(lang,a+5,b+3,cjkGame.tile[i],cjkGame.opened[i]?TEAL:WHITE);
         if(cjkGame.flame[i]){rect(a+3,b+19,20,2,RED);rect(a+8,b+17,10,2,GOLD);}
         int clue=cjClue(&cjkGame,i);
@@ -343,16 +388,19 @@ bool cjkInput(u32 down,u32 held,u32 up,const touchPosition *t){
             if(i>=0){
                 int x,y;origin(i,&x,&y);
                 if(peek||(held&KEY_L))armed=i;
-                else if((cjkGame.opened[i]&&!cjkGame.back[i])||(cjClue(&cjkGame,i)>=0&&!cjkGame.len&&t->px<x+9&&t->py<y+10)){
+                else if(isHole(i)||(cjClue(&cjkGame,i)>=0&&!cjkGame.len&&t->px<x+9&&t->py<y+10)){
                     cjkGame.focus=(int8_t)i;dirty=true;suppress=true;
-                }else{drag=true;dirty|=cjAdd(&cjkGame,i);}
+                }else{
+                    drag=true;lastTouchX=t->px;lastTouchY=t->py;
+                    dirty|=cjAdd(&cjkGame,i);
+                }
             }
         }
     }
     if((held&KEY_TOUCH)&&!suppress){
-        int i=hit(t->px,t->py);
-        if(armed>=0&&i!=armed)armed=-1;
-        else if(drag&&i>=0)dirty|=cjAdd(&cjkGame,i);
+        if(armed>=0){
+            if(hit(t->px,t->py)!=armed)armed=-1;
+        }else if(drag)dragTo(t->px,t->py);
     }
     if(up&KEY_TOUCH){
         if(armed>=0){peelBlocked=cjPeel(&cjkGame,armed)==-2;peek=false;dirty=true;}

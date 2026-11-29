@@ -10,7 +10,7 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'experiments/cjk'))
-from pack_format import decode_pack
+from pack_format import decode_pack, metadata_bytes
 
 def digest(data):return hashlib.sha256(data).hexdigest()
 
@@ -41,6 +41,21 @@ class PreservationTests(unittest.TestCase):
                 glyphs=b''.join(struct.pack('<17H',cp,*pack['glyphs'][cp]) for cp in pin['glyph_codes'])
                 self.assertEqual(digest(glyphs),pin['glyphs_sha256'])
                 self.assertEqual(len(pack['labels']),pin['ui_count'])
+                labels=b''.join(struct.pack('<15H',*(tuple(label)+(0,)*(15-len(label)))) for label in pack['labels'])
+                self.assertEqual(digest(labels+pack['ascii_font']),pin['ui_ascii_sha256'])
+
+    def test_entire_previous_expansion_keeps_records_glyphs_and_ui(self):
+        pins=json.loads((ROOT/'experiments/cjk/published_expanded_09246ec.json').read_text())['locales']
+        for locale,pin in pins.items():
+            with self.subTest(locale=locale):
+                pack=self.packs[locale]
+                self.assertGreaterEqual(len(pack['records']),pin['count'])
+                prefix=b''.join(struct.pack('<6HB',*(tuple(tiles)+(0,)*(6-len(tiles))),len(tiles))
+                                +metadata_bytes(reading,meaning)
+                                for tiles,reading,meaning in pack['records'][:pin['count']])
+                self.assertEqual(digest(prefix),pin['records_sha256'])
+                glyphs=b''.join(struct.pack('<17H',cp,*pack['glyphs'][cp]) for cp in pin['glyph_codes'])
+                self.assertEqual(digest(glyphs),pin['glyphs_sha256'])
                 labels=b''.join(struct.pack('<15H',*(tuple(label)+(0,)*(15-len(label)))) for label in pack['labels'])
                 self.assertEqual(digest(labels+pack['ascii_font']),pin['ui_ascii_sha256'])
 
