@@ -5,15 +5,18 @@ This verifies structural, gameplay and encoding consistency, not idiomatic
 translations or complete lexical accuracy. Uses the matching unstripped ELF
 only to locate the built-in English data; those bytes are read from the ROM.
 """
-import argparse,json,struct,sys,subprocess
+import argparse,hashlib,json,struct,sys,subprocess
 from pathlib import Path
 from collections import Counter
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'lang'))
 import dict_v4,pools_v2,tiles_v2
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'experiments'/'cjk'))
+from pack_format import HEADER,TILE_RECORD,decode_pack
 from sanitize_retail import WIDTHS,unpack_word,unreachable,passwords
 
 LANGS=('en','es','fr','de','it','pt','nl','sv','pl','da','fi')
 EXT=('zh-Hans','zh-Hant','ja','ko','hi','id','tr','el')
+LEGACY_RECORD_SIZE=struct.calcsize('<6HBx31s31s')
 def u32(d,o):return struct.unpack_from('<I',d,o)[0]
 
 def nitro(rom):
@@ -78,15 +81,8 @@ def latin(code,d,p,letters):
     return {'words':sum(counts),'passwords':pc,'themes':u32(p,4),'issues':{}}
 
 def native(data,locale):
-    magic,n,ng,nu,res,h=struct.unpack_from('<4sHHHHI',data)
-    assert magic==b'CJK1' and not res and len(data)==16+76*n+34*ng+30*nu+950
-    check=2166136261
-    for b in data[16:]:check=((check^b)*16777619)&0xffffffff
-    assert check==h
-    glyphs={};off=16+76*n;prev=-1
-    for i in range(ng):
-        cp,*bitmap=struct.unpack_from('<17H',data,off+34*i)
-        assert cp>prev;prev=cp;glyphs[cp]=any(bitmap)
+    pack=decode_pack(data)
+    glyphs={cp:any(rows) for cp,rows in pack['glyphs'].items()}
     seen=set()
     def code_ok(cp):
         if locale=='ko':return 0xac00<=cp<=0xd7a3
@@ -95,23 +91,79 @@ def native(data,locale):
         if locale=='tr':return chr(cp) in 'abcçdefgğhıijklmnoöprsştuüvyzâîû'
         if locale=='el':return 0x370<=cp<=0x3ff and chr(cp).isalpha()
         return 0x3000<=cp<=0xffff and not 0xd800<=cp<=0xdfff
-    for j in range(n):
-        *codes,length,r,g=struct.unpack_from('<6HBx31s31s',data,16+76*j)
-        key=tuple(codes[:length]);assert 2<=length<=6 and not any(codes[length:]) and key not in seen
+    for i,(key,reading,meaning) in enumerate(pack['records']):
+        if pack['format']==1:
+            # The shared decoder accepts legacy padding and empty text. The
+            # publication audit still requires the original content checks.
+            codes=TILE_RECORD.unpack_from(data,HEADER.size+i*LEGACY_RECORD_SIZE)[:6]
+            if any(codes[len(key):]):
+                raise ValueError(f'{locale}: legacy record {i} has nonzero unused tile IDs')
+            for field,value in (('reading',reading),('meaning',meaning)):
+                if not value or any(not ' '<=char<='~' for char in value):
+                    raise ValueError(f'{locale}: legacy record {i} has empty or nonprintable {field}')
+        assert key not in seen,(locale,key,'duplicate playable spelling')
         assert all(code_ok(cp) and glyphs.get(cp,False) for cp in key),(locale,key,'unrenderable tile')
+        assert all(ord(cp)<128 or glyphs.get(ord(cp),False) for cp in reading),(locale,reading,'unrenderable reading')
         seen.add(key)
-        for s in (r,g):
-            assert b'\0' in s and s[0] and all(32<=x<=126 for x in s.split(b'\0')[0])
-    for j in range(nu):
-        label=struct.unpack_from('<15H',data,off+34*ng+30*j)
-        assert label[0] and not label[-1] and all(cp in glyphs for cp in label if cp)
+    for label in pack['labels']:
         # Shaped text may contain a blank interior glyph chunk; not a missing tile.
-        assert any(glyphs[cp] for cp in label if cp)
-    return {'words':n,'glyphs':ng,'ui_labels':nu,'issues':{}}
+        assert label and all(cp in glyphs for cp in label)
+        assert any(glyphs[cp] for cp in label)
+    return {'words':len(pack['records']),'glyphs':len(glyphs),'ui_labels':len(pack['labels']),
+            'format':pack['format'],'resident_bytes':pack['resident_bytes'],'issues':{}}
+
+def expanded_locale_entries(path):
+    manifest=json.loads(path.read_text(encoding='utf-8'))
+    if not isinstance(manifest,dict) or manifest.get('format')!='CJK2':
+        raise ValueError('expanded manifest must declare CJK2 format')
+    locales=manifest.get('locales')
+    if not isinstance(locales,list):
+        raise ValueError('expanded manifest must contain a locale list')
+    entries={}
+    for entry in locales:
+        locale=entry.get('language') if isinstance(entry,dict) else None
+        if locale not in EXT:
+            raise ValueError(f'expanded manifest has unexpected locale {locale!r}')
+        if locale in entries:
+            raise ValueError(f'expanded manifest has duplicate locale {locale}')
+        entries[locale]=entry
+    missing=[locale for locale in EXT if locale not in entries]
+    if missing:
+        raise ValueError(f'expanded manifest is missing locales: {", ".join(missing)}')
+    return entries
+
+def audit_native_packs(files,expected,expanded_manifest=None):
+    entries=None
+    if expanded_manifest is not None:
+        if expected!=13+len(EXT):
+            raise ValueError('expanded manifest audit requires 21 languages')
+        entries=expanded_locale_entries(expanded_manifest)
+    report={}
+    for i,locale in enumerate(EXT[:expected-13]):
+        path=f'cjk/{i}.bin'
+        if path not in files:
+            raise ValueError(f'{locale}: missing embedded pack {path}')
+        data=files[path]
+        if entries is not None:
+            entry=entries[locale]
+            if data[:4]!=b'CJK2':
+                raise ValueError(f'{locale}: {path} must be a CJK2 pack')
+            digest=hashlib.sha256(data).hexdigest()
+            if digest!=entry.get('sha256'):
+                raise ValueError(f'{locale}: {path} SHA-256 does not match expanded manifest')
+        summary=native(data,locale)
+        if entries is not None:
+            count=entry.get('records')
+            if type(count) is not int or summary['words']!=count:
+                raise ValueError(f'{locale}: {path} record count does not match expanded manifest')
+            summary['sha256']=digest
+        report[locale]=summary
+    return report
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('rom',type=Path);p.add_argument('elf',type=Path)
     p.add_argument('--nm',default='nm');p.add_argument('--expected',type=int,choices=(16,20,21),default=21)
+    p.add_argument('--expanded-manifest',type=Path,help='verify all eight embedded CJK2 packs against this manifest')
     p.add_argument('--output',type=Path,required=True);a=p.parse_args()
     rom=a.rom.read_bytes();files=nitro(rom);enD,enP=english(rom,a.elf,a.nm);report={}
     for code in LANGS:
@@ -127,8 +179,8 @@ def main():
         manifest=json.loads(files[folder+'SOURCE-MANIFEST.json'])
         report[code]={'words':manifest['retained_word_count'],'passwords':manifest['total_password_count'],'issues':{}}
         print(code,report[code],flush=True)
-    for i,locale in enumerate(EXT[:a.expected-13]):
-        report[locale]=native(files[f'cjk/{i}.bin'],locale);print(locale,report[locale],flush=True)
+    for locale,summary in audit_native_packs(files,a.expected,a.expanded_manifest).items():
+        report[locale]=summary;print(locale,summary,flush=True)
     assert len(report)==a.expected
     a.output.parent.mkdir(parents=True,exist_ok=True)
     a.output.write_text(json.dumps(report,indent=2)+'\n')

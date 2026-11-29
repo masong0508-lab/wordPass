@@ -6,11 +6,18 @@ from fatrig import FatEmu, patch_dldi, make_card
 from wp import symbol
 from elf_abi import member_offsets
 
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'check'))
+from audit_rom_languages import nitro
+from pack_format import decode_pack
+
 def main(rom,elf,output,flavor="16"):
     twenty=flavor in ("20","21")
     last=int(flavor) if twenty else 16
     pick_step=21 if last==21 else 23
     out=Path(output);out.mkdir(parents=True,exist_ok=True)
+    packed=nitro(Path(rom).read_bytes())
+    native=[decode_pack(packed[f'cjk/{i}.bin']) for i in range(last-13)]
+    published=(252,252,252,159,176,160,195,93)
     dldi=patch_dldi(rom,str(out/"wordPass-integrated.nds"))
     card=str(out/"integrated-card.img")
     make_card(card,[("wordPass.nds",Path(dldi).read_bytes())])
@@ -24,7 +31,7 @@ def main(rom,elf,output,flavor="16"):
         a=symbol(elf,"cjkDailyRanked")
         return int.from_bytes(bytes(e.mem.unsigned[a:a+4]),"little")
     ga=symbol(elf,"cjkGame")
-    fields=member_offsets(elf,"cjkGame",("len","turns","score","focus","tile","back","opened","heat","heatLimit","burnEvery","burnTick","flame","loss","shelf","passLen","foundMask","dealSeed","bankedScore","words"))
+    fields=member_offsets(elf,"cjkGame",("len","turns","score","focus","tile","back","opened","heat","heatLimit","burnEvery","burnTick","flame","loss","shelf","passLen","foundMask","dealSeed","bankedScore","words","lastWord"))
     def read(name,n=1):
         a=ga+fields[name]
         return int.from_bytes(bytes(e.mem.unsigned[a:a+n]),"little")
@@ -113,6 +120,30 @@ def main(rom,elf,output,flavor="16"):
         e.run(12);lesson2=e.emu.screenshot().convert("RGB").crop((0,171,256,190)).tobytes()
         assert lesson1!=lesson2,"training prompt did not progress"
         e.shot(str(out/f"cjk-{i}-training.png"))
+        pack=native[i-13]
+        if pack['format']==2:
+            # Put a genuinely appended word on a public adjacent row. Touch
+            # and submit it through the game, then verify its original index
+            # and stable cached rendering in both VRAM banks.
+            index=published[i-13]
+            tiles,reading,meaning=pack['records'][index]
+            before_words=read("words",4)
+            e.press("Y",settle=12)
+            for col,cp in enumerate(tiles):
+                pos=6*col
+                addr=ga+fields['tile']+2*pos
+                e.mem.unsigned[addr]=cp&255;e.mem.unsigned[addr+1]=cp>>8
+            for col in range(len(tiles)):
+                e.tap(18+28*col,20+12*(col&1),settle=12)
+            assert read('len')==len(tiles)
+            e.run(20);selected=e.emu.screenshot().convert('RGB').tobytes()
+            e.run(1);assert selected==e.emu.screenshot().convert('RGB').tobytes(),"expanded selected text changed across VRAM banks"
+            e.shot(str(out/f'cjk-{i}-expanded-selected.png'))
+            e.tap(215,49,settle=12)
+            assert read('words',4)==before_words+1 and read('lastWord',2)==index,(i,index,reading,meaning)
+            e.run(20);accepted=e.emu.screenshot().convert('RGB').tobytes()
+            e.run(1);assert accepted==e.emu.screenshot().convert('RGB').tobytes(),"expanded accepted text changed across VRAM banks"
+            e.shot(str(out/f'cjk-{i}-expanded-accepted.png'))
         raw=bytes(e.mem.unsigned[ga+fields["back"]:ga+fields["back"]+36])
         for p in range(36):
             if raw[p]:
@@ -157,5 +188,5 @@ def main(rom,elf,output,flavor="16"):
     e.press("B",settle=12);wait(0)
     assert int(e.mem.unsigned[symbol(elf,"S")+so["language"]])==last-1
     select(0);e.tap(52,147,settle=18);wait(1)
-    print("CJK INTEGRATION OK: words, peels, fire, retry, progression, training, independent careers, ranked Daily reservation, replay and reboot")
+    print("CJK INTEGRATION OK: words, expanded entries and text cache, peels, fire, retry, progression, training, independent careers, ranked Daily reservation, replay and reboot")
 if __name__=="__main__":main(*sys.argv[1:])

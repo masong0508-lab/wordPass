@@ -318,7 +318,7 @@ def main():
             codes=','.join(hex(mapping[u]) for u in units)
             out.append('{{'+codes+'},'+str(len(units))+','+json.dumps(r)+','+json.dumps(g)+'},')
         out.append('};')
-    out.append('static const CjLexicon extraLexicons[]={'+','.join('{extra%d,sizeof extra%d/sizeof *extra%d}'%(i,i,i) for i in range(len(selected)))+'};')
+    out.append('static const CjLexicon extraLexicons[]={'+','.join('{extra%d,sizeof extra%d/sizeof *extra%d,NULL,0}'%(i,i,i) for i in range(len(selected)))+'};')
     (args.out/'extended_words.h').write_text('\n'.join(out)+'\n',encoding='ascii')
     (args.out/'EXTENDED-MANIFEST.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
 if __name__=='__main__':main()

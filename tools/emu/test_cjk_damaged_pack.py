@@ -16,7 +16,8 @@ def case(rom, elf, output, kind):
     damaged = out / "damaged-greek.nds"
     data = bytearray(Path(rom).read_bytes())
     offset, size = rom_file_range(rom, "cjk/7.bin")
-    assert size > 92 and data[offset:offset + 4] == b"CJK1"
+    assert size > 92 and data[offset:offset + 4] in (b"CJK1",b"CJK2")
+    header=24 if data[offset:offset+4]==b"CJK2" else 16
     # Keep the header and magic valid: the original four-byte boot probe
     # accepts this pack, but its payload checksum correctly fails on launch.
     if kind == "payload":
@@ -24,9 +25,9 @@ def case(rom, elf, output, kind):
     else:
         # A correct checksum does not make an invalid word record safe.
         # This gets past the boot probe and exercises the launch fallback.
-        data[offset + 16 + 12] = 0
+        data[offset + header + 12] = 0
         checksum = 2166136261
-        for byte in data[offset + 16:offset + size]:
+        for byte in data[offset + header:offset + size]:
             checksum = ((checksum ^ byte) * 16777619) & 0xffffffff
         struct.pack_into("<I", data, offset + 12, checksum)
     damaged.write_bytes(data)

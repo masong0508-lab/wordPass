@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 static const CjWord words[]={{{0x4e00,0x4e8c},2,"yi1 er4","one two"},{{0x4e09,0x56db},2,"san1 si4","three four"},{{0x4e00,0x4e8c,0x4e09},3,"yi1 er4 san1","one two three"}};
-static const CjLexicon lex={words,sizeof words/sizeof words[0]};
+static const CjLexicon lex={words,sizeof words/sizeof words[0],NULL,0};
 static void setup(CjGame *g,int mode,unsigned shelf){
     assert(cjStartMode(g,&lex,7,mode,shelf,40));
 }

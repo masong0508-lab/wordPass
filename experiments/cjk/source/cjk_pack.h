@@ -1,0 +1,44 @@
+#ifndef WORDPASS_CJK_PACK_H
+#define WORDPASS_CJK_PACK_H
+
+#include "cjk_core.h"
+#include <stdio.h>
+
+typedef struct { uint16_t code, rows[16]; } CjGlyph;
+_Static_assert(sizeof(CjGlyph) == 34, "packed glyph stride");
+
+typedef enum {
+    CJ_PACK_NONE,
+    CJ_PACK_IO,
+    CJ_PACK_FORMAT,
+    CJ_PACK_MEMORY
+} CjPackError;
+
+typedef struct {
+    CjLexicon lex;
+    unsigned char *data;
+    const CjGlyph *glyphs;
+    unsigned glyphCount;
+    const uint16_t (*labels)[15];
+    const uint8_t (*ascii)[10];
+    size_t allocatedBytes;
+    unsigned format;
+    CjPackError error;
+
+    // Internal CJK2 streaming and cache state.
+    FILE *file;
+    const unsigned char *metadataOffsets;
+    size_t metadataStart;
+    unsigned cachedIndex, cachedMeaning;
+    unsigned char cache[63 + 1 + 255 + 1];
+} CjPack;
+
+bool cjPackProbe(const char *path, unsigned expectedUi);
+// Initialize pack with {0} before first use. Open replaces any existing pack.
+bool cjPackOpen(CjPack *pack, const char *path, unsigned locale, unsigned expectedUi);
+void cjPackClose(CjPack *pack);
+// Both borrowed strings stay valid until a different index is requested or
+// the pack closes. Both outputs are NULL on failure.
+bool cjPackText(CjPack *pack, unsigned index, const char **reading, const char **meaning);
+
+#endif

@@ -97,6 +97,26 @@ class NmTests(unittest.TestCase):
 
 
 class BudgetTests(unittest.TestCase):
+    def test_expanded_rom_keeps_ram_reserve_and_accounts_for_native_packs(self):
+        native=[pack(code,160*1024) for code in ('zh-Hans','zh-Hant','ja','ko','hi','id','tr','el')]
+        report=budget.evaluate(symbols(160*1024+budget.MIN_RESERVE),32*1024*1024,'expanded',
+                               [pack('nl',128*1024)],[pack('ru',100*1024)],False,native)
+        self.assertEqual(report['status'],'pass')
+        self.assertEqual(report['rom_limit_bytes'],32*1024*1024)
+        self.assertEqual(report['worst_active_pack_mode'],'native')
+        self.assertEqual(report['remaining_before_other_allocations_bytes'],65536)
+        too_big=budget.evaluate(symbols(160*1024+budget.MIN_RESERVE-1),32*1024*1024,'expanded',
+                                [pack('nl',128*1024)],[pack('ru',100*1024)],False,native)
+        self.assertEqual(too_big['status'],'fail')
+        too_long=budget.evaluate(symbols(),32*1024*1024+1,'expanded',
+                                 [pack('nl',128*1024)],[pack('ru',100*1024)],False,native)
+        self.assertEqual(too_long['status'],'fail')
+
+    def test_expanded_budget_requires_every_native_pack(self):
+        with self.assertRaises(budget.BudgetInputError):
+            budget.evaluate(symbols(),20*1024*1024,'expanded',[pack('nl',1024)],
+                            [pack('ru',1024)],False,[pack('ja',1024)])
+
     def report(self, table=None, rom_bytes=17 * 1024 * 1024, mode='retail',
                retail=None, preview=None, forbid_float=False):
         return budget.evaluate(symbols() if table is None else table, rom_bytes, mode,
@@ -280,6 +300,30 @@ class PackTests(unittest.TestCase):
             code = budget.main(['--rom', str(rom), '--elf', 'unused.elf', '--mode', 'preview', '--output', str(output)])
         self.assertEqual(code, 2)
         self.assertIn('--preview-root', json.loads(output.read_text())['errors'][0])
+
+    def native_fixture(self,labels=31):
+        sys.path.insert(0,str(budget.ROOT/'experiments/cjk'))
+        from pack_format import encode_v2
+        raw=encode_v2([((0x4e00,0x4e01),'kana','x'*240)],
+                      {0x4e00:(1,)*16,0x4e01:(2,)*16},[(0x4e00,)]*labels,bytes(950))
+        root=self.root/'native';root.mkdir(exist_ok=True)
+        for i in range(3):(root/f'{i}.bin').write_bytes(raw)
+        return root,raw
+
+    def test_native_budget_counts_resident_sections_and_rejects_missing_or_corrupt_packs(self):
+        root,raw=self.native_fixture()
+        result=budget.scan_native_packs(root,3)
+        self.assertEqual(len(result),3)
+        self.assertEqual(result[0]['allocation_bytes'],1982)
+        self.assertEqual(result[0]['payload_bytes'],len(raw))
+        (root/'2.bin').write_bytes(raw[:-1]+bytes([raw[-1]^1]))
+        with self.assertRaises(budget.BudgetInputError):budget.scan_native_packs(root,3)
+        (root/'2.bin').unlink()
+        with self.assertRaises(budget.BudgetInputError):budget.scan_native_packs(root,3)
+
+    def test_native_budget_rejects_wrong_runtime_ui_profile(self):
+        root,_=self.native_fixture(labels=32)
+        with self.assertRaises(budget.BudgetInputError):budget.scan_native_packs(root,3)
 
 
 if __name__ == '__main__':

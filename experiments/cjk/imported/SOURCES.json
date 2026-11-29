@@ -1,0 +1,252 @@
+{
+  "schema": "wordpass-native-selections-v1",
+  "sources": [
+    {
+      "id": "kaikki-en-ko",
+      "locales": [
+        "ko"
+      ],
+      "source_name": "English Wiktionary Korean via Kaikki postprocessed data",
+      "url": "https://kaikki.org/dictionary/Korean/kaikki.org-dictionary-Korean.jsonl.gz",
+      "documentation_url": "https://kaikki.org/dictionary/Korean/",
+      "license": "CC-BY-SA-4.0 for original Wiktionary text; retain Kaikki/Wiktionary attribution; do not copy audio/examples",
+      "license_url": "https://en.wiktionary.org/wiki/Wiktionary:Copyrights",
+      "extraction_date": "2026-10-30",
+      "wikimedia_dump_date": "2026-10-01",
+      "extractor_commit": "19f9a3006a405fb7bfb40193dca41c7117a009a5",
+      "deprecation_url": "https://github.com/tatuylonen/wiktextract/issues/1178",
+      "gzip_bytes": 21576381,
+      "sha256_gzip": "2bf0aeac466458f2621e0ecfdd72b7b5b00a90c0e775443d55d369d6dab5ea83",
+      "uncompressed_bytes": 207649961,
+      "sha256_uncompressed": "c160b1dadd49b14109c2c1a29a616cc44064a738f91d2b98c1cdf457b90fde7f",
+      "filename": "ko_full.gz"
+    },
+    {
+      "id": "kaikki-en-hi",
+      "locales": [
+        "hi"
+      ],
+      "source_name": "English Wiktionary Hindi via Kaikki postprocessed data",
+      "url": "https://kaikki.org/dictionary/Hindi/kaikki.org-dictionary-Hindi.jsonl.gz",
+      "documentation_url": "https://kaikki.org/dictionary/Hindi/",
+      "license": "CC-BY-SA-4.0 for original Wiktionary text; retain Kaikki/Wiktionary attribution; do not copy audio/examples",
+      "license_url": "https://en.wiktionary.org/wiki/Wiktionary:Copyrights",
+      "extraction_date": "2026-10-30",
+      "wikimedia_dump_date": "2026-10-01",
+      "extractor_commit": "19f9a3006a405fb7bfb40193dca41c7117a009a5",
+      "deprecation_url": "https://github.com/tatuylonen/wiktextract/issues/1178",
+      "gzip_bytes": 18286006,
+      "sha256_gzip": "e60b373dbec502cbbd916e286b6156f582bb5cab85e279d8f0c09a763331e0e7",
+      "uncompressed_bytes": 168373020,
+      "sha256_uncompressed": "f4a417e93e7d494712a974e0ce167d071d01a75898917e194f4ca58ec7817e6c",
+      "filename": "hi_full.gz"
+    },
+    {
+      "id": "kaikki-en-id",
+      "locales": [
+        "id"
+      ],
+      "source_name": "English Wiktionary Indonesian via Kaikki postprocessed data",
+      "url": "https://kaikki.org/dictionary/Indonesian/kaikki.org-dictionary-Indonesian.jsonl.gz",
+      "documentation_url": "https://kaikki.org/dictionary/Indonesian/",
+      "license": "CC-BY-SA-4.0 for original Wiktionary text; retain Kaikki/Wiktionary attribution; do not copy audio/examples",
+      "license_url": "https://en.wiktionary.org/wiki/Wiktionary:Copyrights",
+      "extraction_date": "2026-10-30",
+      "wikimedia_dump_date": "2026-10-01",
+      "extractor_commit": "19f9a3006a405fb7bfb40193dca41c7117a009a5",
+      "deprecation_url": "https://github.com/tatuylonen/wiktextract/issues/1178",
+      "gzip_bytes": 10749713,
+      "sha256_gzip": "b4dbd2267b7f60e7d28ae6acc4d470bc055ca27e039646f9ec278759fe386443",
+      "uncompressed_bytes": 70005729,
+      "sha256_uncompressed": "3ebda79fc5ed7abd1995e2a46294362f3f9282bcf74b892b4d9588d76bdc97f5",
+      "filename": "id_full.gz"
+    },
+    {
+      "id": "kaikki-en-tr",
+      "locales": [
+        "tr"
+      ],
+      "source_name": "English Wiktionary Turkish via Kaikki postprocessed data",
+      "url": "https://kaikki.org/dictionary/Turkish/kaikki.org-dictionary-Turkish.jsonl.gz",
+      "documentation_url": "https://kaikki.org/dictionary/Turkish/",
+      "license": "CC-BY-SA-4.0 for original Wiktionary text; retain Kaikki/Wiktionary attribution; do not copy audio/examples",
+      "license_url": "https://en.wiktionary.org/wiki/Wiktionary:Copyrights",
+      "extraction_date": "2026-10-30",
+      "wikimedia_dump_date": "2026-10-01",
+      "extractor_commit": "19f9a3006a405fb7bfb40193dca41c7117a009a5",
+      "deprecation_url": "https://github.com/tatuylonen/wiktextract/issues/1178",
+      "gzip_bytes": 38129580,
+      "sha256_gzip": "ccaa8909f6f6ad3403d5891cbbd94799b56c67176d18967502f20baa29a6cb32",
+      "uncompressed_bytes": 462889173,
+      "sha256_uncompressed": "4adb303b621cdc2d52c7748b137508a946fee7c5f51ffabf404f266f19ee6109",
+      "filename": "tr_full.gz"
+    },
+    {
+      "id": "kaikki-en-el",
+      "locales": [
+        "el"
+      ],
+      "source_name": "English Wiktionary Greek via Kaikki postprocessed data",
+      "url": "https://kaikki.org/dictionary/Greek/kaikki.org-dictionary-Greek.jsonl.gz",
+      "documentation_url": "https://kaikki.org/dictionary/Greek/",
+      "license": "CC-BY-SA-4.0 for original Wiktionary text; retain Kaikki/Wiktionary attribution; do not copy audio/examples",
+      "license_url": "https://en.wiktionary.org/wiki/Wiktionary:Copyrights",
+      "extraction_date": "2026-10-30",
+      "wikimedia_dump_date": "2026-10-01",
+      "extractor_commit": "19f9a3006a405fb7bfb40193dca41c7117a009a5",
+      "deprecation_url": "https://github.com/tatuylonen/wiktextract/issues/1178",
+      "gzip_bytes": 25208708,
+      "sha256_gzip": "cbf73c15005e143c496dc46c155a593e8d59880ef2059761d26e89fe2f96ff25",
+      "uncompressed_bytes": 221294549,
+      "sha256_uncompressed": "6a6a930ef6fd2a011ccebda89c82ca73bb62456cd026cea583358c216aa173d7",
+      "filename": "el_full.gz"
+    },
+    {
+      "id": "cc-cedict",
+      "locales": [
+        "zh-Hans",
+        "zh-Hant"
+      ],
+      "source_name": "CC-CEDICT published by MDBG",
+      "url": "https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz",
+      "documentation_url": "https://www.mdbg.net/chinese/dictionary?page=cc-cedict",
+      "license": "CC-BY-SA-4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "release_date": "2026-11-28",
+      "gzip_bytes": 3987441,
+      "sha256_gzip": "39185ae607d7c955cadb7f0dcb51876bbf1282d509cdab231c5f1d1a0a7d8114",
+      "uncompressed_bytes": 9882436,
+      "sha256_uncompressed": "62a039509f63799d5a472ea7c6b7ccbb1929b5a09684750102684400725abb93",
+      "filename": "cedict.gz"
+    },
+    {
+      "id": "jmdict-b",
+      "locales": [
+        "ja"
+      ],
+      "source_name": "EDRDG JMdict basic English edition",
+      "url": "https://www.edrdg.org/pub/Nihongo/JMdict_b.gz",
+      "documentation_url": "https://www.edrdg.org/wiki/JMdict-EDICT_Dictionary_Project.html",
+      "license": "CC-BY-SA-4.0",
+      "license_url": "https://www.edrdg.org/edrdg/licence.html",
+      "release_date": "2026-11-29",
+      "gzip_bytes": 10336971,
+      "sha256_gzip": "4105fa04339089b027d59a494ff163014af06fc7293e31ede6e6a5944623b541",
+      "uncompressed_bytes": 61495299,
+      "sha256_uncompressed": "da84ea97f1f0c4324952714b0e7e707d47e60f163f8daf66236348041bb6e2a2",
+      "filename": "jmdict_b.gz"
+    }
+  ],
+  "wordfreq": {
+    "version": "3.1.1",
+    "official_repository": "https://github.com/rspeer/wordfreq",
+    "license_url": "https://github.com/rspeer/wordfreq/blob/master/NOTICE.md",
+    "license_code": "Apache-2.0",
+    "license_data": "CC-BY-SA-4.0 plus attribution to named underlying sources; retain full NOTICE and credit Robyn Speer and SUBTLEX authors",
+    "snapshot_period": "approximately through 2021, per upstream README",
+    "wheel_url": "https://files.pythonhosted.org/packages/24/61/62835c475d69872d30689f284497853fe33fe1d6dd18f57346d13305861d/wordfreq-3.1.1-py3-none-any.whl",
+    "sha256_wheel": "4b1c6ecffc6198be3396d5cf871c4423ca71c907c231348d352dd54d62b97473",
+    "notice_sha256": "d9b104dafe63886af55e7cea7484824e32e12d4e1f57f319923dd643b36d6b15",
+    "chinese_normalization": "wordfreq.chinese.simplify_chinese; jieba 0.42.1; no tokenizer called"
+  },
+  "ranking": "Exact wordfreq 3.1.1 whole-token probability (preprocess_text, simplify_chinese for zh), descending; JMdict priority then stable snapshot order. Both Chinese forms ranked on the paired simplified spelling. Unattested frequency sorts last. No tokenized fallback.",
+  "selection": "First applicable unflagged English meaning. Kaikki gloss paths retain full parent and leaf context. CC-CEDICT (old) senses and JMdict proper names are excluded. JMdict capital-initial glosses are excluded except first-person I expressions. ASCII punctuation normalized, native NFC spelling preserved, 2..6 valid units. Restricted readings/senses, exclusions and capacity checks are implemented in import_lexicons.py and gen_expanded.py. Maximum 25000 total records per locale.",
+  "selection_columns": [
+    "word",
+    "reading",
+    "meaning",
+    "source_id"
+  ],
+  "selections": {
+    "zh-Hans": {
+      "candidates": 85916,
+      "added": 24748,
+      "baseline": 252,
+      "total": 25000,
+      "sha256_gzip": "61bc7a0dd48fadcd826559d5a65cf08472b3969edf7bfb7e646531e3cdb5815c",
+      "filename": "zh-Hans.tsv.gz"
+    },
+    "zh-Hant": {
+      "candidates": 86006,
+      "added": 24748,
+      "baseline": 252,
+      "total": 25000,
+      "sha256_gzip": "c7edbdeb9f63b9bb9e3d6e615e7f789cc07db0455d956ff6d6848fa31583cfa6",
+      "filename": "zh-Hant.tsv.gz"
+    },
+    "ja": {
+      "candidates": 197843,
+      "added": 24748,
+      "baseline": 252,
+      "total": 25000,
+      "sha256_gzip": "23118664880ddb65fcc5c7d50565f0aa7cb30d0f19ccfd7aef7773c51494c572",
+      "filename": "ja.tsv.gz"
+    },
+    "ko": {
+      "candidates": 26469,
+      "added": 24841,
+      "baseline": 159,
+      "total": 25000,
+      "sha256_gzip": "efcff7ab21f76faba813afee5f4ed498d6a49954f8f5812c3e89314c76c8c225",
+      "filename": "ko.tsv.gz"
+    },
+    "hi": {
+      "candidates": 15656,
+      "added": 15486,
+      "baseline": 176,
+      "total": 15662,
+      "sha256_gzip": "292f7c73d0152d4dd1d9eba5265ee285d9adc505c4be001fa8ed120d29b4f7c4",
+      "filename": "hi.tsv.gz"
+    },
+    "id": {
+      "candidates": 8148,
+      "added": 7991,
+      "baseline": 160,
+      "total": 8151,
+      "sha256_gzip": "3639845bc457f916f0f631dc23296a9dcddde6040566e1ae05207b400bee6575",
+      "filename": "id.tsv.gz"
+    },
+    "tr": {
+      "candidates": 7089,
+      "added": 6900,
+      "baseline": 195,
+      "total": 7095,
+      "sha256_gzip": "dff6d5739ac93ee54ddc1fecbdcac07c50b8feecb98860026b48b3fd63b8fe85",
+      "filename": "tr.tsv.gz"
+    },
+    "el": {
+      "candidates": 4273,
+      "added": 4183,
+      "baseline": 93,
+      "total": 4276,
+      "sha256_gzip": "0f84a6daa57c658cc27caf1d7af5721b02e06c8c8534d6d8789e4128c098f3da",
+      "filename": "el.tsv.gz"
+    }
+  },
+  "baseline": {
+    "commit": "05ac36fd9ed4ff4b7906a73d46decedfbcca277b",
+    "rom_sha256": "e73c6d6337fe3f1ac9898bb1a30eab790bea4f3ec1f96636999fcc36c6a38b90",
+    "packs": {
+      "cjk/0.bin": "365e288fb3d6a83f01bbe6ef02e591ee5cec8e576605bea507481d571772d8e0",
+      "cjk/1.bin": "8b7b4df29070a3d6c6e7b2bf816aa254eb0b058b959c69e4688c3df2682d24b8",
+      "cjk/2.bin": "fec35bfb0df7fd5767af1cfaa96f999ad039acfb871b24e79676875b4d845101",
+      "cjk/3.bin": "c0e2df20b20a8596920e4c9f00c6ff8ef99beecbe077fbb3644805e76fc042b0",
+      "cjk/4.bin": "df2ce76b3fbf352ebd8fe0535e877347e3df0bcab988efb4d86b553a4a34760c",
+      "cjk/5.bin": "46386346205be2a7759b9683f702ef15988590d9568d3e31590eba03a20dd672",
+      "cjk/6.bin": "0d3252f3a66ce0c825dba6c4728e51c9b4c1b94229c8fdb3ccc69e6366316cf6",
+      "cjk/7.bin": "8273bcbcc8387f9644e56a371aa5ba3ed5dfc8d4d7163d44a75f1bc71c47ab65"
+    }
+  },
+  "selection_environment": {
+    "python": "3.12.14",
+    "Pillow": "13.0.0",
+    "RAQM": "0.11.0",
+    "FreeType": "2.14.3",
+    "zlib": "1.3.2",
+    "fonts_sha256": {
+      "NotoSansCJK-Regular.ttc": "b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a",
+      "NotoSans-Regular.ttf": "89c3c497f618fdaa0b2d1e98fef93582f28c71debd2c4a8cdf41f190ced2909d",
+      "NotoSansDevanagari-Regular.ttf": "79a470365ccb210fa3c7d8d8ff2e005ef9d983cfd067f735a0caf7e15070ca9f"
+    }
+  }
+}

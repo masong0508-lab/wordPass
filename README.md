@@ -8,25 +8,53 @@ is produced by the **WordPass integrated languages and sourced ROMs** workflow;
 its artifact is `wordPass-21-language-main-candidate`. The workflow runs on main
 pushes as well as relevant pull requests and manual runs.
 
-The 21-language build retains language IDs 0–19 and adds Greek at 20. It restores
-67 additional Korean, Hindi and Turkish words and 93 Greek words. The eight
-native-script packs contain 1,539 starter entries in total. They complement the
-large Latin and source-backed Russian/Ukrainian dictionaries; they are not
-complete dictionaries. Existing word order, historical Daily vocabulary and
-Hindi tile IDs are pinned against the previously delivered ROM.
+The 21-language build retains language IDs 0–19 and adds Greek at 20. Its
+eight native dictionaries now contain **135,184 playable entries**, including
+**133,645 additions** from pinned CC-CEDICT, JMdict and English Wiktionary/Kaikki
+sources. Every one of the 1,539 previously released native records keeps its
+word order, reading, meaning and tile IDs. Released glyphs, UI strips and the
+ASCII font are retained exactly. Historical Daily vocabulary stays unchanged
+through November 29, 2026; Classic and later Daily dates use the expanded pools.
+
+| Native dictionary | Entries |
+|---|---:|
+| Simplified Chinese | 25,000 |
+| Traditional Chinese | 25,000 |
+| Japanese | 25,000 |
+| Korean | 25,000 |
+| Hindi | 15,662 |
+| Indonesian | 8,151 |
+| Turkish | 7,095 |
+| Greek | 4,276 |
+
+Readings retain Japanese kana and source accents. Longer English meanings are
+stored in full, with wrapping and visible clipping on the DS screen. The new
+indexed format keeps only the active language's tiles and lookup tables in
+memory and reads definitions when the displayed word changes. The expanded
+build uses a 32 MiB ROM-content budget; the original DS memory boundary and
+64 KiB minimum static reserve remain required checks.
 
 For a local combined build, generate assets with
-`python3 experiments/cjk/gen_extended.py --include-greek --out native-packs`,
-and prepare the real RU/UK packs following `docs/CYR-SOURCES.md`. Run `make clean`
-before switching ROM flavors, then build with
+`python3 experiments/cjk/gen_expanded.py --out native-packs`, and prepare the
+real RU/UK packs following `docs/CYR-SOURCES.md`. Run `make clean` before
+switching ROM flavors, then build with
 `make WP_21_MAIN=1 CYR_EXTERNAL_DIR=sourced-preview CJK_ASSETS_DIR=native-packs`.
-The original 11-language build, 13/16/20-language configurations and standalone
-engineering preview remain available. The earlier build descriptions below
-explain those configurations.
+The checked-in selections are sufficient to generate the native packs; a build
+does not fetch mutable dictionary URLs or require wordfreq. Python, Pillow with
+RAQM and the Noto fonts are needed for raster generation. The original
+11-language build, 13/16/20-language configurations and CJK1 generators remain
+available. The older descriptions below explain those preserved configurations.
+
+The [source notices](experiments/cjk/imported/NOTICES.md) describe licensing,
+snapshot hashes, selection rules and mechanical-selection limits. The Japanese
+name filter is deliberately conservative and can also omit valid capitalized
+common terms. New vocabulary has not received comprehensive native-speaker
+editorial review.
 
 The [reconciliation record](docs/qa/wordpass-main-reconciliation.md) records the
-pending PR heads, preservation decisions and validation. The older staged fire
-ramp is retained as an [explicit experiment](docs/experiments/LOCKDOWN-RAMP.md).
+pending PR heads and earlier integration. The [deeper recovery audit](docs/qa/wordpass-recovery-expansion.md)
+accounts for the retained branches, old PRs, source copies and archived PR95
+material. The staged fire ramp remains an [explicit experiment](docs/experiments/LOCKDOWN-RAMP.md).
 
 **Bookworm × Minesweeper for the Nintendo DS.**
 Find every letter of a hidden password to clear the shelf. Chain the visible
@@ -39,12 +67,16 @@ letters. The slots fill automatically in any discovery order; no password typing
 
 ## Get the ROM
 
-- **Complete ROM set (recommended):** open the latest successful **build** under [GitHub Actions](https://github.com/masong0508-lab/wordPass/actions/workflows/build.yml) and download the `wordPass-complete-ROM-set` artifact. Inside is `wordPass-ROM-set.zip` plus its `.sha256` checksum. The ZIP contains `wordPass.nds` (regular game), `wordPass-cyr-preview.nds` (**experimental Russian/Ukrainian DEMO only**), usage notes, a JSON manifest, ROM checksums, the full third-party attribution inventory and source/rights notices. New v2 manifests hash every accompanying notice as well as both ROMs; verification still accepts historical v1 archives. This improves provenance integrity but **does not certify outstanding data or music redistribution rights**. The two ROMs remain separate; use the retail ROM for normal play.
+- **Expanded 21-language game:** open the latest successful [integrated-language workflow](https://github.com/masong0508-lab/wordPass/actions/workflows/sourced-cyr-preview.yml) and download `wordPass-21-language-main-candidate`. It contains the unified ROM, matching ELF, source manifests, notices and audit evidence.
+- **Original retail and preview ROM set:** open the latest successful **build** under [GitHub Actions](https://github.com/masong0508-lab/wordPass/actions/workflows/build.yml) and download the `wordPass-complete-ROM-set` artifact. Inside is `wordPass-ROM-set.zip` plus its `.sha256` checksum. The ZIP contains `wordPass.nds` (regular game), `wordPass-cyr-preview.nds` (**experimental Russian/Ukrainian DEMO only**), usage notes, a JSON manifest, ROM checksums, the full third-party attribution inventory and source/rights notices. New v2 manifests hash every accompanying notice as well as both ROMs; verification still accepts historical v1 archives. This improves provenance integrity but **does not certify outstanding data or music redistribution rights**. The two ROMs remain separate; use the retail ROM for normal play.
 - **Single ROM:** the same workflow still uploads `wordPass` (regular ROM and matching ELF) and `wordPass-cyr-preview` (opt-in demo). Tagged versions (`v*`) currently attach the regular ROM to a release.
 - **On your own machine:** install Docker and run `./build.sh`. The ROM appears as `wordPass.nds`. The Docker image is pinned so the ROM boots in DeSmuME, melonDS and on hardware.
 - Play it in melonDS or DeSmuME, or copy it to a flashcart. The ten extra languages live in the ROM's own filesystem, so use a flashcart that runs the ROM normally.
 
-## Roadmap and additional writing systems
+## Earlier build configurations and roadmap
+
+The sections below retain the development history of the earlier build flavors.
+The current 21-language configuration is described at the top of this page.
 
 The separate Russian/Ukrainian engineering ROM is still a **demo**, but it
 now gives fair Minesweeper-style numbered clues instead of showing which

@@ -2,14 +2,14 @@
 #include <stdio.h>
 #include <string.h>
 #include "cjk_core.h"
+#include "cjk_pack.h"
+#include "cjk_text.h"
 #include "cjk_integrated.h"
 #include "../../../source/script_career.h"
 #include "cjk_ui_ids.h"
 #include <stdlib.h>
-typedef struct { uint16_t code,rows[16]; } CjGlyph;
-_Static_assert(sizeof(CjGlyph)==34,"packed glyph stride");
 unsigned char *cjkPack;
-static CjWord *words;
+static CjPack nativePack;
 static CjLexicon lex;
 static const CjGlyph *glyphs;
 static unsigned glyphCount;
@@ -41,33 +41,8 @@ const char *cjkLocaleName(int locale){
     };
     return locale>=0&&locale<CJ_LOCALE_COUNT?names[locale]:"LANGUAGE";
 }
-static unsigned rd16(const unsigned char *b){return b[0]|((unsigned)b[1]<<8);}
-static uint32_t rd32(const unsigned char *b){return rd16(b)|((uint32_t)rd16(b+2)<<16);}
-static uint32_t hash(const unsigned char *p,size_t n){
-    uint32_t h=2166136261u;while(n--)h=(h^*p++)*16777619u;return h;
-}
-static bool probePack(FILE *f){
-    unsigned char header[16],chunk[256];
-    if(fread(header,1,sizeof header,f)!=sizeof header||memcmp(header,"CJK1",4))return false;
-    unsigned count=rd16(header+4),ng=rd16(header+6),nu=rd16(header+8);
-    if(!count||count>1024||!ng||ng>1024||nu!=UI_COUNT||rd16(header+10))return false;
-    size_t remaining=76u*count+34u*ng+30u*nu+950u;
-    if(remaining+sizeof header>65536)return false;
-    uint32_t checksum=2166136261u;
-    while(remaining){
-        size_t n=remaining<sizeof chunk?remaining:sizeof chunk;
-        if(fread(chunk,1,n,f)!=n)return false;
-        for(size_t j=0;j<n;j++)checksum=(checksum^chunk[j])*16777619u;
-        remaining-=n;
-    }
-    return checksum==rd32(header+12)&&fgetc(f)==EOF&&!ferror(f);
-}
 void cjkProbe(void){
-    for(int i=0;i<CJ_LOCALE_COUNT;i++){
-        FILE *f=fopen(packPaths[i],"rb");
-        available[i]=f&&probePack(f);
-        if(f)fclose(f);
-    }
+    for(int i=0;i<CJ_LOCALE_COUNT;i++)available[i]=cjPackProbe(packPaths[i],UI_COUNT);
 }
 bool cjkAvailable(int locale){return locale>=0&&locale<CJ_LOCALE_COUNT&&available[locale];}
 
@@ -131,30 +106,6 @@ static void ascii(int x,int y,const char *s,u16 color){
 static void centered(int y,const char *s,u16 color){
     int x=128-(int)strlen(s)*4;if(x<0)x=0;ascii(x,y,s,color);
 }
-static int glyphIndex(uint16_t cp){
-    unsigned lo=0,hi=glyphCount;
-    while(lo<hi){unsigned m=(lo+hi)/2;if(glyphs[m].code<cp)lo=m+1;else hi=m;}
-    return lo<glyphCount&&glyphs[lo].code==cp?(int)lo:-1;
-}
-static bool glyphPresent(uint16_t cp){
-    int i=glyphIndex(cp);if(i<0)return false;
-    for(int r=0;r<16;r++)if(glyphs[i].rows[r])return true;
-    return false;
-}
-static bool tileCodeOK(int locale,unsigned cp){
-#ifdef WP_20_MAIN
-    if(locale==3)return cp>=0xac00&&cp<=0xd7a3;
-    if(locale==4)return cp>=0xe000&&cp<0xf000;
-    if(locale==5)return cp>='a'&&cp<='z';
-    if(locale==6)return (cp>='a'&&cp<='z')||cp==0xe7||cp==0x11f||cp==0x131||cp==0xf6||cp==0x15f||cp==0xfc||cp==0xe2||cp==0xee||cp==0xfb;
-#ifdef WP_21_MAIN
-    if(locale==7)return cp>=0x370&&cp<=0x3ff;
-#endif
-#else
-    (void)locale;
-#endif
-    return cp>=0x3000&&cp<=0xffff&&!(cp>=0xd800&&cp<=0xdfff);
-}
 static int nativeWidth(int id){int n=0;while(uiLabels[id][n])n++;return n*16;}
 static void nativeText(int x,int y,int id,u16 color){
     for(int i=0;uiLabels[id][i];i++)glyph(lang,x+i*16,y,uiLabels[id][i],color);
@@ -166,6 +117,23 @@ static void nativeTitle(int locale,int x,int y,u16 color){
 #else
     for(int i=0;i<4&&titles[locale][i];i++)glyph(locale,x+i*17,y,titles[locale][i],color);
 #endif
+}
+static void displayWord(unsigned index,int readingY,int meaningY,unsigned lines){
+    const char *reading,*meaning;
+    if(!cjPackText(&nativePack,index,&reading,&meaning)){
+        centered(meaningY,"Definition unavailable",RED);return;
+    }
+    uint16_t codes[CJ_TEXT_COLUMNS+1];
+    unsigned n=cjReadingLine(reading,codes),width=0;
+    for(unsigned i=0;i<n;i++)width+=codes[i]<128?8:16;
+    int x=128-(int)width/2;
+    for(unsigned i=0;i<n;i++){
+        if(codes[i]<128){char c[2]={(char)codes[i],0};ascii(x,readingY+3,c,TEAL);x+=8;}
+        else {glyph(lang,x,readingY,codes[i],TEAL);x+=16;}
+    }
+    char wrapped[CJ_TEXT_LINES][CJ_TEXT_COLUMNS+1];
+    n=cjMeaningLines(meaning,wrapped,lines);
+    for(unsigned i=0;i<n;i++)centered(meaningY+(int)i*11,wrapped[i],WHITE);
 }
 static void origin(int i,int *x,int *y){int c=i/CJ_ROWS,r=i%CJ_ROWS;*x=5+28*c;*y=10+25*r+((c&1)?12:0);}
 static int hit(int x,int y){
@@ -255,7 +223,7 @@ void cjkDraw(u16 *target,bool upper,int y0,int y1){
         int idx=cjSelected(&cjkGame);
         for(int i=0;i<cjkGame.len;i++)glyph(lang,128-cjkGame.len*9+i*18,98,cjkGame.tile[cjkGame.chain[i]],idx>=0?GOLD:WHITE);
         if(idx>=0){
-            const CjWord *w=&cjkGame.lex->words[idx];centered(120,w->reading,TEAL);centered(136,w->meaning,WHITE);
+            displayWord((unsigned)idx,117,136,1);
             if(cjkGame.heatLimit){
                 int delta=cjHeatCost(&cjkGame,cjWordHeat(cjkGame.len));
                 for(int i=0;i<cjkGame.len;i++)if(cjkGame.flame[cjkGame.chain[i]])delta-=2;
@@ -271,8 +239,7 @@ void cjkDraw(u16 *target,bool upper,int y0,int y1){
             if(cjkGame.heatLimit){sniprintf(msg,sizeof msg,"+%d",cjHeatCost(&cjkGame,2));ascii(218,143,msg,GOLD);}
         }
     }else if(cjkGame.lastWord!=UINT16_MAX){
-        const CjWord *w=&cjkGame.lex->words[cjkGame.lastWord];
-        centered(100,w->reading,TEAL);centered(116,w->meaning,WHITE);
+        displayWord(cjkGame.lastWord,100,119,3);
     }else nativeCenter(105,UI_MAKE_WORD,WHITE);
     int remaining=0,covered=0;
     bool evidence=!cjEnded(&cjkGame)&&cjEvidence(&cjkGame,cjkGame.focus,&remaining,&covered);
@@ -317,46 +284,20 @@ void cjkDraw(u16 *target,bool upper,int y0,int y1){
 void cjkLeave(void){
     finishRecord(true);
     recordPath=NULL;dailyDate=0;dailyMode=false;cjkDailyRanked=0;recorded=false;
-    free(words);free(cjkPack);words=NULL;cjkPack=NULL;glyphs=NULL;uiLabels=NULL;ascii8=NULL;
+    cjPackClose(&nativePack);cjkPack=NULL;glyphs=NULL;glyphCount=0;uiLabels=NULL;ascii8=NULL;
     memset(&cjkGame,0,sizeof cjkGame);memset(&lex,0,sizeof lex);lang=-1;armed=-1;drag=suppress=false;
 }
 bool cjkEnter(int locale,u32 initialSeed,int date,bool training,int difficulty,const char *cfg){
     cjkLeave();
     if(!cjkAvailable(locale))return false;
-    FILE *f=fopen(packPaths[locale],"rb");
-    if(!f)goto bad;
-    if(fseek(f,0,SEEK_END)){fclose(f);goto bad;}
-    long bytes=ftell(f);
-    if(bytes<16||bytes>65536||fseek(f,0,SEEK_SET)){fclose(f);goto bad;}
-    cjkPack=malloc((size_t)bytes);
-    if(!cjkPack){fclose(f);return false;}
-    bool loaded=fread(cjkPack,1,(size_t)bytes,f)==(size_t)bytes;fclose(f);
-    if(!loaded||memcmp(cjkPack,"CJK1",4))goto bad;
-    unsigned count=rd16(cjkPack+4),ng=rd16(cjkPack+6),nu=rd16(cjkPack+8);
-    if(!count||count>1024||!ng||ng>1024||nu!=UI_COUNT||rd16(cjkPack+10)||
-       16u+76u*count+34u*ng+30u*nu+950u!=(unsigned)bytes||
-       hash(cjkPack+16,(size_t)bytes-16)!=rd32(cjkPack+12))goto bad;
-    words=calloc(count,sizeof *words);if(!words)goto unavailableMemory;
-    for(unsigned i=0;i<count;i++){
-        const unsigned char *r=cjkPack+16+76*i;
-        unsigned n=r[12];if(n<2||n>CJ_MAX||r[13]||!memchr(r+14,0,31)||!memchr(r+45,0,31))goto bad;
-        for(unsigned j=0;j<n;j++){
-            unsigned cp=rd16(r+2*j);if(!tileCodeOK(locale,cp))goto bad;
-            words[i].text[j]=(uint16_t)cp;
-        }
-        words[i].len=(uint8_t)n;words[i].reading=(const char *)r+14;words[i].meaning=(const char *)r+45;
+    if(!cjPackOpen(&nativePack,packPaths[locale],(unsigned)locale,UI_COUNT)){
+        if(nativePack.error==CJ_PACK_MEMORY)goto unavailableMemory;
+        goto bad;
     }
-    glyphs=(const CjGlyph *)(cjkPack+16+76*count);glyphCount=ng;
-    for(unsigned i=1;i<ng;i++)if(glyphs[i-1].code>=glyphs[i].code)goto bad;
-    uiLabels=(const uint16_t (*)[15])(cjkPack+16+76*count+34*ng);
-    for(unsigned i=0;i<count;i++)for(unsigned j=0;j<words[i].len;j++)
-        if(!glyphPresent(words[i].text[j]))goto bad;
-    for(unsigned i=0;i<nu;i++){
-        if(!uiLabels[i][0]||uiLabels[i][14])goto bad;
-        for(unsigned j=0;uiLabels[i][j];j++)if(glyphIndex(uiLabels[i][j])<0)goto bad;
-    }
-    ascii8=(const uint8_t (*)[10])(cjkPack+16+76*count+34*ng+30*nu);
-    lex.words=words;lex.count=(uint16_t)cjDailyVocabularyForLocale((unsigned)locale,count,date);
+    cjkPack=nativePack.data;glyphs=nativePack.glyphs;glyphCount=nativePack.glyphCount;
+    uiLabels=nativePack.labels;ascii8=nativePack.ascii;
+    lex=nativePack.lex;
+    lex.count=(uint16_t)cjDailyVocabularyForLocale((unsigned)locale,lex.count,date);
     bool daily=date!=0;
     if(!cjStartMode(&cjkGame,&lex,initialSeed,training?CJ_FIRE_OFF:daily?CJ_FIRE_NORMAL:difficulty,1,0))goto bad;
     lang=locale;dailyMode=daily;dailyDate=date;recordPath=cfg;recorded=false;

@@ -82,7 +82,7 @@ def words_header(sets):
         out.append('};')
     out.append('static const CjLexicon lexicons[3] = {')
     for i in range(3):
-        out.append(f'    {{words{i},sizeof words{i}/sizeof words{i}[0]}},')
+        out.append(f'    {{words{i},sizeof words{i}/sizeof words{i}[0],NULL,0}},')
     out.extend(('};', '#endif'))
     return '\n'.join(out) + '\n'
 

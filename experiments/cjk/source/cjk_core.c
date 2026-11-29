@@ -52,10 +52,40 @@ static uint16_t randomChar(CjGame *g){
     return w->text[(next(g)>>8)%w->len];
 }
 static bool tileOK(const CjGame *g,int i){return cellOK(i)&&(!g->opened[i]||g->back[i]);}
+#ifdef CJ_LOOKUP_TEST
+unsigned cjLookupComparisons;
+#endif
+static int wordCompare(const CjWord *word,const uint16_t *text,int len){
+#ifdef CJ_LOOKUP_TEST
+    cjLookupComparisons++;
+#endif
+    unsigned n=word->len<(unsigned)len?word->len:(unsigned)len;
+    for(unsigned i=0;i<n;i++)
+        if(word->text[i]!=text[i])return word->text[i]<text[i]?-1:1;
+    return (int)word->len-len;
+}
 int cjLookup(const CjLexicon *lex,const uint16_t *text,int len){
+#ifdef CJ_LOOKUP_TEST
+    cjLookupComparisons=0;
+#endif
     if(!lex||!lex->words||!text||len<2||len>CJ_MAX)return -1;
-    for(unsigned i=0;i<lex->count;i++)
+    if(lex->order&&lex->orderCount){
+        unsigned lo=0,hi=lex->orderCount;
+        while(lo<hi){
+            unsigned mid=lo+(hi-lo)/2;
+            if(wordCompare(&lex->words[lex->order[mid]],text,len)<0)lo=mid+1;
+            else hi=mid;
+        }
+        if(lo==lex->orderCount)return -1;
+        unsigned id=lex->order[lo];
+        return id<lex->count&&wordCompare(&lex->words[id],text,len)==0?(int)id:-1;
+    }
+    for(unsigned i=0;i<lex->count;i++){
+#ifdef CJ_LOOKUP_TEST
+        cjLookupComparisons++;
+#endif
         if(lex->words[i].len==len&&!memcmp(text,lex->words[i].text,(size_t)len*2))return (int)i;
+    }
     return -1;
 }
 bool cjStartMode(CjGame *g,const CjLexicon *lex,uint32_t seed,int mode,unsigned shelf,uint32_t score){
@@ -289,9 +319,12 @@ unsigned cjDailyVocabulary(unsigned count,int date){
 }
 unsigned cjDailyVocabularyForLocale(unsigned locale,unsigned count,int date){
     static const uint16_t published[8]={252,252,252,141,157,160,165,93};
+    static const uint16_t released[8]={252,252,252,159,176,160,195,93};
     if(locale<3)count=cjDailyVocabulary(count,date);
     if(locale<8&&date>0&&date<=20261128&&count>published[locale])
         count=published[locale];
+    if(locale<8&&date>0&&date<=20261129&&count>released[locale])
+        count=released[locale];
     return count;
 }
 bool cjRecover(CjGame *g){

@@ -377,14 +377,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Generate shaped Hindi, Hangul and native Latin packs
+      - name: Verify preserved assets and generate expanded native dictionaries
         run: |
           sudo apt-get update
           sudo apt-get install -y python3-pil fonts-noto-cjk fonts-noto-core
-          /usr/bin/python3 experiments/cjk/gen_extended.py --include-greek --out twenty-packs
+          /usr/bin/python3 experiments/cjk/gen_extended.py --include-greek --out legacy-twenty-packs
           /usr/bin/python3 tools/check/native_preservation_test.py
-          gcc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -Iexperiments/cjk/source -Itwenty-packs experiments/cjk/test_extended.c experiments/cjk/source/cjk_core.c -o /tmp/extended-check
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -Iexperiments/cjk/source -Ilegacy-twenty-packs experiments/cjk/test_extended.c experiments/cjk/source/cjk_core.c -o /tmp/extended-check
           /tmp/extended-check
+          /usr/bin/python3 tools/check/expanded_import_test.py
+          /usr/bin/python3 tools/check/expanded_pack_test.py
+          /usr/bin/python3 experiments/cjk/gen_expanded.py --out twenty-packs
+          /usr/bin/python3 tools/check/expanded_preservation_test.py --assets twenty-packs
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iexperiments/cjk/source experiments/cjk/test_pack_roundtrip.c experiments/cjk/source/cjk_pack.c -o /tmp/native-pack-roundtrip
+          /usr/bin/python3 tools/check/native_pack_roundtrip_test.py /tmp/native-pack-roundtrip twenty-packs
           cp /usr/share/doc/fonts-noto-cjk/copyright twenty-packs/CJK-FONT-NOTICE.txt
           cp /usr/share/doc/fonts-noto-core/copyright twenty-packs/CORE-FONT-NOTICE.txt
       - uses: actions/upload-artifact@v7
@@ -410,8 +416,8 @@ jobs:
           make clean
           make WP_21_MAIN=1 CYR_EXTERNAL_DIR=sourced-preview CJK_ASSETS_DIR=twenty-packs
           test "$(find nitrofiles/cjk -name '*.bin' | wc -l)" -eq 8
-          python3 tools/check/audit_rom_languages.py wordPass.nds wordPass.elf --nm "$DEVKITARM/bin/arm-none-eabi-nm" --expected 21 --output build/language-packed-audit.json
-          python3 tools/check/rom_budget.py --rom wordPass.nds --elf wordPass.elf --mode preview --preview-root nitrofiles/cyrpreview --nm "$DEVKITARM/bin/arm-none-eabi-nm" --forbid-float-printf --output build/rom-budget-integrated.json
+          python3 tools/check/audit_rom_languages.py wordPass.nds wordPass.elf --nm "$DEVKITARM/bin/arm-none-eabi-nm" --expected 21 --expanded-manifest twenty-packs/EXPANDED-MANIFEST.json --output build/language-packed-audit.json
+          python3 tools/check/rom_budget.py --rom wordPass.nds --elf wordPass.elf --mode expanded --preview-root nitrofiles/cyrpreview --native-root nitrofiles/cjk --nm "$DEVKITARM/bin/arm-none-eabi-nm" --forbid-float-printf --output build/rom-budget-integrated.json
           sha256sum wordPass.nds > wordPass.nds.sha256
       - uses: actions/upload-artifact@v7
         with:
@@ -424,7 +430,8 @@ jobs:
             sourced-preview/ru/LICENSE-SOURCE.txt
             sourced-preview/uk/LICENSE-SOURCE.txt
             twenty-packs/*NOTICE.txt
-            twenty-packs/EXTENDED-MANIFEST.json
+            twenty-packs/EXPANDED-MANIFEST.json
+            twenty-packs/source-notices/
             build/language-packed-audit.json
   twenty-emulator:
     needs: twenty-rom

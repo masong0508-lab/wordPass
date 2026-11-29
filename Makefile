@@ -101,7 +101,7 @@ export DEPSDIR := $(CURDIR)/$(BUILD)
 CFILES   := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 ifeq ($(WP_CJK_MAIN),1)
 export VPATH := $(VPATH) $(CURDIR)/experiments/cjk/source
-CFILES += cjk_core.c cjk_integrated.c
+CFILES += cjk_core.c cjk_pack.c cjk_text.c cjk_integrated.c
 endif
 # The standard 11-language ROM must not compile or link any experimental
 # Russian/Ukrainian WPD4 gameplay, dictionary, ledger or Daily modules.
@@ -245,6 +245,12 @@ check: check-lockdown-ramp
 	$(BUILD)/greek_career_check
 	gcc -std=c11 -O2 -Wall -Wextra -Werror -Iexperiments/cjk/source experiments/cjk/test_daily_compatibility.c experiments/cjk/source/cjk_core.c -o $(BUILD)/cjk_daily_check
 	$(BUILD)/cjk_daily_check
+	gcc -std=c11 -O2 -Wall -Wextra -Werror -DCJ_LOOKUP_TEST -Iexperiments/cjk/source experiments/cjk/test_index.c experiments/cjk/source/cjk_core.c -o $(BUILD)/cjk_index_check
+	$(BUILD)/cjk_index_check
+	gcc -std=c11 -O2 -Wall -Wextra -Werror -Iexperiments/cjk/source experiments/cjk/test_text.c experiments/cjk/source/cjk_text.c -o $(BUILD)/cjk_text_check
+	$(BUILD)/cjk_text_check
+	gcc -std=c11 -O2 -Wall -Wextra -Werror -DCJ_PACK_TEST_FAULTS -Iexperiments/cjk/source experiments/cjk/test_pack.c experiments/cjk/source/cjk_pack.c -Wl,--wrap=malloc,--wrap=calloc,--wrap=free,--wrap=fopen,--wrap=fclose,--wrap=fread -o $(BUILD)/cjk_pack_check
+	$(BUILD)/cjk_pack_check $(BUILD)/cjk_pack_fixture.bin
 	gcc -std=gnu11 -O2 -Wall -Wextra -Wshadow -DWP_CYR_PREVIEW -I source tools/check/script_preview_test.c source/script_preview.c source/script_rules.c source/script_board.c source/script_ledger.c source/script_daily.c source/script_checkpoint.c source/pools_v2.c source/tiles_v2.c source/dict_v4.c -o $(BUILD)/script_preview_check
 	$(BUILD)/script_preview_check $(BUILD)/cyrpreview/ru/dict.bin $(BUILD)/cyrpreview/uk/dict.bin $(BUILD)/cyrpreview/ru/tiles.bin $(BUILD)/cyrpreview/uk/tiles.bin $(BUILD)/cyrpreview/ru/pools.bin $(BUILD)/cyrpreview/uk/pools.bin
 	gcc -std=gnu11 -O2 -Wall -Wextra -Wshadow -I source tools/check/script_ledger_test.c source/script_ledger.c -o $(BUILD)/script_ledger_check
@@ -261,6 +267,7 @@ check: check-lockdown-ramp
 	python3 tools/check/elf_symbols_test.py
 	python3 tools/check/elf_abi_test.py
 	python3 tools/check/rom_budget_test.py
+	python3 tools/check/audit_rom_languages_test.py
 	python3 tools/check/music_render_test.py
 	python3 tools/lang/gen_ui.py --check || (echo 'source/ui_strings.[ch] are not what tools/lang/gen_ui.py generates from ui_strings.tsv: run python3 tools/lang/gen_ui.py'; exit 1)
 	python3 tools/check/ui_slot_sanity.py
@@ -324,7 +331,7 @@ $(OUTPUT).elf: $(OFILES)
 ifeq ($(WP_CJK_MAIN),1)
 # Cold control paths use Thumb size optimization; keep frame renderer,
 # board physics, dictionaries, audio and hot cache code at the former flags.
-main.o guide.o settings.o ui.o script_preview.o script_career.o script_daily.o script_checkpoint.o cjk_core.o cjk_integrated.o: CFLAGS += -mthumb -Os
+main.o guide.o settings.o ui.o script_preview.o script_career.o script_daily.o script_checkpoint.o cjk_core.o cjk_pack.o cjk_text.o cjk_integrated.o: CFLAGS += -mthumb -Os
 endif
 $(OFILES_SOURCES) : $(HFILES)
 

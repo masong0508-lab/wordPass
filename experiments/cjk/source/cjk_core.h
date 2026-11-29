@@ -14,7 +14,12 @@ typedef struct {
     uint8_t len;
     const char *reading, *meaning;
 } CjWord;
-typedef struct { const CjWord *words; uint16_t count; } CjLexicon;
+typedef struct {
+    const CjWord *words;
+    uint16_t count;
+    const uint16_t *order;
+    uint16_t orderCount;
+} CjLexicon;
 typedef struct {
     const CjLexicon *lex;
     uint16_t tile[CJ_CELLS];
@@ -41,6 +46,9 @@ int cjHeatCost(const CjGame *g,int base);
 bool cjPeelBlocked(const CjGame *g,int cell);
 bool cjEnded(const CjGame *g);
 int cjLookup(const CjLexicon *lex,const uint16_t *text,int len);
+#ifdef CJ_LOOKUP_TEST
+extern unsigned cjLookupComparisons;
+#endif
 int cjSelected(const CjGame *g);
 bool cjAdd(CjGame *g,int cell);
 bool cjSubmit(CjGame *g);

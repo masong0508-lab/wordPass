@@ -19,7 +19,9 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 RETAIL_CODES = tuple('es fr de it pt nl sv pl da fi'.split())
 PREVIEW_CODES = ('ru', 'uk')
+NATIVE_CODES = ('zh-Hans','zh-Hant','ja','ko','hi','id','tr','el')
 ROM_LIMIT = 18 * 1024 * 1024
+EXPANDED_ROM_LIMIT = 32 * 1024 * 1024
 MIN_RESERVE = 64 * 1024
 ITCM_BASE, ITCM_LIMIT = 0x01000000, 0x01008000
 DTCM_BASE, DTCM_LIMIT = 0x02ff0000, 0x02ff4000
@@ -161,8 +163,35 @@ def scan_packs(root, mode):
     return packs
 
 
+def scan_native_packs(root, expected=8):
+    sys.path.insert(0,str(ROOT/'experiments'/'cjk'))
+    from pack_format import decode_pack
+    if expected not in (3,7,8):
+        raise BudgetInputError('native budget requires a complete 3, 7 or 8-language profile')
+    packs=[]
+    for index,code in enumerate(NATIVE_CODES[:expected]):
+        path=Path(root)/f'{index}.bin'
+        try:
+            size=path.stat().st_size
+            if not path.is_file() or not 16<=size<=4*1024*1024:
+                raise ValueError('native pack exceeds bounded file size')
+            raw=path.read_bytes()
+            if len(raw)!=size:raise ValueError('native pack changed during read')
+            decoded=decode_pack(raw)
+            if len(decoded['labels'])!=(31 if expected==3 else 32):
+                raise ValueError('native pack UI count does not match the runtime profile')
+        except (OSError,ValueError,AssertionError,struct.error) as exc:
+            raise BudgetInputError(f'{path}: invalid or missing native pack: {exc}') from exc
+        packs.append({'language':code,'files':{path.name:len(raw)},
+                      'format':decoded['format'],'words':len(decoded['records']),
+                      'payload_bytes':len(raw),'loader_padding_bytes':0,
+                      'allocation_bytes':decoded['resident_bytes'],
+                      'metadata_cache':'fixed CjPack cache already included in ELF static data'})
+    return packs
+
+
 def evaluate(symbols, rom_bytes, mode, retail_packs, preview_packs=None,
-             forbid_float_printf=False):
+             forbid_float_printf=False, native_packs=None):
     required = ('__end__', '__eheap_end', '__itcm_start', '__itcm_end', '__dtcm_start', '__dtcm_top')
     missing = [name for name in required if name not in symbols]
     sbss_end = symbols.get('__sbss_end', symbols.get('__sbss_end__'))
@@ -170,11 +199,14 @@ def evaluate(symbols, rom_bytes, mode, retail_packs, preview_packs=None,
         missing.append('__sbss_end (or __sbss_end__)')
     if missing:
         raise BudgetInputError('missing linker budget symbols: ' + ', '.join(missing))
-    if mode not in ('retail', 'preview') or not retail_packs or (mode == 'preview' and not preview_packs):
+    if mode not in ('retail', 'preview','expanded') or not retail_packs or (mode in ('preview','expanded') and not preview_packs):
         raise BudgetInputError('budget requires the selected mode and its complete resource pack list')
+    if mode=='expanded' and (not native_packs or {p['language'] for p in native_packs}!=set(NATIVE_CODES)):
+        raise BudgetInputError('expanded budget requires all eight native resource packs')
     violations = []
-    if not 512 <= rom_bytes <= ROM_LIMIT:
-        violations.append(f'ROM has {rom_bytes} bytes; required range is 512..{ROM_LIMIT} bytes')
+    rom_limit=EXPANDED_ROM_LIMIT if mode=='expanded' else ROM_LIMIT
+    if not 512 <= rom_bytes <= rom_limit:
+        violations.append(f'ROM has {rom_bytes} bytes; required range is 512..{rom_limit} bytes')
     heap_start, heap_end = symbols['__end__'], symbols['__eheap_end']
     if not 0x02000000 <= heap_start <= heap_end <= 0x02400000:
         violations.append('linker heap lies outside ordered original-DS main RAM bounds')
@@ -188,9 +220,11 @@ def evaluate(symbols, rom_bytes, mode, retail_packs, preview_packs=None,
     largest_retail = max(retail_packs, key=lambda pack: pack['allocation_bytes'])
     active = [('retail', largest_retail)]
     largest_preview = None
-    if mode == 'preview':
+    if mode in ('preview','expanded'):
         largest_preview = max(preview_packs, key=lambda pack: pack['allocation_bytes'])
         active.append(('preview', largest_preview))
+    largest_native=max(native_packs,key=lambda pack:pack['allocation_bytes']) if native_packs else None
+    if largest_native:active.append(('native',largest_native))
     for label, pack in active:
         reserve = heap_bytes - pack['allocation_bytes']
         if reserve < MIN_RESERVE:
@@ -204,10 +238,11 @@ def evaluate(symbols, rom_bytes, mode, retail_packs, preview_packs=None,
         violations.append('full floating printf helpers linked: ' + ', '.join(float_helpers) + '; use integer formatting for DS UI')
     return {
         'status': 'fail' if violations else 'pass', 'mode': mode,
-        'rom_bytes': rom_bytes, 'rom_limit_bytes': ROM_LIMIT,
+        'rom_bytes': rom_bytes, 'rom_limit_bytes': rom_limit,
         'heap_start': f'0x{heap_start:08x}', 'heap_end': f'0x{heap_end:08x}',
         'linker_heap_span_bytes': heap_bytes, 'minimum_static_reserve_bytes': MIN_RESERVE,
         'largest_retail_pack': largest_retail, 'largest_preview_pack': largest_preview,
+        'largest_native_pack':largest_native,
         'worst_active_pack_mode': worst_mode,
         'largest_active_pack_allocation_bytes': worst_pack['allocation_bytes'],
         'remaining_before_other_allocations_bytes': heap_bytes - worst_pack['allocation_bytes'],
@@ -217,11 +252,12 @@ def evaluate(symbols, rom_bytes, mode, retail_packs, preview_packs=None,
         'dtcm_static_end': f'0x{sbss_end:08x}', 'dtcm_top': f'0x{dtcm_top:08x}',
         'dtcm_remaining_before_stack_bytes': dtcm_top - sbss_end,
         'preview_symbols': script_symbols, 'float_printf_helpers': float_helpers,
-        'retail_packs': retail_packs, 'preview_packs': preview_packs or [],
+        'retail_packs': retail_packs, 'preview_packs': preview_packs or [],'native_packs':native_packs or [],
         'assumptions': [
-            'One retail or one preview pack is allocated at a time; transitions release the previous pack.',
+            'One retail, preview or native pack is allocated at a time; transitions release the previous pack.',
             'English dictionary/pools are linked into the image and already included in the linker heap start.',
             'Reserve excludes allocator metadata, filesystem/filename-table/stdio and other dynamic allocations.',
+            'Native CJK2 metadata stays on ROM; its fixed text cache is part of ELF static data, not a second heap text pool.',
             'This static bound is not measured free RAM, peak runtime memory, hardware timing or FPS.',
         ],
         'violations': violations,
@@ -232,9 +268,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--rom', required=True, type=Path)
     parser.add_argument('--elf', required=True, type=Path)
-    parser.add_argument('--mode', required=True, choices=('retail', 'preview'))
+    parser.add_argument('--mode', required=True, choices=('retail', 'preview','expanded'))
     parser.add_argument('--retail-root', type=Path, default=ROOT / 'data' / 'lang')
     parser.add_argument('--preview-root', type=Path)
+    parser.add_argument('--native-root',type=Path)
+    parser.add_argument('--native-count',type=int,choices=(3,7,8),default=8)
     parser.add_argument('--output', type=Path, help='write the complete JSON report (stdout otherwise)')
     parser.add_argument('--nm', help='explicit nm executable; cross nm then host nm are tried by default')
     parser.add_argument('--forbid-float-printf', action='store_true')
@@ -242,12 +280,15 @@ def main(argv=None):
     try:
         if not args.rom.is_file():
             raise BudgetInputError(f'missing ROM: {args.rom}')
-        if args.mode == 'preview' and args.preview_root is None:
+        if args.mode in ('preview','expanded') and args.preview_root is None:
             raise BudgetInputError('--preview-root is required for the preview ROM budget')
+        if args.mode=='expanded' and (args.native_root is None or args.native_count!=8):
+            raise BudgetInputError('--native-root with all eight packs is required for the expanded ROM budget')
         report = evaluate(read_symbols(args.elf, args.nm), args.rom.stat().st_size,
                           args.mode, scan_packs(args.retail_root, 'retail'),
-                          scan_packs(args.preview_root, 'preview') if args.mode == 'preview' else None,
-                          args.forbid_float_printf)
+                          scan_packs(args.preview_root, 'preview') if args.mode in ('preview','expanded') else None,
+                          args.forbid_float_printf,
+                          scan_native_packs(args.native_root,args.native_count) if args.native_root else None)
         code = 0 if report['status'] == 'pass' else 1
     except (BudgetInputError, OSError) as exc:
         report = {'status': 'error', 'mode': args.mode, 'errors': [str(exc)]}
