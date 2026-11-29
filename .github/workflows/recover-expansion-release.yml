@@ -277,7 +277,7 @@ jobs:
             if [ -d "$from" ]; then
               mkdir -p "evidence/emulator/$suite"
               evidence="$PWD/evidence/emulator/$suite"
-              (cd "$from" && find . -type f -name '*.png' -exec cp --parents {} "$evidence" +)
+              (cd "$from" && find . -type f -name '*.png' -exec cp --parents -t "$evidence" {} +)
             fi
           done
       - uses: actions/upload-artifact@v7
