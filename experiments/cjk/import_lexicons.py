@@ -83,7 +83,7 @@ class Candidate:
     rank_word: str = ''
 
 
-def units_for(locale, word):
+def units_for(locale, word, max_units=6):
     if not word or word != ud.normalize('NFC',word):
         return None
     if locale in LOCALES[:3]:
@@ -105,7 +105,7 @@ def units_for(locale, word):
             return None
         if locale == 'hi' and not all(HINDI_UNIT.fullmatch(u) for u in units):
             return None
-    return units if 2 <= len(units) <= 6 else None
+    return units if 2 <= len(units) <= max_units else None
 
 
 def candidate(word, reading, gloss, source_id, priority=100, rank_word=''):
@@ -136,10 +136,10 @@ def kaikki_meaning(sense):
     return meaning
 
 
-def kaikki(locale, entry):
+def kaikki(locale, entry, max_units=6):
     word = entry.get('word','')
     if (entry.get('lang_code') != locale or entry.get('pos') not in POS or
-            BAD_TAGS.intersection(entry.get('tags',())) or not units_for(locale,word)):
+            BAD_TAGS.intersection(entry.get('tags',())) or not units_for(locale,word,max_units)):
         return None
     for sense in entry.get('senses',()):
         categories = [c.get('name','') if isinstance(c,dict) else c
@@ -161,13 +161,13 @@ def kaikki(locale, entry):
     return None
 
 
-def chinese(line, number):
+def chinese(line, number, max_units=6):
     match = CEDICT.fullmatch(line.rstrip())
     if not match:
         return ()
     traditional, simplified, reading, senses = match.groups()
     if (not re.fullmatch(r"[a-zü:0-5 ',-]+",reading) or
-            not all(units_for(loc,word) for loc,word in zip(LOCALES,(simplified,traditional)))):
+            not all(units_for(loc,word,max_units) for loc,word in zip(LOCALES,(simplified,traditional)))):
         return ()
     for gloss in senses.split('/'):
         if not gloss or BAD_CHINESE.search(gloss):
@@ -212,12 +212,12 @@ def jp_candidate(entry, word, reading_node, kanji_node, usually_kana=False):
     return None
 
 
-def japanese(entry):
+def japanese(entry, max_units=6):
     readings = [r for r in entry.findall('r_ele') if r.find('re_inf') is None]
     kanji = entry.findall('k_ele')
     for spelling in kanji:
         word = spelling.findtext('keb','')
-        if spelling.find('ke_inf') is not None or not units_for('ja',word):
+        if spelling.find('ke_inf') is not None or not units_for('ja',word,max_units):
             continue
         for r in readings:
             restricted = tags(r,'re_restr')
@@ -229,14 +229,15 @@ def japanese(entry):
                 break
     for r in readings:
         word = r.findtext('reb','')
-        if units_for('ja',word):
+        if units_for('ja',word,max_units):
             needs_kana_label = bool(kanji) and r.find('re_nokanji') is None
             row = jp_candidate(entry,word,r,None,usually_kana=needs_kana_label)
             if row:
                 yield row
 
 
-def source_rows(locale,path):
+def source_rows(locale,path,max_units=6):
+    """Read source-attested candidates; larger limits are for offline QA only."""
     with gzip.open(path,'rt',encoding='utf8') as stream:
         if locale == 'ja':
             # Remove processed subtrees from the root, including their shells.
@@ -244,17 +245,17 @@ def source_rows(locale,path):
             _,root = next(events)
             for event,node in events:
                 if event=='end' and node.tag=='entry':
-                    yield from japanese(node)
+                    yield from japanese(node,max_units)
                     root.clear()
         elif locale.startswith('zh-'):
             index = LOCALES.index(locale)
             for number,line in enumerate(stream,1):
-                pair = chinese(line,number)
+                pair = chinese(line,number,max_units)
                 if pair:
                     yield pair[index]
         else:
             for line in stream:
-                row = kaikki(locale,json.loads(line))
+                row = kaikki(locale,json.loads(line),max_units)
                 if row:
                     yield row
 
