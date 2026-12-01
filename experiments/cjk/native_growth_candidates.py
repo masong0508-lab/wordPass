@@ -65,6 +65,18 @@ def choose(locale, base, rows, mapping, target):
     return added, records, rejected
 
 
+def short_candidates(locale, rows, long_words):
+    """Inventory real longer spellings separately; never pack them as playable."""
+    for row in rows:
+        units = units_for(locale, row.word, max_units=20)
+        if not units or not row.source_id or any(c in row.source_id for c in '\t\r\n'):
+            continue
+        if len(units) <= 6:
+            yield row
+        else:
+            long_words.setdefault(row.word, (len(units), row))
+
+
 def build(locale, base_root, snapshot, expected_sha, out, target, total_target=None):
     if out.exists():
         raise ValueError('fresh output required')
@@ -81,9 +93,16 @@ def build(locale, base_root, snapshot, expected_sha, out, target, total_target=N
     if sha256(snapshot) != expected_sha:
         raise ValueError('source snapshot SHA-256 mismatch')
     provenance = next(s for s in json.loads((ROOT/'imported/SOURCES.json').read_text())['sources'] if locale in s['locales'])
-    rows, records, rejected = choose(locale, base, source_rows(locale, snapshot), prior.get('tile_map', {}), target)
+    long_words = {}
+    candidates = short_candidates(locale, source_rows(locale, snapshot, max_units=20), long_words)
+    rows, records, rejected = choose(locale, base, candidates, prior.get('tile_map', {}), target)
+    # Complete the inventory even if the playable candidate quota is met early.
+    for _ in candidates:
+        pass
     out.mkdir(parents=True)
     write_rows(out/'source-rows.tsv.gz', rows)
+    write_rows(out/'long-word-inventory.tsv.gz', (row for _, row in long_words.values()))
+    long_lengths = Counter(length for length, _ in long_words.values())
     if records:
         payload = encode(base_bytes, records, idx)
         (out/f'{idx}.cjx').write_bytes(payload)
@@ -97,6 +116,10 @@ def build(locale, base_root, snapshot, expected_sha, out, target, total_target=N
                   projected_total=len(base['records'])+len(records),
                   requested_total=total_target if total_target is not None else len(base['records'])+target,
                   shortfall=target-len(records), rejected=dict(rejected),
+                  long_word_inventory_count=len(long_words),
+                  long_word_inventory_by_units=dict(sorted(long_lengths.items())),
+                  long_word_inventory_sha256=sha256(out/'long-word-inventory.tsv.gz'),
+                  long_word_inventory_status='source-attested only; not glyph-validated or playable; excluded from target',
                   supplement_sha256=hashlib.sha256(payload).hexdigest() if payload else None,
                   supplement_bytes=len(payload), source_rows_sha256=sha256(out/'source-rows.tsv.gz'),
                   status='candidate only; new glyphs and longer words require a separate engine change')
@@ -115,6 +138,12 @@ def selftest():
     assert [r.word for r in selected]==['ba','aaa'] and len(records)==2
     assert rejected=={'base_or_duplicate':2,'new_tile_required':1,'shape_or_source_id':1}
     assert encode(raw,records,5).startswith(b'CJX1')
+    longer = Candidate('permainan','permainan','game','7')
+    assert units_for('id',longer.word) is None
+    assert len(units_for('id',longer.word,max_units=20)) == 9
+    inventory = {}
+    assert list(short_candidates('id',[rows[0],longer,longer],inventory)) == [rows[0]]
+    assert inventory == {'permainan':(9,longer)}
     assert additional_target(25000, 100000, 200000) == 175000
     assert additional_target(6027, 100000, 200000) == 193973
     assert additional_target(201000, 100000, 200000) == 0
