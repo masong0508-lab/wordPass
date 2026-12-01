@@ -307,6 +307,10 @@ bool langLoad(int idx)
     LOAD(idx, "pools.bin", bufPools, np);
     LOAD(idx, "letters.bin", bufLetters, nl);
     bool ok = bufDict && bufPools && bufLetters && langApply(idx, bufDict, nd, bufPools, np, bufLetters, nl);   // sizes as read: a short or damaged file is refused
+#ifdef WP_LATIN_GROWTH
+    // A missing/bad optional supplement leaves the published language playable.
+    if (ok) { char lp[48]; path(lp, idx, "supplement.bin"); (void)dictExtraOpen(lp); }
+#endif
 #ifdef ARM9
     lastMs = (int)(cpuEndTiming() / (BUS_CLOCK / 1000));
 #else

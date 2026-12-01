@@ -5,6 +5,10 @@
 #include <string.h>
 #include "dict_bin.h"
 #include "variants_bin.h"
+#ifdef WP_LATIN_GROWTH
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 #define MIN_LEN 3
 #define MAX_LEN MAX_WORD
@@ -46,6 +50,9 @@ static bool tableInit(Table *t, const u8 *p, size_t bytes, const char *magic)
 
 void dictInit(void)
 {
+#ifdef WP_LATIN_GROWTH
+    dictExtraClose();
+#endif
     tableInit(&dict, dict_bin, IMAGE_TRUSTED, "WPD3");
     tableInit(&variants, variants_bin, IMAGE_TRUSTED, "WPV1");
 }
@@ -53,7 +60,12 @@ void dictInit(void)
 // Point the validation table at another WPD3 image of `bytes` bytes (a language loaded from the filesystem); the
 // spelling variants stay as dictInit left them (they only apply to English). False (and an empty table) when the
 // image is not what it says it is.
-bool dictSet(const u8 *p, size_t bytes) { return tableInit(&dict, p, bytes, "WPD3"); }
+bool dictSet(const u8 *p, size_t bytes) {
+#ifdef WP_LATIN_GROWTH
+    dictExtraClose();
+#endif
+    return tableInit(&dict, p, bytes, "WPD3");
+}
 
 // 5 bits per letter, big-endian, left aligned in rec bytes, tier bit clear. A letter at bit
 // offset b lands in the 16-bit window starting at byte b / 8 (5 + 7 bits never overflow it).
@@ -104,6 +116,85 @@ static int tableLookup(const Table *t, const char *word, int len)
 
 // 0 = not a word, 1 = common, 2 = rare
 int dictLookup(const char *word, int len) { return tableLookup(&dict, word, len); }
+
+#ifdef WP_LATIN_GROWTH
+// The supplement is an optional immutable NitroFS WPD3 file. Keep the full
+// published dictionary in RAM for the existing hot search path. Cache only
+// the last manual query (including a miss), never a second language's data.
+static int extraFd = -1;
+static u32 extraOffset[MAX_LEN + 1], extraCount[MAX_LEN + 1];
+static char extraKey[MAX_LEN];
+static int extraLen, extraResult;
+
+void dictExtraClose(void)
+{
+    if (extraFd >= 0) close(extraFd);
+    extraFd = -1; extraLen = 0; extraResult = 0;
+}
+
+static bool extraRead(u32 off, u8 *out, size_t count)
+{
+    if (lseek(extraFd, (off_t)off, SEEK_SET) != (off_t)off) return false;
+    while (count) {
+        ssize_t n = read(extraFd, out, count);
+        if (n <= 0 || (size_t)n > count) return false;
+        out += n; count -= (size_t)n;
+    }
+    return true;
+}
+
+bool dictExtraOpen(const char *path)
+{
+    dictExtraClose();
+    extraFd = open(path, O_RDONLY);
+    if (extraFd < 0) return false;
+    off_t size = lseek(extraFd, 0, SEEK_END);
+    u8 header[76];
+    if (size < (off_t)sizeof header || size > 1024 * 1024 ||
+        !extraRead(0, header, sizeof header) || memcmp(header, "WPD3", 4)) goto damaged;
+    u32 off = sizeof header, words = 0;
+    for (int n = MIN_LEN; n <= MAX_LEN; n++) {
+        const u8 *q = header + 4 + 4 * (n - MIN_LEN);
+        u32 count = q[0] | ((u32)q[1] << 8) | ((u32)q[2] << 16) | ((u32)q[3] << 24);
+        if (count > 100000u - words || count > ((u32)size - off) / recLen[n]) goto damaged;
+        extraCount[n] = count; extraOffset[n] = off;
+        off += count * recLen[n]; words += count;
+    }
+    if (off != (u32)size || words != 100000) goto damaged;
+    return true;
+damaged:
+    dictExtraClose();
+    return false;
+}
+
+int dictExtraLookup(const char *word, int len)
+{
+    if (extraFd < 0 || !word || len < MIN_LEN || len > MAX_LEN) return 0;
+    char normalized[MAX_LEN];
+    for (int i = 0; i < len; i++) {
+        unsigned c = (unsigned char)word[i] | 32u;
+        if (c < 'a' || c > 'z') return 0;
+        normalized[i] = (char)c;
+    }
+    if (extraLen == len && !memcmp(extraKey, normalized, (size_t)len)) return extraResult;
+    memcpy(extraKey, normalized, (size_t)len); extraLen = len; extraResult = 0;
+    int rec = recLen[len];
+    u8 key[REC_MAX], record[REC_MAX];
+    packWord(normalized, len, key, rec);
+    key[rec - 1] |= 1; // new entries must always remain rare
+    u32 lo = 0, hi = extraCount[len];
+    while (lo < hi) {
+        u32 mid = lo + (hi - lo) / 2;
+        if (!extraRead(extraOffset[len] + mid * rec, record, (size_t)rec)) {
+            dictExtraClose(); return 0;
+        }
+        int cmp = memcmp(record, key, (size_t)rec);
+        if (!cmp) { extraResult = 2; break; }
+        if (cmp < 0) lo = mid + 1; else hi = mid;
+    }
+    return extraResult;
+}
+#endif
 
 // Does a dictionary word in this inclusive length range begin with prefix?
 // The packed records are lexicographically ordered, so a masked binary search

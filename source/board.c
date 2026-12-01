@@ -1054,6 +1054,12 @@ static int chainScoreDetail(const Game *g, char *w, int *lenOut, int *tierOut, i
     boardChainWord(g, w);
     int len = strlen(w);
     int tier = wordAccepted(w, len);
+#ifdef WP_LATIN_GROWTH
+    // Manual Classic validation only. Keep historical Daily, tutorials,
+    // automatic opening generation and hot hint/search behavior unchanged.
+    if (!tier && g->mode == MODE_CLASSIC && !g->training && S.library == LIB_FULL)
+        tier = dictExtraLookup(w, len);
+#endif
     if (!tier) return 0;
     int base = 0, diamonds = 0, usedBurn = 0;
     for (int i = 0; i < g->chainLen; i++) {

@@ -423,6 +423,12 @@ bool poolsSet(const u8 *p, size_t bytes);                         // activate a 
 int  poolCount(int theme, int len);                           // words of that length in the theme
 void poolWord(int theme, int len, int idx, char *out);        // out holds len + 1 bytes
 int  dictLookup(const char *word, int len);   // 0 none, 1 common, 2 rare
+#ifdef WP_LATIN_GROWTH
+// Optional file-backed expansion; base lookup and hint prefix index stay unchanged.
+bool dictExtraOpen(const char *path);
+void dictExtraClose(void);
+int dictExtraLookup(const char *word, int len);
+#endif
 // Any tier, inclusive total-letter bounds; no extra index or heap allocation.
 // Completed words still need the game's library and spelling acceptance check.
 bool dictHasPrefix(const char *prefix, int len, int minLen, int maxLen);

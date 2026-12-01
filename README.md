@@ -45,6 +45,12 @@ prevents absent letters from consuming the DFS budget. Press **SELECT** on a
 native board to cycle useful published clues without spending a move or changing
 your word selection. See the [hint and clue update](docs/qa/wordpass-hints-20261130.md).
 
+The separate experimental Latin growth build adds 100,000 source-checked
+rare word paths for each of nine languages using streamed manual Classic
+validation. The default ROM, Daily, tutorial and automatic hint searches
+retain the existing dictionaries. See the [growth integration report](docs/qa/wordpass-latin-growth-20261201.md)
+for build instructions, source provenance and remaining limitations.
+
 Readings retain Japanese kana and source accents. Longer English meanings are
 stored in full, with wrapping and visible clipping on the DS screen. The new
 indexed format keeps only the active language's tiles and lookup tables in

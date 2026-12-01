@@ -47,6 +47,9 @@ CFLAGS   := -g -Wall -Wextra -Wshadow -O2 -ffunction-sections -fdata-sections\
 ifeq ($(WP_21_MAIN),1)
 override WP_20_MAIN := 1
 CFLAGS += -DWP_21_MAIN
+ifneq ($(strip $(LATIN_GROWTH_DIR)),)
+CFLAGS += -DWP_LATIN_GROWTH
+endif
 endif
 ifeq ($(WP_20_MAIN),1)
 override WP_CJK_MAIN := 1
@@ -165,6 +168,7 @@ $(BUILD):
 	@mkdir -p $@
 	@if [ -n "$(strip $(NITRO))" ]; then rm -rf $(NITRO)/lang && mkdir -p $(NITRO)/lang && cp -r data/lang/. $(NITRO)/lang/ && rm -f $(NITRO)/lang/manifest.txt $(NITRO)/lang/NOTICE; fi
 	@if [ -n "$(strip $(NITRO))" ]; then python3 tools/lang/sanitize_retail.py $(NITRO)/lang; fi
+	@if [ "$(WP_21_MAIN)" = "1" ] && [ -n "$(strip $(LATIN_GROWTH_DIR))" ]; then python3 tools/lang/stage_latin_growth.py --candidates "$(LATIN_GROWTH_DIR)" --lang-root "$(NITRO)/lang"; fi
 	@if [ "$(WP_CYR_PREVIEW)" = "1" ]; then \
 	    if [ -n "$(strip $(CYR_EXTERNAL_DIR))" ]; then \
 	        python3 tools/lang/install_cyr_preview.py --input-root "$(CYR_EXTERNAL_DIR)" --output-root "$(NITRO)/cyrpreview"; \

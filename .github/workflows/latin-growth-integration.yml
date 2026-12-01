@@ -1,0 +1,126 @@
+name: WordPass experimental Latin growth integration
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'source/dict.c'
+      - 'source/board.c'
+      - 'source/langload.c'
+      - 'source/game.h'
+      - 'Makefile'
+      - 'tools/lang/stage_latin_growth.py'
+      - 'tools/check/latin_growth_test.c'
+      - 'tools/check/audit_latin_growth.py'
+      - 'tools/emu/test_latin_growth.py'
+      - '.github/workflows/latin-growth-integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+# This experiment uses the exact successful prior input runs, not arbitrary
+# latest artifacts. The base shipping workflow remains independent. If the
+# artifacts expire, recover from the checkpoint or regenerate the pinned data.
+jobs:
+  host-lookup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46572420766
+          pattern: wordPass-*-growth-candidate
+          path: growth-candidates
+      - name: Audit all 900,000 additions and exercise the real board engine
+        run: |
+          cp -r data/lang stage
+          python3 tools/lang/sanitize_retail.py stage
+          python3 tools/lang/stage_latin_growth.py --candidates growth-candidates --lang-root stage
+          gcc -std=gnu11 -O2 -Wall -Wextra -Wshadow -Werror -DWP_LATIN_GROWTH -Itools/check/stub -Isource tools/check/latin_growth_test.c tools/check/stubs.c source/board.c source/dict.c source/pools.c source/lang.c source/langload.c source/music.c source/songs.c source/guide.c source/font.c source/ui.c source/ui_strings.c -o /tmp/latin-growth-test
+          set -o pipefail
+          /tmp/latin-growth-test stage | tee latin-growth-test.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wordPass-latin-growth-host-test
+          path: latin-growth-test.log
+  candidate-rom:
+    needs: host-lookup
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:20240511
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46572420766
+          pattern: wordPass-*-growth-candidate
+          path: growth-candidates
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46572420837
+          name: wordPass-ru-uk-sourced-lexicons
+          path: .
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46572420837
+          name: wordPass-21-language-assets
+          path: twenty-packs
+      - name: Build the opt-in 21-language candidate and audit packed bytes
+        run: |
+          make clean
+          make WP_21_MAIN=1 CYR_EXTERNAL_DIR=expanded-preview CJK_ASSETS_DIR=twenty-packs LATIN_GROWTH_DIR=growth-candidates
+          python3 tools/check/audit_rom_languages.py wordPass.nds wordPass.elf --nm "$DEVKITARM/bin/arm-none-eabi-nm" --expected 21 --expanded-manifest twenty-packs/EXPANDED-MANIFEST.json --output build/language-packed-audit.json
+          python3 tools/check/audit_latin_growth.py wordPass.nds --baseline-audit build/language-packed-audit.json --candidates growth-candidates --output build/latin-growth-rom-audit.json
+          python3 tools/check/rom_budget.py --rom wordPass.nds --elf wordPass.elf --mode expanded --preview-root nitrofiles/cyrpreview --native-root nitrofiles/cjk --nm "$DEVKITARM/bin/arm-none-eabi-nm" --forbid-float-printf --output build/rom-budget-integrated.json
+          sha256sum wordPass.nds > wordPass.nds.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wordPass-21-language-latin-growth-experimental
+          path: |
+            wordPass.nds
+            wordPass.elf
+            wordPass.nds.sha256
+            build/language-packed-audit.json
+            build/latin-growth-rom-audit.json
+            build/rom-budget-integrated.json
+            growth-candidates/**/REPORT.json
+            growth-candidates/**/source/license
+            growth-candidates/**/surface-forms.tsv.gz
+            expanded-preview/*/LICENSE-SOURCE.txt
+            expanded-preview/*/SOURCE-MANIFEST.json
+            twenty-packs/*NOTICE.txt
+            twenty-packs/EXPANDED-MANIFEST.json
+            twenty-packs/source-notices/
+  candidate-emulator:
+    needs: candidate-rom
+    runs-on: ubuntu-latest
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: wordPass-21-language-latin-growth-experimental
+          path: .
+      - run: python3 -m pip install py-desmume pillow numpy
+      - name: Nine real supplemental-word submissions and common-only rejection
+        run: |
+          sha256sum -c wordPass.nds.sha256
+          python3 tools/emu/test_latin_growth.py wordPass.nds wordPass.elf growth-screens
+      - name: Existing integrated languages and native progression
+        run: |
+          python3 tools/emu/test_integrated_languages.py wordPass.nds wordPass.elf existing-out
+          python3 tools/emu/test_cjk_integration.py wordPass.nds wordPass.elf native-out 21
+          python3 tools/emu/test_cjk_damaged_pack.py wordPass.nds wordPass.elf damaged-out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: wordPass-latin-growth-screens
+          path: |
+            growth-screens/*.png
+            existing-out/*.png
+            native-out/*.png
+            damaged-out/**/*.png
