@@ -61,9 +61,21 @@ bool cjStreamOpen(CjStream *s,const char *path,const CjPack *base,uint32_t stamp
     if(at!=text)goto fail;
     while(at){size_t bytes=at<sizeof chunk?at:sizeof chunk;if(!readAll(f,chunk,bytes))goto fail;h=hash(h,chunk,bytes);at-=bytes;}
     if(h!=expected||fgetc(f)!=EOF||ferror(f))goto fail;
-    s->base=base;s->count=n;s->textStart=HEAD+ENTRY*n;s->textBytes=text;return true;
+    s->base=base;s->count=n;s->textStart=HEAD+ENTRY*n;s->textBytes=text;s->textIndex=n;return true;
 fail:
     cjStreamClose(s);return false;
+}
+bool cjStreamOpenMatching(CjStream *s,const char *path,const CjPack *base,const char *basePath,unsigned locale){
+    cjStreamClose(s);
+    FILE *probe=fopen(path,"rb");if(!probe)return false;fclose(probe);
+    FILE *f=fopen(basePath,"rb");if(!f)return false;
+    unsigned char chunk[512];size_t n,total=0;uint32_t h=2166136261u;
+    while((n=fread(chunk,1,sizeof chunk,f))){
+        total+=n;if(total>4*1024*1024){fclose(f);return false;}
+        h=hash(h,chunk,n);
+    }
+    bool ok=!ferror(f);fclose(f);
+    return ok&&cjStreamOpen(s,path,base,h,locale);
 }
 static bool entry(CjStream *s,unsigned index,unsigned char *raw){
     return s->file&&index<s->count&&!fseek(s->file,(long)(HEAD+ENTRY*index),SEEK_SET)&&readAll(s->file,raw,ENTRY);
@@ -72,13 +84,19 @@ int cjStreamFind(CjStream *s,const uint16_t *tiles,unsigned len){
     if(!s->file||!tiles||len<2||len>CJ_MAX)return -1;
     uint16_t key[CJ_MAX]={0};
     for(unsigned i=0;i<len;i++){if(!tiles[i])return -1;key[i]=tiles[i];}
-    unsigned lo=0,hi=s->count;unsigned char raw[ENTRY];
+    if(s->queryValid&&!memcmp(s->query,key,sizeof key))return s->queryResult;
+    s->queryValid=false;
+    unsigned lo=0,hi=s->count;unsigned char raw[ENTRY];int result=-1;
     while(lo<hi){
         unsigned m=lo+(hi-lo)/2;if(!entry(s,m,raw))return -1;
-        int cmp=compare(raw,key);if(!cmp)return (int)m;
+        int cmp=compare(raw,key);if(!cmp){result=(int)m;break;}
         if(cmp<0)lo=m+1;else hi=m;
     }
-    return -1;
+    memcpy(s->query,key,sizeof key);s->queryResult=result;s->queryValid=true;
+    return result;
+}
+int cjStreamLookup(void *context,const uint16_t *tiles,unsigned len){
+    return context?cjStreamFind((CjStream *)context,tiles,len):-1;
 }
 static bool readingOK(const CjPack *base,const unsigned char *p,const unsigned char *end){
     while(p<end){
@@ -95,6 +113,11 @@ static bool readingOK(const CjPack *base,const unsigned char *p,const unsigned c
 }
 bool cjStreamText(CjStream *s,unsigned index,const char **reading,const char **meaning){
     *reading=*meaning=NULL;
+    if(!s->file||index>=s->count)return false;
+    if(index==s->textIndex&&s->meaningOffset){
+        *reading=(const char *)s->cache;*meaning=(const char *)s->cache+s->meaningOffset;return true;
+    }
+    s->textIndex=index;s->meaningOffset=0;
     unsigned char raw[ENTRY];if(!entry(s,index,raw))return false;
     uint32_t off=r32(raw+12);unsigned n=r16(raw+16);
     if(n<3||n>sizeof s->cache||off>s->textBytes||n>s->textBytes-off||
@@ -102,5 +125,6 @@ bool cjStreamText(CjStream *s,unsigned index,const char **reading,const char **m
     unsigned char *p=s->cache,*sep=memchr(p,0,n),*end=p+n-1;
     if(!sep||sep-p>63||end<=sep+1||end-sep-1>255||*end||!readingOK(s->base,p,sep))return false;
     for(unsigned char *q=sep+1;q<end;q++)if(*q<32||*q>126)return false;
+    s->meaningOffset=(unsigned)(sep+1-p);
     *reading=(const char *)p;*meaning=(const char *)sep+1;return true;
 }

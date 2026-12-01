@@ -1,0 +1,65 @@
+name: WordPass remaining ten vocabulary candidates
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/lang/expand_en_fi_candidates.py'
+      - 'experiments/cjk/native_growth_candidates.py'
+      - '.github/workflows/remaining-growth-candidates.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  latin:
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [en, fi]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y libhunspell-1.7-0 libvoikko1 voikko-fi python3-libvoikko
+      - name: Source-checked English or Finnish intake
+        env:
+          CODE: ${{ matrix.code }}
+        run: |
+          /usr/bin/python3 tools/lang/expand_en_fi_candidates.py --selftest
+          /usr/bin/python3 tools/lang/expand_en_fi_candidates.py --code "$CODE" --out candidate --target 100000
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: wordPass-${{ matrix.code }}-remaining-growth-candidate
+          path: candidate/
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        locale: [zh-Hans, zh-Hant, ja, ko, hi, id, tr, el]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46572420837
+          name: wordPass-21-language-assets
+          path: native-packs
+      - run: sudo apt-get update && sudo apt-get install -y python3-pil
+      - name: Acquire a new exact source snapshot and generate disjoint playable paths
+        env:
+          LOCALE: ${{ matrix.locale }}
+        run: |
+          /usr/bin/python3 experiments/cjk/native_growth_candidates.py --selftest
+          url=$(/usr/bin/python3 -c 'import json,os; print(next(x["url"] for x in json.load(open("experiments/cjk/imported/SOURCES.json"))["sources"] if os.environ["LOCALE"] in x["locales"]))')
+          curl --fail --location --retry 2 --max-time 300 --max-filesize 167772160 --user-agent 'WordPass open-dictionary candidate intake' "$url" -o source.gz
+          gzip -t source.gz
+          hash=$(sha256sum source.gz | cut -d' ' -f1)
+          /usr/bin/python3 experiments/cjk/native_growth_candidates.py --locale "$LOCALE" --base native-packs --snapshot source.gz --snapshot-sha256 "$hash" --out candidate --target 100000
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: wordPass-${{ matrix.locale }}-remaining-growth-candidate
+          path: candidate/

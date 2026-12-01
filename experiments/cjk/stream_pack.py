@@ -75,6 +75,13 @@ def fixtures(out):
     try: encode(base,[((97,0x3b1),'','missing glyph')],5)
     except ValueError: pass
     else: raise AssertionError('missing glyph accepted')
+    game = out/'nitro:'/'cjk'
+    game.mkdir(parents=True,exist_ok=True)
+    # Visible QA-only glyphs/font; do not put this directory into any ROM.
+    game_base = encode_v2([((97,97),'aa','base test')],glyphs,[(97,)]*32,
+                     bytes((i%255)+1 for i in range(950)))
+    (game/'5.bin').write_bytes(game_base)
+    (game/'5.cjx').write_bytes(encode(game_base,rows,5))
     print(f'CJX1 QA ONLY: {len(rows)} records, {len(packed)} bytes, base stamp {checksum(base):08x}')
 
 

@@ -3,6 +3,9 @@
 #include <string.h>
 #include "cjk_core.h"
 #include "cjk_pack.h"
+#ifdef WP_NATIVE_GROWTH
+#include "cjk_stream.h"
+#endif
 #include "cjk_text.h"
 #include "cjk_integrated.h"
 #include "../../../source/script_career.h"
@@ -10,6 +13,11 @@
 #include <stdlib.h>
 unsigned char *cjkPack;
 static CjPack nativePack;
+#ifdef WP_NATIVE_GROWTH
+static CjStream nativeExtra;
+// Supplement IDs can exceed 65535; never change the published game ABI.
+static int extraLastWord=-1;
+#endif
 static CjLexicon lex;
 static const CjGlyph *glyphs;
 static unsigned glyphCount;
@@ -119,9 +127,31 @@ static void nativeTitle(int locale,int x,int y,u16 color){
     for(int i=0;i<4&&titles[locale][i];i++)glyph(locale,x+i*17,y,titles[locale][i],color);
 #endif
 }
+static int selectedWord(void){
+#ifdef WP_NATIVE_GROWTH
+    if(nativeExtra.file)return cjSelectedWith(&cjkGame,cjStreamLookup,&nativeExtra);
+#endif
+    return cjSelected(&cjkGame);
+}
+static void submitWord(void){
+#ifdef WP_NATIVE_GROWTH
+    if(nativeExtra.file){
+        int id=cjSubmitWith(&cjkGame,cjStreamLookup,&nativeExtra);
+        if(id>=0)extraLastWord=id>=nativePack.lex.count?id:-1;
+        return;
+    }
+#endif
+    (void)cjSubmit(&cjkGame);
+}
 static void displayWord(unsigned index,int readingY,int meaningY,unsigned lines){
     const char *reading,*meaning;
-    if(!cjPackText(&nativePack,index,&reading,&meaning)){
+    bool ok;
+#ifdef WP_NATIVE_GROWTH
+    if(index>=nativePack.lex.count)ok=cjStreamText(&nativeExtra,index-nativePack.lex.count,&reading,&meaning);
+    else
+#endif
+    ok=cjPackText(&nativePack,index,&reading,&meaning);
+    if(!ok){
         centered(meaningY,"Definition unavailable",RED);return;
     }
     uint16_t codes[CJ_TEXT_COLUMNS+1];
@@ -214,7 +244,12 @@ static bool nextOrRetry(void){
     finishRecord(false);
     if(dailyMode)return false;
     bool ok=cjkGame.loss?cjRetryShelf(&cjkGame):cjNextShelf(&cjkGame);
-    if(ok){recorded=false;resetInput();cjkEpoch++;}
+    if(ok){
+#ifdef WP_NATIVE_GROWTH
+        extraLastWord=-1;
+#endif
+        recorded=false;resetInput();cjkEpoch++;
+    }
     return ok;
 }
 static void hint(void){
@@ -265,7 +300,7 @@ void cjkDraw(u16 *target,bool upper,int y0,int y1){
     }else if(peelBlocked){
         nativeCenter(108,UI_FIRE_WARN,RED);
     }else if(cjkGame.len){
-        int idx=cjSelected(&cjkGame);
+        int idx=selectedWord();
         for(int i=0;i<cjkGame.len;i++)glyph(lang,128-cjkGame.len*9+i*18,98,cjkGame.tile[cjkGame.chain[i]],idx>=0?GOLD:WHITE);
         if(idx>=0){
             displayWord((unsigned)idx,117,136,1);
@@ -283,6 +318,10 @@ void cjkDraw(u16 *target,bool upper,int y0,int y1){
             nativeCenter(128,UI_RECOVERY_COST,GOLD);
             if(cjkGame.heatLimit){sniprintf(msg,sizeof msg,"+%d",cjHeatCost(&cjkGame,2));ascii(218,143,msg,GOLD);}
         }
+#ifdef WP_NATIVE_GROWTH
+    }else if(extraLastWord>=0){
+        displayWord((unsigned)extraLastWord,100,119,3);
+#endif
     }else if(cjkGame.lastWord!=UINT16_MAX){
         displayWord(cjkGame.lastWord,100,119,3);
     }else nativeCenter(105,UI_MAKE_WORD,WHITE);
@@ -315,7 +354,7 @@ void cjkDraw(u16 *target,bool upper,int y0,int y1){
         if(order){char digit[2]={(char)('0'+order),0};rect(a+18,b+13,8,10,BG);ascii(a+18,b+13,digit,WHITE);}
     }
     sniprintf(msg,sizeof msg,"%lu",(unsigned long)cjkGame.score);nativeText(182,4,UI_SCORE,TEAL);ascii(182,23,msg,GOLD);
-    button(37,UI_ACCEPT,cjSelected(&cjkGame)>=0?GOLD:WHITE);
+    button(37,UI_ACCEPT,selectedWord()>=0?GOLD:WHITE);
     button(65,UI_CLEAR,WHITE);button(93,noHint?UI_RECOVER:UI_HINT,noHint||(lesson==1&&!cjkGame.len)?GOLD:TEAL);
     button(121,peek?UI_CANCEL:UI_OPEN,peek||lesson==2?GOLD:WHITE);
     button(149,dailyMode?UI_MENU:cjkGame.loss?UI_RETRY:cjComplete(&cjkGame)?UI_NEXT:UI_MENU,WHITE);
@@ -329,6 +368,9 @@ void cjkDraw(u16 *target,bool upper,int y0,int y1){
 void cjkLeave(void){
     finishRecord(true);
     recordPath=NULL;dailyDate=0;dailyMode=false;cjkDailyRanked=0;recorded=false;
+#ifdef WP_NATIVE_GROWTH
+    cjStreamClose(&nativeExtra);extraLastWord=-1;
+#endif
     cjPackClose(&nativePack);cjkPack=NULL;glyphs=NULL;glyphCount=0;uiLabels=NULL;ascii8=NULL;
     memset(&cjkGame,0,sizeof cjkGame);memset(&lex,0,sizeof lex);lang=-1;armed=-1;drag=suppress=false;
 }
@@ -345,6 +387,14 @@ bool cjkEnter(int locale,u32 initialSeed,int date,bool training,int difficulty,c
     lex.count=(uint16_t)cjDailyVocabularyForLocale((unsigned)locale,lex.count,date);
     bool daily=date!=0;
     if(!cjStartMode(&cjkGame,&lex,initialSeed,training?CJ_FIRE_OFF:daily?CJ_FIRE_NORMAL:difficulty,1,0))goto bad;
+#ifdef WP_NATIVE_GROWTH
+    // Manual Classic expansion: keep historical deals, Daily and training on
+    // the exact published base vocabulary. Missing/invalid extras are optional.
+    if(!daily&&!training){
+        char path[32];sniprintf(path,sizeof path,"nitro:/cjk/%d.cjx",locale);
+        (void)cjStreamOpenMatching(&nativeExtra,path,&nativePack,packPaths[locale],(unsigned)locale);
+    }
+#endif
     lang=locale;dailyMode=daily;dailyDate=date;recordPath=cfg;recorded=false;
     // A date is consumed only AFTER resources and board generation succeed.
     // A missing or unwritable card leaves the same puzzle in practice mode.
@@ -373,7 +423,7 @@ bool cjkInput(u32 down,u32 held,u32 up,const touchPosition *t){
         if(clue>=0&&clue!=cjkGame.focus){cjkGame.focus=(int8_t)clue;dirty=true;}
     }
     if(down&(KEY_A|KEY_Y|KEY_R)){armed=-1;drag=false;suppress=true;peek=false;peelBlocked=false;
-        if(down&KEY_A){noHint=recoveryBlocked=false;cjSubmit(&cjkGame);}
+        if(down&KEY_A){noHint=recoveryBlocked=false;submitWord();}
         else if(down&KEY_Y){cjkGame.len=0;noHint=recoveryBlocked=false;}
         else hint();
         dirty=true;
@@ -383,7 +433,7 @@ bool cjkInput(u32 down,u32 held,u32 up,const touchPosition *t){
         bool hintTap=t->px>=178&&t->px<252&&t->py>=93&&t->py<117;
         if(!hintTap){dirty|=noHint||recoveryBlocked||peelBlocked;noHint=recoveryBlocked=peelBlocked=false;}
         if(t->px>=178&&t->px<252){
-            if(t->py>=37&&t->py<61)cjSubmit(&cjkGame);
+            if(t->py>=37&&t->py<61)submitWord();
             else if(t->py>=65&&t->py<89){cjkGame.len=0;peek=false;}
             else if(t->py>=93&&t->py<117)hint();
             else if(t->py>=121&&t->py<145){peek=!peek;cjkGame.len=0;}

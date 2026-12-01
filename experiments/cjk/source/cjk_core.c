@@ -1,5 +1,6 @@
 #include "cjk_core.h"
 #include <string.h>
+#include <limits.h>
 static bool cellOK(int i){return i>=0 && i<CJ_CELLS;}
 // Ascending neighbor order matches the original all-cell scan. The sentinel
 // permits fast, bounded traversal without division or a per-node 36-cell scan.
@@ -206,17 +207,21 @@ bool cjAdd(CjGame *g,int cell){
     if(g->len==CJ_MAX||(g->len&&!cjAdjacent(g->chain[g->len-1],cell)))return false;
     g->chain[g->len++]=(uint8_t)cell;return true;
 }
-int cjSelected(const CjGame *g){
-    if(!g||cjEnded(g)||g->len<2||g->len>CJ_MAX)return -1;
+int cjSelectedWith(const CjGame *g,CjExtraLookup extra,void *context){
+    if(!g||!g->lex||cjEnded(g)||g->len<2||g->len>CJ_MAX)return -1;
     uint16_t word[CJ_MAX];uint64_t used=0;
     for(unsigned i=0;i<g->len;i++){
         int p=g->chain[i];if(!tileOK(g,p)||(used&(UINT64_C(1)<<p))||(i&&!cjAdjacent(g->chain[i-1],p)))return -1;
         used|=UINT64_C(1)<<p;word[i]=g->tile[p];
     }
-    return cjLookup(g->lex,word,g->len);
+    int index=cjLookup(g->lex,word,g->len);
+    if(index>=0||!extra)return index;
+    index=extra(context,word,g->len);
+    return index>=0&&index<=INT_MAX-g->lex->count?g->lex->count+index:-1;
 }
-bool cjSubmit(CjGame *g){
-    int index=cjSelected(g);if(index<0)return false;
+int cjSelected(const CjGame *g){return cjSelectedWith(g,NULL,NULL);}
+int cjSubmitWith(CjGame *g,CjExtraLookup extra,void *context){
+    int index=cjSelectedWith(g,extra,context);if(index<0)return -1;
     int n=g->len;g->focus=(int8_t)g->chain[n-1];
     g->surveyed[(unsigned)g->focus]=1;
     int cleared=0;
@@ -224,10 +229,11 @@ bool cjSubmit(CjGame *g){
         int p=g->chain[i];cleared+=g->flame[p]!=0;g->flame[p]=0;
         if(!g->opened[p])g->tile[p]=randomChar(g);
     }
-    g->score+=(uint32_t)(10*n+n*n+20*cleared);g->words++;g->lastWord=(uint16_t)index;g->len=0;
+    g->score+=(uint32_t)(10*n+n*n+20*cleared);g->words++;g->lastWord=index<g->lex->count?(uint16_t)index:UINT16_MAX;g->len=0;
     spendTurn(g,cjWordHeat(n),cleared);
-    return true;
+    return index;
 }
+bool cjSubmit(CjGame *g){return cjSubmitWith(g,NULL,NULL)>=0;}
 int cjClue(const CjGame *g,int cell){
     if(!g||!cellOK(cell)||(!g->opened[cell]&&!g->surveyed[cell]))return -1;
     int n=0;for(const uint8_t *p=neighbors[cell];*p!=255;p++)n+=g->back[*p]!=0;

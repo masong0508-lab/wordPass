@@ -50,6 +50,13 @@ int cjLookup(const CjLexicon *lex,const uint16_t *text,int len);
 extern unsigned cjLookupComparisons;
 #endif
 int cjSelected(const CjGame *g);
+// An optional supplemental lookup sees only a validated playable tile path.
+// IDs remain the original base indices, followed by 32-bit supplemental
+// ordinals. The old uint16_t lastWord field stays untouched in base play;
+// supplemental accepted IDs are returned to the caller, not truncated there.
+typedef int (*CjExtraLookup)(void *context,const uint16_t *tiles,unsigned len);
+int cjSelectedWith(const CjGame *g,CjExtraLookup extra,void *context);
+int cjSubmitWith(CjGame *g,CjExtraLookup extra,void *context);
 bool cjAdd(CjGame *g,int cell);
 bool cjSubmit(CjGame *g);
 int cjClue(const CjGame *g,int cell);
