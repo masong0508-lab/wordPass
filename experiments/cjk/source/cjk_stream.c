@@ -1,0 +1,106 @@
+#include "cjk_stream.h"
+#include <string.h>
+
+enum { HEAD=20, ENTRY=20, MAX_COUNT=250000, MAX_SIZE=32*1024*1024 };
+static unsigned r16(const unsigned char *p){return p[0]|((unsigned)p[1]<<8);}
+static uint32_t r32(const unsigned char *p){return r16(p)|((uint32_t)r16(p+2)<<16);}
+static uint32_t hash(uint32_t h,const unsigned char *p,size_t n){while(n--)h=(h^*p++)*16777619u;return h;}
+static bool readAll(FILE *f,void *p,size_t n){return fread(p,1,n,f)==n;}
+static bool glyph(const CjPack *base,unsigned cp){
+    unsigned lo=0,hi=base->glyphCount;
+    while(lo<hi){unsigned m=lo+(hi-lo)/2;if(base->glyphs[m].code<cp)lo=m+1;else hi=m;}
+    if(lo==base->glyphCount||base->glyphs[lo].code!=cp)return false;
+    for(unsigned y=0;y<16;y++)if(base->glyphs[lo].rows[y])return true;
+    return false;
+}
+static bool tileOK(unsigned locale,unsigned cp){
+    switch(locale){
+    case 0:case 1:case 2:return cp>=0x3000&&!(cp>=0xd800&&cp<=0xdfff);
+    case 3:return cp>=0xac00&&cp<=0xd7a3;
+    case 4:return cp>=0xe000&&cp<0xf000;
+    case 5:return cp>='a'&&cp<='z';
+    case 6:return (cp>='a'&&cp<='z')||cp==0xe7||cp==0x11f||cp==0x131||cp==0xf6||cp==0x15f||cp==0xfc||cp==0xe2||cp==0xee||cp==0xfb;
+    case 7:return cp>=0x370&&cp<=0x3ff;
+    default:return false;
+    }
+}
+static int compare(const unsigned char *a,const uint16_t *b){
+    for(unsigned i=0;i<CJ_MAX;i++){
+        unsigned c=r16(a+2*i);if(c!=b[i])return c<b[i]?-1:1;
+    }
+    return 0;
+}
+void cjStreamClose(CjStream *s){if(s->file)fclose(s->file);memset(s,0,sizeof *s);}
+bool cjStreamOpen(CjStream *s,const char *path,const CjPack *base,uint32_t stamp,unsigned locale){
+    cjStreamClose(s);
+    if(!base||!base->lex.words||!base->glyphs||locale>7)return false;
+    FILE *f=s->file=fopen(path,"rb");if(!f)return false;
+    unsigned char raw[ENTRY],chunk[512];
+    if(fseek(f,0,SEEK_END))goto fail;
+    long size=ftell(f);
+    if(size<HEAD||size>MAX_SIZE||fseek(f,0,SEEK_SET)||!readAll(f,raw,HEAD))goto fail;
+    uint32_t n=r32(raw+4),text=r32(raw+12),expected=r32(raw+16);
+    if(memcmp(raw,"CJX1",4)||r32(raw+8)!=stamp||!n||n>MAX_COUNT||!text||
+       text>MAX_SIZE||HEAD+ENTRY*n+text!=(uint32_t)size)goto fail;
+    uint32_t h=2166136261u,at=0;
+    uint16_t prev[CJ_MAX]={0};
+    for(uint32_t i=0;i<n;i++){
+        if(!readAll(f,raw,ENTRY))goto fail;
+        h=hash(h,raw,ENTRY);
+        if(i&&compare(raw,prev)<=0)goto fail;
+        unsigned len=0;
+        for(unsigned j=0;j<CJ_MAX;j++){
+            unsigned cp=r16(raw+2*j);prev[j]=(uint16_t)cp;
+            if(cp){if(j!=len||!tileOK(locale,cp)||!glyph(base,cp))goto fail;len++;}
+        }
+        if(len<2||cjLookup(&base->lex,prev,(int)len)>=0)goto fail;
+        unsigned bytes=r16(raw+16);
+        if(r32(raw+12)!=at||r16(raw+18)||bytes<3||bytes>sizeof s->cache||bytes>text-at)goto fail;
+        at+=bytes;
+    }
+    if(at!=text)goto fail;
+    while(at){size_t bytes=at<sizeof chunk?at:sizeof chunk;if(!readAll(f,chunk,bytes))goto fail;h=hash(h,chunk,bytes);at-=bytes;}
+    if(h!=expected||fgetc(f)!=EOF||ferror(f))goto fail;
+    s->base=base;s->count=n;s->textStart=HEAD+ENTRY*n;s->textBytes=text;return true;
+fail:
+    cjStreamClose(s);return false;
+}
+static bool entry(CjStream *s,unsigned index,unsigned char *raw){
+    return s->file&&index<s->count&&!fseek(s->file,(long)(HEAD+ENTRY*index),SEEK_SET)&&readAll(s->file,raw,ENTRY);
+}
+int cjStreamFind(CjStream *s,const uint16_t *tiles,unsigned len){
+    if(!s->file||!tiles||len<2||len>CJ_MAX)return -1;
+    uint16_t key[CJ_MAX]={0};
+    for(unsigned i=0;i<len;i++){if(!tiles[i])return -1;key[i]=tiles[i];}
+    unsigned lo=0,hi=s->count;unsigned char raw[ENTRY];
+    while(lo<hi){
+        unsigned m=lo+(hi-lo)/2;if(!entry(s,m,raw))return -1;
+        int cmp=compare(raw,key);if(!cmp)return (int)m;
+        if(cmp<0)lo=m+1;else hi=m;
+    }
+    return -1;
+}
+static bool readingOK(const CjPack *base,const unsigned char *p,const unsigned char *end){
+    while(p<end){
+        unsigned cp=*p++,n,min;
+        if(cp<128){if(cp<32||cp>126)return false;continue;}
+        if(cp>=0xc2&&cp<=0xdf){cp&=31;n=1;min=160;}
+        else if(cp>=0xe0&&cp<=0xef){cp&=15;n=2;min=0x800;}
+        else return false;
+        if((size_t)(end-p)<n)return false;
+        while(n--){if((*p&0xc0)!=0x80)return false;cp=(cp<<6)|(*p++&63);}
+        if(cp<min||(cp>=0xd800&&cp<=0xdfff)||!glyph(base,cp))return false;
+    }
+    return true;
+}
+bool cjStreamText(CjStream *s,unsigned index,const char **reading,const char **meaning){
+    *reading=*meaning=NULL;
+    unsigned char raw[ENTRY];if(!entry(s,index,raw))return false;
+    uint32_t off=r32(raw+12);unsigned n=r16(raw+16);
+    if(n<3||n>sizeof s->cache||off>s->textBytes||n>s->textBytes-off||
+       fseek(s->file,(long)(s->textStart+off),SEEK_SET)||!readAll(s->file,s->cache,n))return false;
+    unsigned char *p=s->cache,*sep=memchr(p,0,n),*end=p+n-1;
+    if(!sep||sep-p>63||end<=sep+1||end-sep-1>255||*end||!readingOK(s->base,p,sep))return false;
+    for(unsigned char *q=sep+1;q<end;q++)if(*q<32||*q>126)return false;
+    *reading=(const char *)p;*meaning=(const char *)sep+1;return true;
+}

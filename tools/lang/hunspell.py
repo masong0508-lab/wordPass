@@ -74,7 +74,7 @@ def parse_aff(path):
     return flagtype, special, pfx, sfx, flags_of
 
 def expand(dic, aff, keep_capitalised=None, verbose=False,
-           allow_internal_apostrophes=False):
+           allow_internal_apostrophes=False, accept_form=None):
     flagtype, special, pfx, sfx, flags_of = parse_aff(aff)
     need, onlyc, forbid = special.get("NEEDAFFIX") or special.get("PSEUDOROOT"), special.get("ONLYINCOMPOUND"), special.get("FORBIDDENWORD")
     circ = special.get("CIRCUMFIX")
@@ -171,6 +171,8 @@ def expand(dic, aff, keep_capitalised=None, verbose=False,
                         loc.add(pform)
         if caps and not keep_capitalised(stem, loc):
             continue
+        if accept_form is not None:
+            loc = {w for w in loc if accept_form(w)}
         out |= loc
     return {w for w in out if w and w.lower() not in banned}
 

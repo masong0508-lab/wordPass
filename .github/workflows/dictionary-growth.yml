@@ -1,0 +1,43 @@
+name: WordPass vocabulary growth candidates
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/lang/expand_latin_candidates.py'
+      - 'tools/lang/hunspell.py'
+      - 'experiments/cjk/stream_pack.py'
+      - 'experiments/cjk/source/cjk_stream.*'
+      - 'experiments/cjk/test_stream.c'
+      - '.github/workflows/dictionary-growth.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capacity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          python3 tools/lang/expand_latin_candidates.py --selftest
+          python3 experiments/cjk/stream_pack.py --fixtures /tmp/cjx-fixtures
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iexperiments/cjk/source experiments/cjk/test_stream.c experiments/cjk/source/cjk_stream.c experiments/cjk/source/cjk_core.c experiments/cjk/source/cjk_pack.c -o /tmp/cjx-check
+          /tmp/cjx-check /tmp/cjx-fixtures
+  latin-candidates:
+    needs: capacity
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [es, fr, de, it, pt, nl, sv, pl, da]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y libhunspell-1.7-0
+      - name: Generate source-checked candidate supplement (not a ROM)
+        env:
+          CODE: ${{ matrix.code }}
+        run: python3 tools/lang/expand_latin_candidates.py --code "$CODE" --target 100000 --out "candidates/$CODE"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wordPass-${{ matrix.code }}-growth-candidate
+          path: candidates/${{ matrix.code }}/
