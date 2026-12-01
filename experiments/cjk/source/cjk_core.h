@@ -55,6 +55,8 @@ bool cjSubmit(CjGame *g);
 int cjClue(const CjGame *g,int cell);
 // Read only an already-public clue; do not count uncovered diamonds twice.
 bool cjEvidence(const CjGame *g,int cell,int *remaining,int *covered);
+// Locate another visible, actionable clue for free; -1 if none exists.
+int cjNextUsefulClue(const CjGame *g,int after);
 int cjPeel(CjGame *g,int cell);
 bool cjHint(CjGame *g);
 // Fire-free contextual tutorial step (1..4); 0 for ordinary/ended play.

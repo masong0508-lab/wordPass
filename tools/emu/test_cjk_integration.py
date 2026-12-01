@@ -31,7 +31,7 @@ def main(rom,elf,output,flavor="16"):
         a=symbol(elf,"cjkDailyRanked")
         return int.from_bytes(bytes(e.mem.unsigned[a:a+4]),"little")
     ga=symbol(elf,"cjkGame")
-    fields=member_offsets(elf,"cjkGame",("len","chain","turns","score","focus","tile","back","opened","heat","heatLimit","burnEvery","burnTick","flame","loss","shelf","passLen","foundMask","dealSeed","bankedScore","words","lastWord"))
+    fields=member_offsets(elf,"cjkGame",("len","chain","turns","score","focus","tile","back","opened","surveyed","heat","heatLimit","burnEvery","burnTick","flame","loss","shelf","passLen","foundMask","dealSeed","bankedScore","words","lastWord"))
     def read(name,n=1):
         a=ga+fields[name]
         return int.from_bytes(bytes(e.mem.unsigned[a:a+n]),"little")
@@ -75,6 +75,21 @@ def main(rom,elf,output,flavor="16"):
         assert first==second,"stable CJK frame differs between VRAM banks"
         assert read("heatLimit")==10 and read("burnEvery")==4 and read("shelf",2)==1
         e.shot(str(out/f"cjk-{i}-fresh.png"))
+        # Two published clues on a fresh board. SELECT cycles them without
+        # spending a move or changing the chain, including across VRAM banks.
+        survey=ga+fields["surveyed"]
+        focus=ga+fields["focus"]
+        e.mem.unsigned[survey]=e.mem.unsigned[survey+35]=1
+        before=(read("turns",4),read("score",4),read("heat"),chain())
+        e.press("SELECT",settle=12);first_focus=read("focus")
+        assert first_focus in (0,35),(i,first_focus)
+        e.press("SELECT",settle=12);assert read("focus")==35-first_focus
+        e.press("SELECT",settle=12);assert read("focus")==first_focus
+        assert before==(read("turns",4),read("score",4),read("heat"),chain())
+        stable=e.emu.screenshot().convert("RGB").tobytes()
+        e.run(1);assert stable==e.emu.screenshot().convert("RGB").tobytes()
+        e.mem.unsigned[survey]=e.mem.unsigned[survey+35]=0
+        e.mem.unsigned[focus]=255
         touch(18,20)
         touch(18,95)
         assert chain()==[0,1,2,3],("fast native stroke",i,chain())

@@ -323,7 +323,7 @@ void cjkDraw(u16 *target,bool upper,int y0,int y1){
         ascii(5,178,"TRAINING",TEAL);
         sniprintf(msg,sizeof msg,"%d/4",lesson);ascii(216,178,msg,GOLD);
         box(78,178,130,8,PANEL,TEAL);rect(79,179,32*lesson,6,GOLD);
-    }else ascii(5,178,"B: MENU   R: HINT   L: OPEN",TEAL);
+    }else ascii(5,178,"B:MENU R:HINT L:OPEN SEL:CLUE",TEAL);
 }
 
 void cjkLeave(void){
@@ -365,6 +365,12 @@ bool cjkInput(u32 down,u32 held,u32 up,const touchPosition *t){
         if((down&KEY_A)||((down&KEY_TOUCH)&&t->px>=178&&t->px<252&&t->py>=149&&t->py<173))
             return nextOrRetry();
         return true;
+    }
+    // SELECT cycles public clues without consuming a turn, interrupting a
+    // stylus gesture, or changing the selected word or the recovery state.
+    if((down&KEY_SELECT)&&!((down|held|up)&KEY_TOUCH)&&!(down&(KEY_A|KEY_Y|KEY_R))){
+        int clue=cjNextUsefulClue(&cjkGame,cjkGame.focus);
+        if(clue>=0&&clue!=cjkGame.focus){cjkGame.focus=(int8_t)clue;dirty=true;}
     }
     if(down&(KEY_A|KEY_Y|KEY_R)){armed=-1;drag=false;suppress=true;peek=false;peelBlocked=false;
         if(down&KEY_A){noHint=recoveryBlocked=false;cjSubmit(&cjkGame);}

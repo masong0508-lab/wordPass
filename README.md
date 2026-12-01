@@ -39,6 +39,12 @@ limit and retains the existing fallback if it cannot find a saving word within
 that limit. Training and turns without imminent fire keep their previous hint
 order. See the [playability pass record](docs/qa/wordpass-playability-20261129.md).
 
+The next native gameplay pass screens impossible word candidates by visible glyph
+multiplicity before searching adjacent paths. It preserves the work ceiling and
+prevents absent letters from consuming the DFS budget. Press **SELECT** on a
+native board to cycle useful published clues without spending a move or changing
+your word selection. See the [hint and clue update](docs/qa/wordpass-hints-20261130.md).
+
 Readings retain Japanese kana and source accents. Longer English meanings are
 stored in full, with wrapping and visible clipping on the DS screen. The new
 indexed format keeps only the active language's tiles and lookup tables in

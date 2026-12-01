@@ -173,6 +173,41 @@ static void movingCancelsArmedPeel(void)
     assert(!cjkGame.opened[0] && cjkGame.turns == 0);
 }
 
+static void freeClueNavigation(void)
+{
+    freshBoard();
+    CjGame before = cjkGame;
+    input(KEY_SELECT, KEY_SELECT, 0, 0, 0);
+    assert(!memcmp(&before, &cjkGame, sizeof before));
+    cjkGame.surveyed[0] = cjkGame.surveyed[35] = 1;
+    // A decisive clue at 0 and a partially solved clue at 35; both visible.
+    cjkGame.back[34] = 1; cjkGame.back[35] = 2;
+    before = cjkGame;
+    input(KEY_SELECT, KEY_SELECT, 0, 0, 0);
+    assert(cjkGame.focus == 0);
+    before.focus = 0;
+    assert(!memcmp(&before, &cjkGame, sizeof before));
+    input(KEY_SELECT, KEY_SELECT, 0, 0, 0);
+    assert(cjkGame.focus == 35);
+    before.focus = 35;
+    assert(!memcmp(&before, &cjkGame, sizeof before));
+    start(18, 45); // A SELECT press while dragging cannot steal focus.
+    input(KEY_SELECT, KEY_SELECT | KEY_TOUCH, 0, 18, 45);
+    assert(cjkGame.focus == 35);
+    CHAIN(1);
+    lift();
+    before = cjkGame;
+    input(KEY_SELECT, KEY_SELECT, 0, 0, 0);
+    assert(cjkGame.focus == 0);
+    before.focus = 0;
+    assert(!memcmp(&before, &cjkGame, sizeof before));
+    // Burning every unopened neighbor of clue 35 leaves only clue 0.
+    cjkGame.flame[34] = cjkGame.flame[29] = 1;
+    before = cjkGame;
+    input(KEY_SELECT, KEY_SELECT, 0, 0, 0);
+    assert(!memcmp(&before, &cjkGame, sizeof before));
+}
+
 static int oldRectangleHit(int x, int y)
 {
     for (int cell = 0; cell < 36; cell++) {
@@ -217,6 +252,7 @@ int main(int argc, char **argv)
         {"suppression", clearSuppressesHeldStroke},
         {"peel-cancel", movingCancelsArmedPeel},
         {"hit-rectangles", screenHitRectangles},
+        {"free-clue-navigation", freeClueNavigation},
     };
     unsigned ran = 0;
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {

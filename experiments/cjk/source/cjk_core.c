@@ -241,6 +241,25 @@ bool cjEvidence(const CjGame *g,int cell,int *remaining,int *covered){
     }
     *remaining=left;*covered=unknown;return true;
 }
+int cjNextUsefulClue(const CjGame *g,int after){
+    if(!g||cjEnded(g))return -1;
+    int start=cellOK(after)?after:CJ_CELLS-1;
+    int fallback=-1,current=-1;
+    for(int step=1;step<=CJ_CELLS;step++){
+        int cell=(start+step)%CJ_CELLS,left,covered;
+        if(!cjEvidence(g,cell,&left,&covered)||!covered||left<0||left>covered)continue;
+        bool inspect=false;
+        for(const uint8_t *p=neighbors[cell];*p!=255;p++)
+            if(!g->opened[*p]&&!cjPeelBlocked(g,*p)){inspect=true;break;}
+        if(!inspect)continue;
+        // Even a decisive current clue must not trap the player when another
+        // informative clue exists. Only published evidence may be inspected.
+        if(cell==after){current=cell;continue;}
+        if(left==0||left==covered)return cell;
+        if(fallback<0)fallback=cell;
+    }
+    return fallback>=0?fallback:current;
+}
 int cjPeel(CjGame *g,int cell){
     if(!g||!cellOK(cell)||cjEnded(g))return -1;
     if(g->opened[cell]){g->focus=(int8_t)cell;return -1;}
@@ -288,22 +307,43 @@ static bool walk(const CjGame *g,const CjWord *w,int cell,int d,uint64_t used,
     return false;
 }
 // Stack-only index of playable root tiles, ordered by codepoint then cell.
-// Binary search rejects absent first characters without entering the DFS.
-typedef struct { uint32_t key[CJ_CELLS]; unsigned count; } HintRoots;
+// A 64-slot table holds at most 36 distinct glyphs, so probing always ends.
+// Each entry packs codepoint, first root index, and multiplicity (nonzero).
+typedef struct { uint32_t key[CJ_CELLS], glyph[64]; unsigned count; } HintRoots;
+static unsigned glyphSlot(const HintRoots *roots,uint16_t cp){
+    unsigned slot=(cp^(cp>>6))&63u;
+    while(roots->glyph[slot]&&(roots->glyph[slot]>>16)!=cp)slot=(slot+1)&63u;
+    return slot;
+}
 static void rootsBuild(const CjGame *g,HintRoots *roots){
     roots->count=0;
+    memset(roots->glyph,0,sizeof roots->glyph);
     for(int p=0;p<CJ_CELLS;p++)if(tileOK(g,p)){
         uint32_t key=((uint32_t)g->tile[p]<<6)|(unsigned)p;
         unsigned j=roots->count++;
         while(j&&roots->key[j-1]>key){roots->key[j]=roots->key[j-1];j--;}
         roots->key[j]=key;
     }
+    for(unsigned i=0;i<roots->count;){
+        uint16_t cp=(uint16_t)(roots->key[i]>>6);
+        unsigned end=i+1;
+        while(end<roots->count&&(roots->key[end]>>6)==cp)end++;
+        roots->glyph[glyphSlot(roots,cp)]=((uint32_t)cp<<16)|(i<<8)|(end-i);
+        i=end;
+    }
 }
-static unsigned rootFirst(const HintRoots *roots,uint16_t cp){
-    uint32_t key=(uint32_t)cp<<6;
-    unsigned lo=0,hi=roots->count;
-    while(lo<hi){unsigned mid=(lo+hi)/2;if(roots->key[mid]<key)lo=mid+1;else hi=mid;}
-    return lo;
+// Reject words that cannot be made from the visible playable glyphs, even
+// without adjacency constraints. Count repeated characters separately: a
+// tile can occur only once in a chain. This spends no DFS budget and never
+// changes the dictionary or cell order of feasible candidates.
+static bool rootsHaveWord(const HintRoots *roots,const CjWord *word){
+    for(unsigned d=1;d<word->len;d++){
+        uint16_t cp=word->text[d];
+        unsigned copies=1;
+        for(unsigned j=0;j<d;j++)copies+=word->text[j]==cp;
+        if((roots->glyph[glyphSlot(roots,cp)]&255u)<copies)return false;
+    }
+    return true;
 }
 static bool findHint(CjGame *g,const HintRoots *roots,int urgent,uint64_t target,unsigned budget){
     unsigned minLen=0;
@@ -314,7 +354,10 @@ static bool findHint(CjGame *g,const HintRoots *roots,int urgent,uint64_t target
         const CjWord *word=&g->lex->words[w];
         if(word->len<minLen)continue;
         uint16_t first=word->text[0];
-        for(unsigned i=rootFirst(roots,first);i<roots->count&&budget&&(roots->key[i]>>6)==first;i++)
+        uint32_t entry=roots->glyph[glyphSlot(roots,first)];
+        if(!entry||!rootsHaveWord(roots,word))continue;
+        unsigned start=(entry>>8)&255u,end=start+(entry&255u);
+        for(unsigned i=start;i<end&&budget;i++)
             if(walk(g,word,(int)(roots->key[i]&63),0,0,path,&budget,urgent,target)){
                 g->len=word->len;memcpy(g->chain,path,g->len);return true;
             }

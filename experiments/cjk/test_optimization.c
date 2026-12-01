@@ -33,18 +33,55 @@ static bool reference(CjGame *g,int urgent){
     return false;
 }
 static void checkHintBudget(void){
-    CjWord words[128]={0};
-    for(unsigned i=0;i<sizeof words/sizeof words[0];i++){
+    CjWord words[129]={0};
+    for(unsigned i=0;i<128;i++){
         words[i].len=6;
         for(int j=0;j<5;j++)words[i].text[j]='A';
         words[i].text[5]=(uint16_t)(0x5000+i);
     }
-    const CjLexicon lex={words,sizeof words/sizeof words[0],NULL,0};
+    words[128]=(CjWord){{'A','A'},2,"",""};
+    CjLexicon lex={words,128,NULL,0};
     CjGame g;
     assert(cjStartMode(&g,&lex,7,CJ_FIRE_NORMAL,1,0));
     for(int i=0;i<CJ_CELLS;i++)g.tile[i]='A';
     g.flame[5]=g.flame[11]=1;
-    // Every word looks promising until its final glyph, which is absent.
+    // Absent final glyphs used to exhaust every DFS budget.
+    assert(!cjHint(&g)&&cjHintVisits==0);
+    g.burnTick=g.burnEvery-1;
+    assert(!cjHint(&g)&&cjHintVisits==0);
+    lex.count=129;
+    assert(cjHint(&g)&&cjSelected(&g)==128&&cjHintVisits<100);
+    assert(cjSubmit(&g)&&!g.loss);
+
+    // Multiplicity matters even when each individual glyph exists. An open
+    // hole is not playable; an opened password diamond is a real tile.
+    words[0]=(CjWord){{'A','B','B'},3,"",""};
+    words[1]=(CjWord){{'A','B'},2,"",""};
+    lex.count=2;
+    assert(cjStart(&g,&lex,7));
+    for(int i=0;i<CJ_CELLS;i++)g.tile[i]='A';
+    g.tile[1]=g.tile[2]='B';g.opened[2]=1;g.back[2]=0;
+    assert(cjHint(&g)&&cjSelected(&g)==1);
+    g.opened[2]=1;g.back[2]=1;
+    assert(cjHint(&g)&&cjSelected(&g)==0);
+
+    // Exercise hash collisions and the highest possible BMP codepoint.
+    // A collision must not masquerade as a second copy of a different glyph.
+    words[0]=(CjWord){{0,0},2,"",""};
+    words[1]=(CjWord){{0,0x41,0xffff},3,"",""};
+    assert(cjStart(&g,&lex,7));
+    for(int i=0;i<CJ_CELLS;i++)g.tile[i]='X';
+    g.tile[0]=0;g.tile[1]=0x41;g.tile[2]=0xffff;
+    assert(cjHint(&g)&&cjSelected(&g)==1);
+
+    // Keep an adversarial geometry-only case: every glyph is available, but
+    // the B is isolated by holes. The DFS limits still bound real searches.
+    for(unsigned i=0;i<128;i++)words[i]=(CjWord){{'A','A','A','A','A','B'},6,"",""};
+    lex.count=128;
+    assert(cjStartMode(&g,&lex,7,CJ_FIRE_NORMAL,1,0));
+    for(int i=0;i<CJ_CELLS;i++)g.tile[i]='A';
+    g.tile[0]='B';g.opened[1]=g.opened[6]=1;g.back[1]=g.back[6]=0;
+    g.flame[5]=g.flame[11]=1;
     assert(!cjHint(&g));
     unsigned nonDue=cjHintVisits;
     g.burnTick=g.burnEvery-1;
@@ -52,6 +89,7 @@ static void checkHintBudget(void){
     printf("CJK HINT BUDGET: %u non-due and %u due DFS visits\n",nonDue,cjHintVisits);
     assert(nonDue==36000&&cjHintVisits==48000);
 }
+
 int main(void){
     unsigned checked=0;unsigned long long former=0,optimized=0;
     for(int a=0;a<CJ_CELLS;a++)for(int b=0;b<CJ_CELLS;b++)assert(cjAdjacent(a,b)==adj(a,b));
