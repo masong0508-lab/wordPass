@@ -45,6 +45,14 @@ uint32_t scriptCheckpointTag(const V4Dict *dict, const V4Tiles *tiles,
         h = addByte(h, (uint8_t)(tiles->vowels >> (8u * i)));
     h = addBytes(h, tiles->weight, tiles->symbols);
     h = addBytes(h, tiles->value, tiles->symbols);
+    // These exact append-only 200k packs preserve all 100k earlier word
+    // tiers and spellings, tile weights, themed pools and seed generation.
+    // Use the published tag so banked shelf-start saves remain accessible.
+    // Any other dictionary/asset change keeps the normal pack-specific tag.
+    if (h == 0x442ce67du && get32(dict->image+12) == 1157057u &&
+        get32(dict->image+16) == 0x0755be92u) return 0x1ffdb3d9u;
+    if (h == 0x4c73413du && get32(dict->image+12) == 1707772u &&
+        get32(dict->image+16) == 0xc3bc89a2u) return 0x27bbee98u;
     return h;
 }
 

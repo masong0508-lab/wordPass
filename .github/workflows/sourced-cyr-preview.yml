@@ -8,6 +8,7 @@ on:
       - 'data/cyrlex/*_source_candidates.json'
       - 'tools/lang/fetch_cyr_upstream.py'
       - 'tools/lang/import_cyr_hunspell.py'
+      - 'tools/lang/expand_cyr_preserving.py'
       - 'tools/lang/audit_sourced_cyr.py'
       - 'tools/lang/install_cyr_preview.py'
       - 'tools/lang/hunspell.py'
@@ -21,6 +22,7 @@ on:
       - 'tools/lang/dict_v4.py'
       - 'tools/lang/pools_v2.py'
       - 'tools/check/script_pass_test.c'
+      - 'tools/check/cyr_growth_test.c'
       - 'source/script_preview.c'
       - 'source/script_preview.h'
       - 'source/script_checkpoint.c'
@@ -132,6 +134,30 @@ jobs:
             sourced-preview/ru/dict.bin sourced-preview/uk/dict.bin \
             sourced-preview/ru/tiles.bin sourced-preview/uk/tiles.bin \
             sourced-preview/ru/pools.bin sourced-preview/uk/pools.bin
+      - name: Expand each published Cyrillic dictionary by 100,000 entries
+        run: |
+          python3 tools/lang/expand_cyr_preserving.py --selftest
+          python3 tools/lang/expand_cyr_preserving.py --code ru --source source-cache --baseline sourced-preview/ru --out expanded-preview/ru --add-words 100000
+          python3 tools/lang/expand_cyr_preserving.py --code uk --source source-cache --baseline sourced-preview/uk --out expanded-preview/uk --add-words 100000 --max-dict-bytes 1740000
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          for code, expected in (("ru", "dc3d7d86a6b945b072b530b02f28886b635f6bcadab9e110a7c61833ca3a82c4"), ("uk", "ab1999b835314619f7d5d158ea7f05440a9c8220c4d8d9f7fef423e0744fcef1")):
+              old, new = Path("sourced-preview")/code, Path("expanded-preview")/code
+              r = json.loads((new/"EXPANSION-REPORT.json").read_text())
+              assert r["baseline_words"] == r["actual_additions"] == 100000
+              assert r["target_met"] and r["total_words"] == 200000
+              assert hashlib.sha256((new/"dict.bin").read_bytes()).hexdigest() == expected
+              for file in ("tiles.bin", "pools.bin"):
+                  assert (old/file).read_bytes() == (new/file).read_bytes()
+          PY
+          python3 tools/lang/install_cyr_preview.py --input-root expanded-preview --output-root staged-expanded-preview
+          ./sourced-script-pass-check \
+            expanded-preview/ru/dict.bin expanded-preview/uk/dict.bin \
+            expanded-preview/ru/tiles.bin expanded-preview/uk/tiles.bin \
+            expanded-preview/ru/pools.bin expanded-preview/uk/pools.bin
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -I source tools/check/cyr_growth_test.c source/script_checkpoint.c source/script_board.c source/pools_v2.c source/tiles_v2.c source/dict_v4.c -o cyr-growth-check
+          ./cyr-growth-check sourced-preview expanded-preview
       - name: Upload source dictionaries, original notices and tested packs
         uses: actions/upload-artifact@v7
         with:
@@ -139,6 +165,7 @@ jobs:
           path: |
             source-cache/
             sourced-preview/
+            expanded-preview/
             build/cyr-native-review/
           retention-days: 21
 
@@ -415,7 +442,7 @@ jobs:
       - name: Build unified 21-language ROM
         run: |
           make clean
-          make WP_21_MAIN=1 CYR_EXTERNAL_DIR=sourced-preview CJK_ASSETS_DIR=twenty-packs
+          make WP_21_MAIN=1 CYR_EXTERNAL_DIR=expanded-preview CJK_ASSETS_DIR=twenty-packs
           test "$(find nitrofiles/cjk -name '*.bin' | wc -l)" -eq 8
           python3 tools/check/audit_rom_languages.py wordPass.nds wordPass.elf --nm "$DEVKITARM/bin/arm-none-eabi-nm" --expected 21 --expanded-manifest twenty-packs/EXPANDED-MANIFEST.json --output build/language-packed-audit.json
           python3 tools/check/rom_budget.py --rom wordPass.nds --elf wordPass.elf --mode expanded --preview-root nitrofiles/cyrpreview --native-root nitrofiles/cjk --nm "$DEVKITARM/bin/arm-none-eabi-nm" --forbid-float-printf --output build/rom-budget-integrated.json
@@ -428,8 +455,12 @@ jobs:
             wordPass.elf
             wordPass.nds.sha256
             build/rom-budget-integrated.json
-            sourced-preview/ru/LICENSE-SOURCE.txt
-            sourced-preview/uk/LICENSE-SOURCE.txt
+            expanded-preview/ru/LICENSE-SOURCE.txt
+            expanded-preview/uk/LICENSE-SOURCE.txt
+            expanded-preview/ru/SOURCE-MANIFEST.json
+            expanded-preview/uk/SOURCE-MANIFEST.json
+            expanded-preview/ru/EXPANSION-REPORT.json
+            expanded-preview/uk/EXPANSION-REPORT.json
             twenty-packs/*NOTICE.txt
             twenty-packs/EXPANDED-MANIFEST.json
             twenty-packs/source-notices/

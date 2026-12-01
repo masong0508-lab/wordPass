@@ -37,7 +37,7 @@ def main(rom,elf,output,flavor="16"):
         return int.from_bytes(bytes(e.mem.unsigned[a:a+n]),"little")
     def chain():
         a=ga+fields["chain"]
-        return list(e.mem.unsigned[a:a+read("len")])
+        return [int(e.mem.unsigned[a+j]) for j in range(read("len"))]
     def touch(x,y):
         e.emu.input.touch_set_pos(x,y)
         e.run(5)

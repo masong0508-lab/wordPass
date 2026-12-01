@@ -25,6 +25,14 @@ import tiles_v2 as tiles
 import pools_v2 as pools
 
 RESOURCE_MAX = {"dict.bin": 1536 * 1024, "tiles.bin": 512, "pools.bin": 256 * 1024}
+# The 200k Ukrainian candidate exceeds the old 1.5 MiB staging ceiling.
+# Allow ONLY the reviewed expansion with its exact unchanged tile/pool assets;
+# the linked-ROM budget still independently requires the original DS reserve.
+LARGE_UK = {
+    "dict.bin": "ab1999b835314619f7d5d158ea7f05440a9c8220c4d8d9f7fef423e0744fcef1",
+    "tiles.bin": "bdd4b287ffb19944bc53e01296e438e6bfe376f8277f5b3642a08d94c53a9862",
+    "pools.bin": "60e23713eb41d5d9293382197e123b36227987af53919fb00fa5224d11fe5c20",
+}
 META_FILES = ("SOURCE-MANIFEST.json", "LICENSE-SOURCE.txt")
 EXTRA_FILE = "THEME-EXTRAS.json"
 
@@ -39,9 +47,14 @@ def _inspect(source, code, synthetic=False):
     for name, maximum in RESOURCE_MAX.items():
         p = folder / name
         payload = p.read_bytes()
+        if code == "uk" and name == "dict.bin" and _sha(payload) == LARGE_UK[name]:
+            maximum = 1740000
         if not payload or len(payload) > maximum:
             raise ValueError(f"{code}/{name}: empty or larger than the preview budget")
         assets[name] = payload
+    if len(assets["dict.bin"]) > RESOURCE_MAX["dict.bin"] and any(
+            _sha(assets[name]) != expected for name, expected in LARGE_UK.items()):
+        raise ValueError(f"{code}: oversized candidate does not match the verified asset set")
     notice = (folder / "LICENSE-SOURCE.txt").read_bytes()
     manifest_bytes = (folder / "SOURCE-MANIFEST.json").read_bytes()
     manifest = json.loads(manifest_bytes.decode("utf-8"))

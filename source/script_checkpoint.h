@@ -23,6 +23,7 @@ enum {
 
 // Call only with validated views. Tag binds both the exact source packs and
 // the shelf-generation revision, NOT a particular UI-only ROM build.
+// Explicitly verified append-only packs may share their predecessor tag.
 uint32_t scriptCheckpointTag(const V4Dict *dict, const V4Tiles *tiles,
                              const V4Pools *pools);
 bool scriptCheckpointEncode(const ScriptCheckpoint *record,
