@@ -57,7 +57,7 @@ jobs:
           curl --fail --location --retry 2 --max-time 300 --max-filesize 167772160 --user-agent 'WordPass open-dictionary candidate intake' "$url" -o source.gz
           gzip -t source.gz
           hash=$(sha256sum source.gz | cut -d' ' -f1)
-          /usr/bin/python3 experiments/cjk/native_growth_candidates.py --locale "$LOCALE" --base native-packs --snapshot source.gz --snapshot-sha256 "$hash" --out candidate --target 100000
+          /usr/bin/python3 experiments/cjk/native_growth_candidates.py --locale "$LOCALE" --base native-packs --snapshot source.gz --snapshot-sha256 "$hash" --out candidate --total-target 200000
       - uses: actions/upload-artifact@v7
         if: always()
         with:
