@@ -14,7 +14,18 @@ import shutil
 
 from import_lexicons import Candidate, LOCALES, ROOT, source_rows, units_for, write_rows, sha256
 from pack_format import decode_pack, encode_v2, metadata_bytes
-from stream_pack import encode, tile_ok
+from stream_pack import MAX_WORDS, encode, tile_ok
+
+
+def additional_target(baseline, target, total_target=None):
+    """Resolve a requested absolute floor against the actual pinned base."""
+    if total_target is not None:
+        if total_target < 1:
+            raise ValueError('total target must be positive')
+        target = max(0, total_target - baseline)
+    if not 0 <= target <= MAX_WORDS:
+        raise ValueError(f'supplement target must be 0..{MAX_WORDS}')
+    return target
 
 
 def choose(locale, base, rows, mapping, target):
@@ -24,6 +35,8 @@ def choose(locale, base, rows, mapping, target):
     glyphs = {cp for cp, bits in base['glyphs'].items() if any(bits)}
     used = set(known)
     added, records, rejected = [], [], Counter()
+    if target == 0:
+        return added, records, rejected
     for row in rows:
         units = units_for(locale, row.word)
         if not units or not row.source_id or any(c in row.source_id for c in '\t\r\n'):
@@ -52,9 +65,9 @@ def choose(locale, base, rows, mapping, target):
     return added, records, rejected
 
 
-def build(locale, base_root, snapshot, expected_sha, out, target):
-    if out.exists() or not 1 <= target <= 100000:
-        raise ValueError('fresh output and target 1..100000 required')
+def build(locale, base_root, snapshot, expected_sha, out, target, total_target=None):
+    if out.exists():
+        raise ValueError('fresh output required')
     idx = LOCALES.index(locale)
     manifest = json.loads((base_root/'EXPANDED-MANIFEST.json').read_text())
     prior = manifest['locales'][idx]
@@ -64,6 +77,7 @@ def build(locale, base_root, snapshot, expected_sha, out, target):
     base = decode_pack(base_bytes)
     if prior['records'] != len(base['records']):
         raise ValueError('baseline count mismatch')
+    target = additional_target(len(base['records']), target, total_target)
     if sha256(snapshot) != expected_sha:
         raise ValueError('source snapshot SHA-256 mismatch')
     provenance = next(s for s in json.loads((ROOT/'imported/SOURCES.json').read_text())['sources'] if locale in s['locales'])
@@ -80,7 +94,9 @@ def build(locale, base_root, snapshot, expected_sha, out, target):
                   matches_previous_snapshot=expected_sha==provenance['sha256_gzip'],
                   source_license=provenance['license'], source_license_url=provenance['license_url'],
                   added=len(records), target=target, target_met=len(records)==target,
-                  projected_total=len(base['records'])+len(records), rejected=dict(rejected),
+                  projected_total=len(base['records'])+len(records),
+                  requested_total=total_target if total_target is not None else len(base['records'])+target,
+                  shortfall=target-len(records), rejected=dict(rejected),
                   supplement_sha256=hashlib.sha256(payload).hexdigest() if payload else None,
                   supplement_bytes=len(payload), source_rows_sha256=sha256(out/'source-rows.tsv.gz'),
                   status='candidate only; new glyphs and longer words require a separate engine change')
@@ -99,7 +115,15 @@ def selftest():
     assert [r.word for r in selected]==['ba','aaa'] and len(records)==2
     assert rejected=={'base_or_duplicate':2,'new_tile_required':1,'shape_or_source_id':1}
     assert encode(raw,records,5).startswith(b'CJX1')
-    print('NATIVE CANDIDATE QA: duplicate, dealt glyph, length, source and target-shortfall policy')
+    assert additional_target(25000, 100000, 200000) == 175000
+    assert additional_target(6027, 100000, 200000) == 193973
+    assert additional_target(201000, 100000, 200000) == 0
+    assert additional_target(25000, 100000) == 100000
+    assert choose('id',base,rows,{},0) == ([], [], Counter())
+    try: additional_target(1, 100000, MAX_WORDS+2)
+    except ValueError: pass
+    else: raise AssertionError('oversized supplement target accepted')
+    print('NATIVE CANDIDATE QA: duplicate, dealt glyph, length, source and absolute target-shortfall policy')
 
 
 if __name__=='__main__':
@@ -110,8 +134,10 @@ if __name__=='__main__':
     p.add_argument('--snapshot',type=Path)
     p.add_argument('--snapshot-sha256')
     p.add_argument('--out',type=Path)
-    p.add_argument('--target',type=int,default=100000)
+    targets=p.add_mutually_exclusive_group()
+    targets.add_argument('--target',type=int,default=100000,help='additional records (legacy mode)')
+    targets.add_argument('--total-target',type=int,help='minimum combined base and supplement records')
     a=p.parse_args()
     if a.selftest:selftest()
     elif not all((a.locale,a.base,a.snapshot,a.snapshot_sha256,a.out)):p.error('supply locale, base, exact source snapshot/hash and output')
-    else:build(a.locale,a.base,a.snapshot,a.snapshot_sha256,a.out,a.target)
+    else:build(a.locale,a.base,a.snapshot,a.snapshot_sha256,a.out,a.target,a.total_target)
