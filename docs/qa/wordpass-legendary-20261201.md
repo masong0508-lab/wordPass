@@ -17,3 +17,36 @@ For a hypothetical independent with-replacement model, condition on QU being ena
 ## Long-word vocabulary
 
 Ten new curated recognition entries append to the earlier Latin long-word table. The 11 Latin intake jobs can now independently spell-check source candidates up to 64 letters and 56 physical tiles; the two Cyrillic imports preserve source-attested 21–56-letter forms with original orthography; eight native imports preserve 7–36-tile words. Generated inventories carry source provenance and hashes via the existing manifests. They remain outside playable vocabulary totals until their engine integration and source review are complete. The 200,000 playable-words-per-native-language target remains unchanged. No new source inventory totals or new ROM are claimed by this report.
+
+
+## Follow-up: The Immortal Bard and further source intake
+
+The fourth legendary shelf is the 56-tile extract from Coriolanus, Act V,
+Scene VI: “Forced to scold. Your judgments, my grave lords, must give this
+cur the…” (public-domain text; 56 letters, no QU tile). It keeps award IDs
+0–2 unchanged and assigns ID 3 to The Immortal Bard. L/R selects the shelf
+after the existing tutorial/Classic unlock; X regenerates its layout.
+A bounded 192-step endpoint-reversal mixer retains an adjacent path visiting
+all 56 cells exactly once. The fourth shelf gives no per-letter correctness
+hints. A rejected submission now shows an explicit retry message.
+
+Local C11 host regression passed 1,024 cases (256 seeds per challenge),
+with adjacency, unique cells, exact spelling, backtracking, layout diversity
+and separate award persistence checks. Exact Git blobs checked locally:
+`a82243087376a703f19cf2f6f935dc81da1cef9f` (legendary.h),
+`2b0b20bb3d74638a4acd3f7cd73b0f7c2f591b8d` (legendary.c),
+`73e500269f262f7e89d380fe16329a32a016ad8e` (legendary_test.c).
+ARM9 link, DS input/render integration and emulator performance remain unverified.
+
+The extended Latin recognition table now contains 177 entries: the preceding
+61 plus 116 distinct 21+-letter English words selected from the retained,
+public-domain ENABLE list, blob `15995c93b39f88c2b1c5992721efedba90e7394a`.
+These do not expand ordinary 20-tile board play or WPD3.
+
+The separate native candidate workflow now optionally admits explicitly
+attested noun, adjective and verb forms for Greek, Turkish, Indonesian,
+Hindi and Korean, with same-POS unambiguous parent meanings, source sense IDs,
+deduplicated tile paths and existing glyph and pack-budget gates. It never
+generates suffix combinations or counts an inventory as playable vocabulary.
+The original base packs and earlier selections are unchanged. New candidate
+counts and full ROM CI have not been verified.
