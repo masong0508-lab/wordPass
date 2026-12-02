@@ -13,6 +13,7 @@ on:
       - 'Makefile'
       - 'experiments/cjk/import_lexicons.py'
       - 'experiments/cjk/growth_attested_forms.py'
+      - 'experiments/cjk/growth_spell_candidates.py'
       - 'experiments/cjk/import_forms.py'
       - 'tools/lang/long_inventory.py'
       - '.github/workflows/remaining-growth-candidates.yml'
@@ -57,7 +58,7 @@ jobs:
           run-id: 46572420837
           name: wordPass-21-language-assets
           path: native-packs
-      - run: sudo apt-get update && sudo apt-get install -y python3-pil
+      - run: sudo apt-get update && sudo apt-get install -y python3-pil libhunspell-1.7-0
       - name: Acquire a new exact source snapshot and generate disjoint playable paths
         env:
           LOCALE: ${{ matrix.locale }}
@@ -67,7 +68,7 @@ jobs:
           curl --fail --location --retry 2 --max-time 300 --max-filesize 167772160 --user-agent 'WordPass open-dictionary candidate intake' "$url" -o source.gz
           gzip -t source.gz
           hash=$(sha256sum source.gz | cut -d' ' -f1)
-          /usr/bin/python3 experiments/cjk/native_growth_candidates.py --locale "$LOCALE" --base native-packs --snapshot source.gz --snapshot-sha256 "$hash" --out candidate --total-target 200000 --max-units 20 --include-attested-forms
+          /usr/bin/python3 experiments/cjk/native_growth_candidates.py --locale "$LOCALE" --base native-packs --snapshot source.gz --snapshot-sha256 "$hash" --out candidate --total-target 200000 --max-units 20 --include-attested-forms --include-spelling-sources
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -90,7 +91,7 @@ jobs:
         with:
           pattern: wordPass-*-remaining-growth-candidate-cjx2
           path: candidates
-      - run: sudo apt-get update && sudo apt-get install -y python3-pil
+      - run: sudo apt-get update && sudo apt-get install -y python3-pil libhunspell-1.7-0
       - name: Validate all eight supplements against the pinned base and source mappings
         run: |
           /usr/bin/python3 experiments/cjk/stage_native_growth.py --base native-packs --candidates candidates --out staged-native
