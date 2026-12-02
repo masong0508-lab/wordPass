@@ -53,6 +53,38 @@ int main(int argc,char **argv){
     FILE *bad=fopen("nitro:/cjk/5.cjx","wb");assert(bad);assert(fwrite("CJX1",1,4,bad)==4);fclose(bad);
     assert(cjkEnter(5,123,0,false,CJ_FIRE_NORMAL,NULL));selectExtra();submit();assert(!cjkGame.turns);selectBase();submit();assert(cjkGame.words==1);cjkLeave();
     assert(!remove("nitro:/cjk/5.cjx")&&!rename("extra.save","nitro:/cjk/5.cjx"));
+#ifdef WP_NATIVE_LONG_WORDS
+    // The isolated synthetic CJX2 pack must exercise the real touch frontend,
+    // including both rows of the upper display and two-digit order labels.
+    assert(!rename("nitro:/cjk/5.cjx","extra.save"));
+    assert(!rename("long-game.cjx","nitro:/cjk/5.cjx"));
+    const int route[20]={0,1,2,3,4,5,11,10,9,8,7,6,12,13,14,15,16,17,23,22};
+    assert(cjkEnter(5,123,0,false,CJ_FIRE_NORMAL,NULL));
+    for(unsigned i=0;i<20;i++){
+        int cell=route[i],col=cell/CJ_ROWS,row=cell%CJ_ROWS;
+        cjkGame.tile[cell]=(uint16_t)('a'+i);
+        input(KEY_TOUCH,18+28*col,20+25*row+12*(col&1));
+        assert(cjkGame.len==i+1);
+    }
+    assert(cjSelected(&cjkGame)==-1);
+    draw(true);memcpy(saved,screen,sizeof saved);draw(true);
+    assert(!memcmp(saved,screen,sizeof saved));draw(false);
+    submit();assert(cjkGame.turns==1&&cjkGame.score==600&&cjkGame.words==1&&!cjkGame.len);
+    assert(cjkGame.lastWord==UINT16_MAX&&cjkGame.focus==22&&cjkGame.surveyed[22]);
+    cjkLeave();
+    for(int mode=0;mode<2;mode++){
+        assert(cjkEnter(5,123,mode?20261130:0,!mode,CJ_FIRE_NORMAL,NULL));
+        for(unsigned i=0;i<20;i++){
+            int cell=route[i],col=cell/CJ_ROWS,row=cell%CJ_ROWS;
+            cjkGame.tile[cell]=(uint16_t)('a'+i);
+            input(KEY_TOUCH,18+28*col,20+25*row+12*(col&1));
+        }
+        assert(cjkGame.len==6);submit();assert(!cjkGame.words&&!cjkGame.turns);
+        cjkLeave();
+    }
+    assert(!rename("nitro:/cjk/5.cjx","long-game.cjx")&&!rename("extra.save","nitro:/cjk/5.cjx"));
+    puts("CJX2 GAME QA: 20-tile touch submission, wrapped display, ordinary Daily and training limits");
+#endif
     puts("CJX1 GAME QA: >65535 submit, normal score/fire/clue, stable draw, base word, mode exclusions, missing/corrupt fallback, same seeded opening");
     return 0;
 }
