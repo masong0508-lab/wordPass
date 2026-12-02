@@ -133,6 +133,13 @@ static int selectedWord(void){
 #endif
     return cjSelected(&cjkGame);
 }
+static bool addSelectedTile(int i){
+#if defined(WP_NATIVE_GROWTH) && defined(WP_NATIVE_LONG_WORDS)
+    if(nativeExtra.file&&nativeExtra.width>CJ_MAX)
+        return cjAddWithLimit(&cjkGame,i,nativeExtra.width);
+#endif
+    return cjAdd(&cjkGame,i);
+}
 static void submitWord(void){
 #ifdef WP_NATIVE_GROWTH
     if(nativeExtra.file){
@@ -158,7 +165,7 @@ static void displayWord(unsigned index,int readingY,int meaningY,unsigned lines)
     unsigned n=cjReadingLine(reading,codes),width=0;
     for(unsigned i=0;i<n;i++)width+=codes[i]<128?8:16;
     int x=128-(int)width/2;
-    for(unsigned i=0;i<n;i++){
+    for(unsigned i=0;readingY>=0&&i<n;i++){
         if(codes[i]<128){char c[2]={(char)codes[i],0};ascii(x,readingY+3,c,TEAL);x+=8;}
         else {glyph(lang,x,readingY,codes[i],TEAL);x+=16;}
     }
@@ -192,7 +199,7 @@ static bool isHole(int i){return cjkGame.opened[i]&&!cjkGame.back[i];}
 static void dragCell(int i){
     if(i<0)return;
     if(isHole(i))drag=false;
-    else dirty|=cjAdd(&cjkGame,i);
+    else dirty|=addSelectedTile(i);
 }
 static void dragTo(int x,int y){
     // Ignore missing touch readings before updating the last screen position.
@@ -301,17 +308,27 @@ void cjkDraw(u16 *target,bool upper,int y0,int y1){
         nativeCenter(108,UI_FIRE_WARN,RED);
     }else if(cjkGame.len){
         int idx=selectedWord();
-        for(int i=0;i<cjkGame.len;i++)glyph(lang,128-cjkGame.len*9+i*18,98,cjkGame.tile[cjkGame.chain[i]],idx>=0?GOLD:WHITE);
+        bool longChain=cjkGame.len>CJ_MAX;
+        if(!longChain){
+            for(int i=0;i<cjkGame.len;i++)glyph(lang,128-cjkGame.len*9+i*18,98,cjkGame.tile[cjkGame.chain[i]],idx>=0?GOLD:WHITE);
+        }else{
+            // Keep all 20 native tiles visible; full reading is shown after submit.
+            for(int start=0;start<cjkGame.len;start+=10){
+                int count=cjkGame.len-start;if(count>10)count=10;
+                for(int j=0;j<count;j++)glyph(lang,128-count*9+j*18,96+18*(start/10),
+                    cjkGame.tile[cjkGame.chain[start+j]],idx>=0?GOLD:WHITE);
+            }
+        }
         if(idx>=0){
-            displayWord((unsigned)idx,117,136,1);
-            if(cjkGame.heatLimit){
+            displayWord((unsigned)idx,longChain?-1:117,136,1);
+            if(cjkGame.heatLimit&&!longChain){
                 int delta=cjHeatCost(&cjkGame,cjWordHeat(cjkGame.len));
                 for(int i=0;i<cjkGame.len;i++)if(cjkGame.flame[cjkGame.chain[i]])delta-=2;
                 sniprintf(msg,sizeof msg,"%s%d",delta>=0?"+":"",delta);
                 ascii(194,102,msg,delta>0?GOLD:TEAL);
             }
         }
-        else nativeCenter(120,cjkGame.len<2?UI_LINK_TWO:UI_UNKNOWN,RED);
+        else nativeCenter(longChain?136:120,cjkGame.len<2?UI_LINK_TWO:UI_UNKNOWN,RED);
     }else if(noHint||recoveryBlocked){
         nativeCenter(105,recoveryBlocked?UI_RECOVERY_BLOCKED:UI_NO_HINT,RED);
         if(noHint){
@@ -351,7 +368,8 @@ void cjkDraw(u16 *target,bool upper,int y0,int y1){
         int clue=cjClue(&cjkGame,i);
         if(clue>=0){char digit[2]={(char)('0'+clue),0};rect(a,b,9,10,BG);ascii(a,b,digit,GOLD);}
         // Number the selected path so a hint can be followed in order.
-        if(order){char digit[2]={(char)('0'+order),0};rect(a+18,b+13,8,10,BG);ascii(a+18,b+13,digit,WHITE);}
+        if(order&&order<10){char digit[2]={(char)('0'+order),0};rect(a+18,b+13,8,10,BG);ascii(a+18,b+13,digit,WHITE);}
+        else if(order){char digits[3]={(char)('0'+order/10),(char)('0'+order%10),0};rect(a+10,b+13,16,10,BG);ascii(a+10,b+13,digits,WHITE);}
     }
     sniprintf(msg,sizeof msg,"%lu",(unsigned long)cjkGame.score);nativeText(182,4,UI_SCORE,TEAL);ascii(182,23,msg,GOLD);
     button(37,UI_ACCEPT,selectedWord()>=0?GOLD:WHITE);
@@ -448,7 +466,7 @@ bool cjkInput(u32 down,u32 held,u32 up,const touchPosition *t){
                     cjkGame.focus=(int8_t)i;dirty=true;suppress=true;
                 }else{
                     drag=true;lastTouchX=t->px;lastTouchY=t->py;
-                    dirty|=cjAdd(&cjkGame,i);
+                    dirty|=addSelectedTile(i);
                 }
             }
         }
