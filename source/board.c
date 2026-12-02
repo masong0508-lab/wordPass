@@ -628,6 +628,23 @@ static bool bridgeCell(const Game *g, int c, int r, int *bc, int *br)
 
 // One touch sample on gem (c, r). `fresh` is a new stylus-down (a tap), false while dragging:
 // a tap may cut the chain back, restart it or submit it; a drag never restarts mid-stroke.
+// Long spellings have no verified US/UK variant table yet. Admit them
+// only in manual Classic Full library play (both spellings for English).
+static bool longClassic(const Game *g)
+{
+#ifdef WP_LONG_CLASSIC
+    return g->mode==MODE_CLASSIC && !g->training && S.library==LIB_FULL &&
+           (langCur()!=LANG_EN || S.spelling==SPELL_BOTH);
+#else
+    (void)g;
+    return false;
+#endif
+}
+static int liveChainLimit(const Game *g)
+{
+    return longClassic(g) ? LIVE_CHAIN_MAX : MAX_CHAIN;
+}
+
 static enum ChainTouch chainTouch(Game *g, int c, int r, bool fresh, bool bridge)
 {
     if (!boardIsChainable(g, c, r)) return CT_IGNORED;
@@ -649,12 +666,12 @@ static enum ChainTouch chainTouch(Game *g, int c, int r, bool fresh, bool bridge
         return CT_TRUNCATED;
     }
     if (adjacent(lc, lr, c, r)) {
-        if (g->chainLen >= MAX_CHAIN) return CT_IGNORED;
+        if (g->chainLen >= liveChainLimit(g)) return CT_IGNORED;
         g->chainC[g->chainLen] = c; g->chainR[g->chainLen] = r; g->chainLen++;
         return CT_ADDED;
     }
     int bc, br;
-    if (bridge && g->chainLen + 2 <= MAX_CHAIN && bridgeCell(g, c, r, &bc, &br)) {   // a fast stylus skipped one gem
+    if (bridge && g->chainLen + 2 <= liveChainLimit(g) && bridgeCell(g, c, r, &bc, &br)) {   // a fast stylus skipped one gem
         g->chainC[g->chainLen] = bc; g->chainR[g->chainLen] = br;
         g->chainC[g->chainLen + 1] = c; g->chainR[g->chainLen + 1] = r;
         g->chainLen += 2;
@@ -1050,9 +1067,11 @@ int boardLenMult(int len)
 static int chainScoreDetail(const Game *g, char *w, int *lenOut, int *tierOut, int *diamondsOut, int *burnOut, int *repeatOut)
 {
     *lenOut = 0; *tierOut = 0; *diamondsOut = 0; *burnOut = 0; *repeatOut = 0;
-    if (g->chainLen < 3) return 0;
+    if (g->chainLen < 3 || g->chainLen > liveChainLimit(g)) return 0;
     boardChainWord(g, w);
     int len = strlen(w);
+    // Dictionary recognition alone does not imply a safe playable record.
+    if (len > LIVE_WORD_MAX || (len > MAX_WORD && !longClassic(g))) return 0;
     int tier = wordAccepted(w, len);
 #ifdef WP_LATIN_GROWTH
     // Manual Classic validation only. Keep historical Daily, tutorials,
@@ -1109,7 +1128,7 @@ int boardSubmit(Game *g)
             cl->flash = 8;
         }
     }
-    strncpy(g->lastWord, w, MAX_WORD); g->lastWord[MAX_WORD] = 0;
+    memcpy(g->lastWord, w, (size_t)len + 1);
     g->lastWordLen = len;
     g->lastWordScore = gained;
     g->lastWordTier = tier;
@@ -1119,7 +1138,7 @@ int boardSubmit(Game *g)
     if (tier == 2) g->rareWords++;
     if (gained > g->bestWordScore) { g->bestWordScore = gained; strcpy(g->bestWord, g->lastWord); }
     // ledger ring: newest at ledgerHead - 1
-    memcpy(g->ledger[g->ledgerHead], w, len); g->ledger[g->ledgerHead][len] = 0;   // len <= MAX_WORD: the word was accepted
+    memcpy(g->ledger[g->ledgerHead], w, len); g->ledger[g->ledgerHead][len] = 0;   // len <= LIVE_WORD_MAX: the word was accepted
     g->ledgerPts[g->ledgerHead] = gained;
     g->ledgerHead = (g->ledgerHead + 1) % LEDGER_N;
     if (g->ledgerN < LEDGER_N) g->ledgerN++;
@@ -1131,8 +1150,12 @@ int boardSubmit(Game *g)
     if (!g->practice) {            // lifetime stats: a Daily replay leaves no trace
         S.wordsSpelled++;
         if (tier == 2) S.rareWords++;
-        if (len > S.longestLen) { S.longestLen = len; strcpy(S.longestWord, w); }
-        if (gained > S.bestWordPts) { S.bestWordPts = gained; strcpy(S.bestWordTxt, w); }
+        // Keep the WPS2 record and all existing saves byte-compatible.
+        // Full extended words remain in the live shelf ledger/results.
+        if (len <= MAX_WORD) {
+            if (len > S.longestLen) { S.longestLen = len; strcpy(S.longestWord, w); }
+            if (gained > S.bestWordPts) { S.bestWordPts = gained; strcpy(S.bestWordTxt, w); }
+        }
     }
     g->chainLen = 0;
     endTurn(g, boardHeatFor(len));
@@ -1397,6 +1420,60 @@ int boardHintChain(const Game *g, u8 *outC, u8 *outR, int max)
     return search.length;
 }
 
+#ifdef WP_LONG_CLASSIC
+// Only reached when the legacy search did not prove a word exists.
+// Exact target spellings plus a shared node budget avoid a 56-tile
+// unrestricted DFS. An exhausted budget means unknown, not a false loss.
+static bool longTargetDfs(const Game *g,int c,int r,const char *suffix,u64 used,unsigned *budget)
+{
+    if(!*budget)return false;
+    --*budget;
+    u64 bit=(u64)1 << (c*ROWS+r);
+    if((used&bit)||!boardIsChainable(g,c,r))return false;
+    const Cell *cl=&g->cell[c][r];
+    if(*suffix!='a'+cl->letter)return false;
+    suffix++;
+    if(quGem(cl)){
+        if(*suffix!='u')return false;
+        suffix++;
+    }
+    if(!*suffix)return true;
+    used|=bit;
+    int nc[6],nr[6],n=boardNeighbors(c,r,nc,nr);
+    for(int i=0;i<n&&*budget;i++)
+        if(longTargetDfs(g,nc[i],nr[i],suffix,used,budget))return true;
+    return false;
+}
+static bool longShelfHasWord(const Game *g)
+{
+    if(!longClassic(g))return false;
+    unsigned available[26]={0};
+    for(int c=0;c<COLS;c++)for(int r=0;r<ROWS;r++)if(boardIsChainable(g,c,r)){
+        const Cell *cl=&g->cell[c][r];
+        if(cl->letter<26)available[cl->letter]++;
+        if(quGem(cl))available['u'-'a']++;
+    }
+    unsigned budget=4096;
+    for(unsigned i=0;;i++){
+        const char *word=dictLongEntry(i);
+        if(!word)break;
+        if(!*word)continue;
+        size_t len=strlen(word);
+        if(len<=MAX_WORD||len>LIVE_WORD_MAX)continue;
+        unsigned need[26]={0};bool fits=true;
+        for(const char *p=word;*p;p++){
+            unsigned ch=(unsigned)(*p-'a');
+            if(ch>=26||++need[ch]>available[ch]){fits=false;break;}
+        }
+        if(!fits)continue;
+        for(int c=0;c<COLS&&budget;c++)for(int r=0;r<ROWS&&budget;r++)
+            if(longTargetDfs(g,c,r,word,0,&budget))return true;
+        if(!budget)return true;
+    }
+    return false;
+}
+#endif
+
 bool boardHasWords(const Game *g)
 {
     PrefixCache cache = {0};
@@ -1407,5 +1484,10 @@ bool boardHasWords(const Game *g)
             if (boardIsChainable(g, c, r) && dfsWords(g, c, r, w, 0, 0, used, &cache)) return true;
     WordSearch search = { .left = WORD_SEARCH_NODES, .max = MAX_CHAIN, .cache = &cache };
     extendedWords(g, &search);
-    return search.length != 0 || search.left == 0;
+    if(search.length || !search.left)return true;
+#ifdef WP_LONG_CLASSIC
+    return longShelfHasWord(g);
+#else
+    return false;
+#endif
 }
