@@ -70,7 +70,8 @@ enum {
     ST_CJK_PLAY,       // 10: opt-in CJK practice in the main ROM
     ST_LEGEND,         // 11: isolated full-field legendary challenges
     ST_VARIANT,        // 12: independent unlockable Latin board-size Word Hunt
-    ST_NATIVE_HUNT    // 13: native tile Word Hunt, separate from CJK Classic
+    ST_NATIVE_HUNT,   // 13: native tile Word Hunt, separate from CJK Classic
+    ST_CYR_HUNT       // 14: Cyrillic Word Hunt, separate from WPD4 Classic
 };
 
 enum {
