@@ -44,6 +44,7 @@ def stage(base_root,candidates,out):
     # Pillow/locale shaping dependencies are needed only on the intake host,
     # not in the ARM toolchain container verifying the staged output.
     from import_lexicons import units_for
+    import growth_spell_candidates as spelling
     require(not out.exists(),'fresh output directory required')
     base_manifest=load(base_root/'EXPANDED-MANIFEST.json')
     provenance=load(ROOT/'imported/SOURCES.json')['sources']
@@ -73,16 +74,26 @@ def stage(base_root,candidates,out):
                 report['added']<=report['target'] and report['projected_total']==baseline+report['added'] and
                 report['shortfall']==report['target']-report['added'] and
                 report['target_met']==(report['shortfall']==0),'inconsistent target report')
-        records=[];dealt={cp for tiles,_,_ in decoded['records'] for cp in tiles}
+        records=[];crosschecked={};dealt={cp for tiles,_,_ in decoded['records'] for cp in tiles}
         mapping=prior.get('tile_map',{})
         for word,reading,meaning,sid in source_rows(rows_path):
             units=units_for(locale,word,max_units=LONG_UNITS)
             require(bool(units),'invalid source spelling: '+locale)
             tiles=tuple(mapping.get(u,0) for u in units) if locale=='hi' else tuple(map(ord,units))
             require(all(cp in dealt for cp in tiles),'undealable spelling: '+locale)
+            if sid.startswith('hunspell-'):
+                require(word not in crosschecked,'duplicate spelling source row')
+                crosschecked[word]=(reading,meaning,sid)
             records.append((tiles,reading,meaning))
             require(len(records)<=report['added'],'extra source rows')
         require(len(records)==report['added'],'source count mismatch')
+        spell_report=report.get('spelling_sources',{})
+        require(len(crosschecked)==report.get('selected_crosschecked_spellings',0),'crosschecked count mismatch')
+        if spell_report:
+            require(locale in spelling.PINS,'unsupported supplemental spelling source')
+            spelling.verify_selected(locale,folder/'spelling-sources',spell_report,crosschecked)
+        else:
+            require(not crosschecked,'missing spelling provenance')
         path=folder/f'{index}.cjx'
         payload=b''
         if records:
@@ -97,7 +108,8 @@ def stage(base_root,candidates,out):
         require(long_count==report['selected_long_records'],'long-word count mismatch')
         entries.append(dict(language=locale,index=index,baseline=baseline,base_sha256=base_sha,
                             added=len(records),total=baseline+len(records),shortfall=max(0,200000-baseline-len(records)),
-                            long_records=long_count,supplement_bytes=len(payload),
+                            long_records=long_count,crosschecked_spellings=len(crosschecked),
+                            spelling_sources=spell_report,supplement_bytes=len(payload),
                             supplement_sha256=digest(payload) if payload else None,
                             source_sha256=report['source_sha256'],source_url=src['url'],source_license=src['license'],
                             source_license_url=src['license_url'],source_rows_sha256=report['source_rows_sha256']))
@@ -112,6 +124,9 @@ def stage(base_root,candidates,out):
         for name in ('REPORT.json','source-rows.tsv.gz'):
             shutil.copyfile(folder/name,notice/name)
         shutil.copytree(folder/'licenses',notice/'licenses')
+        if (folder/'spelling-sources').is_dir():
+            # Preserve pinned attribution and source files with the candidate, not in the ROM.
+            shutil.copytree(folder/'spelling-sources',notice/'spelling-sources')
     manifest=dict(format='CJX2',requested_per_language=200000,locales=entries,supplement_bytes=total,
                   total_records=sum(e['total'] for e in entries),
                   status='structurally verified source-intake candidate; not a ROM or editorial certification')
