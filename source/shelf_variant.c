@@ -56,7 +56,7 @@ bool vsPlant(VsGame *s,unsigned n){
     uint8_t route[VS_CELLS];
     s->targetTiles=n;s->len=0;s->waiting=s->matched=s->rejected=false;
     s->dragActive=s->cursorActive=false;
-    s->hintUses=0;s->hintShown=false;
+    s->hintUses=0;s->hintShown=false;s->sideBlocked=VS_SIDE_OK;
     unsigned flags=vsRandom(s)>>29;
     for(unsigned i=0;i<s->cells;i++){
         unsigned c,r;
@@ -79,7 +79,8 @@ bool vsPlant(VsGame *s,unsigned n){
 }
 bool vsDeal(VsGame *s,const char *target){
     uint8_t keys[VS_CELLS];unsigned n=tokenize(s,target,keys);if(!n)return false;
-    unsigned hints=(!s->matched&&s->targetTiles&&!strcmp(s->target,target))?s->hintUses:0;
+    bool same=!s->matched&&s->targetTiles&&!strcmp(s->target,target);
+    unsigned hints=same?s->hintUses:0;
     memmove(s->target,target,strlen(target)+1);
     unsigned weight=0;for(unsigned i=0;i<26;i++)weight+=s->rules.weight[i];
     for(unsigned i=0;i<s->cells;i++){
@@ -89,6 +90,7 @@ bool vsDeal(VsGame *s,const char *target){
     }
     if(!vsPlant(s,n))return false;
     s->hintUses=(uint8_t)hints;
+    if(!same)s->sideCount=0;
     for(unsigned i=0;i<n;i++)s->tile[s->solution[i]]=keys[i];
     return true;
 }
@@ -114,10 +116,10 @@ bool vsAdd(VsGame *s,unsigned cell){
     int old=vsOrder(s,cell);
     if(old>=0){if((unsigned)old+1==s->len)return false;s->len=(unsigned)old+1;}
     else{if(s->len>=s->cells||(s->len&&!vsAdjacent(s,s->chain[s->len-1],cell)))return false;s->chain[s->len++]=(uint8_t)cell;}
-    s->hintShown=false;s->rejected=false;s->epoch++;return true;
+    s->hintShown=false;s->rejected=false;s->sideBlocked=VS_SIDE_OK;s->epoch++;return true;
 }
-bool vsBack(VsGame *s){if(s->waiting||!s->len)return false;s->len--;s->hintShown=false;s->rejected=false;s->epoch++;return true;}
-void vsClear(VsGame *s){if(!s->waiting&&(s->len||s->rejected||s->hintShown)){s->len=0;s->rejected=s->hintShown=false;s->epoch++;}}
+bool vsBack(VsGame *s){if(s->waiting||!s->len)return false;s->len--;s->hintShown=false;s->rejected=false;s->sideBlocked=VS_SIDE_OK;s->epoch++;return true;}
+void vsClear(VsGame *s){if(!s->waiting&&(s->len||s->rejected||s->hintShown)){s->len=0;s->rejected=s->hintShown=false;s->sideBlocked=VS_SIDE_OK;s->epoch++;}}
 unsigned vsSpell(const VsGame *s,char out[VS_SPELL_BUF]){
     unsigned n=0;out[0]=0;
     if(s->len>s->cells||s->cells>VS_CELLS)return 0;
@@ -138,12 +140,11 @@ int vsSubmit(VsGame *s,VsAccept accept,void *context){
     }
     if(!accept(word,n,context))goto reject;
     unsigned mult=n<=4?1:n<=6?2:n<=8?3:4;
-    s->matched=!strcmp(word,s->target);
-    s->points=base*mult*10+(s->matched?vsTargetBonus(s,n):0);
-    s->score=s->score>999999999u-s->points?999999999u:s->score+s->points;
-    memcpy(s->last,word,n+1);s->len=0;s->waiting=true;s->rejected=s->hintShown=false;
-    if(s->matched&&s->goals<9999)s->goals++;
-    s->epoch++;return s->matched?VS_TARGET:VS_SCORED;
+    bool matched=!strcmp(word,s->target);
+    if(!matched&&!vsClaimSide(s,word,n))goto reject;
+    memcpy(s->last,word,n+1);
+    vsFinishScore(s,base*mult*10,n,matched);
+    return matched?VS_TARGET:VS_SCORED;
 reject:
     if(!s->rejected){s->rejected=true;s->epoch++;}
     return VS_REJECTED;
@@ -161,11 +162,40 @@ bool vsHint(VsGame *s){
     if(s->hintShown&&s->hintCell==cell&&prefix==s->len)return true;
     if(s->hintUses>=VS_HINT_MAX)return false;
     s->len=prefix;s->hintCell=(uint8_t)cell;s->hintShown=true;s->hintUses++;
-    s->rejected=false;s->dragActive=false;s->epoch++;return true;
+    s->rejected=false;s->sideBlocked=VS_SIDE_OK;s->dragActive=false;s->epoch++;return true;
 }
 unsigned vsTargetBonus(const VsGame *s,unsigned letters){
     unsigned hints=s->hintUses>VS_HINT_MAX?VS_HINT_MAX:s->hintUses;
     return (500+20*letters)*(4-hints)/4;
+}
+bool vsClaimSide(VsGame *s,const void *word,unsigned bytes){
+    if(!s||!word||!bytes||bytes>VS_WORD_MAX||s->sideCount>VS_SIDE_LIMIT)return false;
+    unsigned reason=VS_SIDE_OK;
+    for(unsigned i=0;i<s->sideCount;i++)if(s->sideLengths[i]==bytes&&!memcmp(s->sideWords[i],word,bytes)){
+        reason=VS_SIDE_REPEAT;break;
+    }
+    if(!reason&&s->sideCount==VS_SIDE_LIMIT)reason=VS_SIDE_FULL;
+    if(reason){
+        if(s->sideBlocked!=reason){s->sideBlocked=(uint8_t)reason;s->epoch++;}
+        return false;
+    }
+    unsigned i=s->sideCount++;
+    s->sideLengths[i]=(uint8_t)bytes;memcpy(s->sideWords[i],word,bytes);
+    return true;
+}
+void vsFinishScore(VsGame *s,unsigned base,unsigned letters,bool matched){
+    unsigned bonus=0;
+    if(matched){
+        if(s->hintUses)s->streak=0;
+        else if(s->streak<VS_STREAK_MAX)s->streak++;
+        bonus=vsTargetBonus(s,letters);
+        if(s->streak>1)bonus+=100u*(s->streak-1);
+        if(s->goals<9999)s->goals++;
+    }
+    s->matched=matched;s->points=base+bonus;
+    s->score=s->score>999999999u-s->points?999999999u:s->score+s->points;
+    s->len=0;s->waiting=true;s->rejected=s->hintShown=false;s->sideBlocked=VS_SIDE_OK;
+    s->epoch++;
 }
 unsigned vsGoalLimit(const VsGame *s,bool native){
     unsigned size=s->size<VS_SIZE_COUNT?s->size:VS_SMALL;
