@@ -559,7 +559,7 @@ static void useHint(void)
 // Submit the current chain: score it, shatter the gems (in the colours they had), callouts.
 static void submitChain(void)
 {
-    u8 cc[MAX_CHAIN], cr[MAX_CHAIN], cl[MAX_CHAIN];
+    u8 cc[LIVE_CHAIN_MAX], cr[LIVE_CHAIN_MAX], cl[LIVE_CHAIN_MAX];
     int cn = G.chainLen;
     for (int i = 0; i < cn; i++) {
         cc[i] = G.chainC[i]; cr[i] = G.chainR[i];
