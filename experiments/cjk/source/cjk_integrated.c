@@ -386,17 +386,21 @@ static void drawHunt(bool upper){
         return;
     }
     VsLayout l=vsLayout(v->size);int bx=vsBoardOffset(huntLeft),panel=vsPanelX(huntLeft);
+    uint8_t marks[VS_CELLS];vsMarks(v,marks);
     for(unsigned c=0;c<v->cols;c++)for(unsigned r=0;r<v->rows;r++){
         unsigned cell=c*v->rows+r;
         int x=bx+(int)(l.x+c*l.dx),y=(int)(l.y+r*l.dy+(c&1)*l.odd);
-        bool selected=vsOrder(v,cell)>=0;
-        box(x,y,(int)l.w,(int)l.h,selected?RGB(4,15,12):PANEL,selected?GOLD:TEAL);
+        bool selected=marks[cell]!=0;
+        bool tail=selected&&marks[cell]==v->len;
+        bool cursor=v->cursorActive&&v->cursor==cell&&!v->waiting;
+        box(x,y,(int)l.w,(int)l.h,tail?RGB(12,14,4):selected?RGB(4,15,12):PANEL,cursor?WHITE:selected?GOLD:TEAL);
         int side=v->size==VS_LARGE?12:16;
         huntGlyph(x+((int)l.w-side)/2,y+((int)l.h-side)/2,cjkHunt.tiles[cell],side,selected?GOLD:WHITE);
     }
     sniprintf(msg,sizeof msg,"%u",v->len);ascii(panel+23-(int)strlen(msg)*4,20,msg,GOLD);
     huntButton(panel,48,"SIZE");huntButton(panel,94,v->waiting?"NEXT":"OK");
-    huntButton(panel,131,"CLR");ascii(panel+3,174,"START",TEAL);
+    huntButton(panel,131,"CLR");ascii(panel+3,164,"D-PAD",TEAL);
+    ascii(panel+3,176,"SEL",WHITE);
 }
 static bool huntInput(u32 down,u32 held,const touchPosition *t){
     VsGame *v=&cjkHunt.grid;
@@ -410,11 +414,13 @@ static bool huntInput(u32 down,u32 held,const touchPosition *t){
         uint32_t seed=vsRandom(v);
         if(nhBegin(&cjkHunt,size,seed))(void)huntPick();
     }else if(down&KEY_X){
-        (void)nhDeal(&cjkHunt,cjkHunt.target,v->targetTiles,huntDrawTile,NULL);
+        vsInputCancel(v);
+        if(!v->waiting)(void)nhDeal(&cjkHunt,cjkHunt.target,v->targetTiles,huntDrawTile,NULL);
     }else{
-        if(down&KEY_B)(void)vsBack(v);
-        if((down&KEY_Y)||(tap&&t->py>=131&&t->py<160))vsClear(v);
+        if(down&KEY_B){vsInputCancel(v);(void)vsBack(v);}
+        else if((down&KEY_Y)||(tap&&t->py>=131&&t->py<160)){vsInputCancel(v);vsClear(v);}
         else if((down&KEY_A)||(tap&&t->py>=94&&t->py<123)){
+            vsInputCancel(v);
             if(v->waiting){
                 if(v->matched)(void)huntPick();
                 else (void)nhDeal(&cjkHunt,cjkHunt.target,v->targetTiles,huntDrawTile,NULL);
@@ -429,10 +435,12 @@ static bool huntInput(u32 down,u32 held,const touchPosition *t){
                     }
                 }
             }
-        }else if(held&KEY_TOUCH){
-            int cell=vsHitHand(v,t->px,t->py,huntLeft);
-            if(cell>=0)(void)vsAdd(v,(unsigned)cell);
-        }
+        }else if(down&KEY_UP)(void)vsCursorMove(v,0,-1);
+        else if(down&KEY_DOWN)(void)vsCursorMove(v,0,1);
+        else if(down&KEY_LEFT)(void)vsCursorMove(v,-1,0);
+        else if(down&KEY_RIGHT)(void)vsCursorMove(v,1,0);
+        else if(down&KEY_SELECT)(void)vsCursorSelect(v);
+        else (void)vsTouch(v,(down&KEY_TOUCH)!=0,(held&KEY_TOUCH)!=0,t->px,t->py,huntLeft);
     }
     if(v->epoch!=epoch)cjkEpoch++;
     return true;
