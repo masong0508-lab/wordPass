@@ -10,6 +10,7 @@ typedef struct {
     bool won;
 } LegendShelf;
 extern LegendShelf legendShelf;
+extern unsigned legendAwards,legendSavedAwards;
 const char *legendName(unsigned challenge);
 const char *legendText(unsigned challenge);
 void legendStart(LegendShelf *s,unsigned challenge,uint32_t seed);
