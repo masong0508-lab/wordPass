@@ -84,6 +84,10 @@ int scriptPreviewCursorPeel(void);
 bool scriptPreviewCursorBacktrack(void);
 
 bool scriptPreviewOpen(int language, uint32_t seed);
+#ifdef WP_NATIVE_HUNT
+// Load the same validated resources without starting a ranked or Classic shelf.
+bool scriptPreviewOpenHunt(int language);
+#endif
 void scriptPreviewClose(void);
 // Replay/re-deal the current shelf, discarding this attempt's points while
 // retaining completed earlier shelves. Failed generation leaves it intact.
