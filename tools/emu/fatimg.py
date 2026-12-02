@@ -109,6 +109,22 @@ class Fat16:
             lfn_idx = []
         return False
 
+def card_geometry(files, total_mb=None):
+    """Keep the usual 64 MiB test card; grow for large, self-contained ROMs."""
+    need=sum(len(data) for _,data in files)+16*1024*1024
+    if total_mb is None:
+        total_mb=64
+        while total_mb*1024*1024<need:
+            total_mb*=2
+    if not 32<=total_mb<=512:
+        raise ValueError('unsupported FAT16 test card capacity')
+    if need>total_mb*1024*1024:
+        raise ValueError('test card has insufficient room for ROM and saves')
+    # FAT16 must have between 4,085 and 65,524 data clusters. At 256
+    # MiB and above, use larger clusters rather than exceeding that limit.
+    spc=8 if total_mb<256 else 16 if total_mb<512 else 32
+    return total_mb,spc
+
 def create(path, files, total_mb=64, spc=8):
     total = total_mb * 1024 * 1024 // SECT
     reserved, nfats, root_entries = 1, 2, 512
