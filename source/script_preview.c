@@ -392,7 +392,7 @@ int scriptPreviewCheckpoint(bool save, const char *settingsPath)
     return result;
 }
 
-bool scriptPreviewOpen(int language, uint32_t seed)
+static bool loadPreviewResources(int language)
 {
     scriptPreviewClose();
     scriptPreviewOpenError = 0;
@@ -421,6 +421,19 @@ bool scriptPreviewOpen(int language, uint32_t seed)
         return false;
     }
     scriptPreviewLanguage = language;
+    return true;
+}
+#ifdef WP_NATIVE_HUNT
+bool scriptPreviewOpenHunt(int language)
+{
+    if(!loadPreviewResources(language))return false;
+    scriptPreviewGlyphEpoch++;
+    return true;
+}
+#endif
+bool scriptPreviewOpen(int language,uint32_t seed)
+{
+    if(!loadPreviewResources(language))return false;
     scriptPreviewShelf = 1;
     scriptPreviewThemeCount = scriptPreviewPools.themes;
     scriptPreviewScore = 0;
