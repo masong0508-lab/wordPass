@@ -12,6 +12,7 @@ import subprocess
 import urllib.request
 
 from expand_latin_candidates import PIN, SpellChecker, decode, eligible, encode, select, sha
+from long_inventory import collect_long, write_inventory, selftest as long_selftest
 from common import ROOT
 
 EN_PIN = '20f5cc9b3f0ccc8ce45d814c532b7c2031bba31c'
@@ -88,6 +89,7 @@ def run(code, out, target):
         with contextlib.ExitStack() as stack:
             checkers=[stack.enter_context(SpellChecker(source/d)) for d in SPELL_BLOBS]
             additions,examined=select(english_forms(source/'words_alpha.txt'),old,letters,target,lambda words:english_check(checkers,words))
+            long_rows=collect_long(english_forms(source/'words_alpha.txt'),letters,lambda words:english_check(checkers,words))
         policy='lowercase ASCII, 4..20 letters; attested list and accepted by both pinned US and UK Hunspell dictionaries'
     else:
         for path,blob in FI_BLOBS.items():fetch('hermitdave/FrequencyWords',FI_PIN,path,blob,source/Path(path).name,provenance)
@@ -104,7 +106,9 @@ def run(code, out, target):
             if p.is_file():resources[line]=sha(p.read_bytes())
         (source/'voikko-resource-hashes.json').write_text(json.dumps(resources,indent=2)+'\n')
         v=Voikko('fi')
-        try:additions,examined=select(finnish_forms(source/'fi_full.txt'),old,letters,target,lambda words:finnish_check(v,words))
+        try:
+            additions,examined=select(finnish_forms(source/'fi_full.txt'),old,letters,target,lambda words:finnish_check(v,words))
+            long_rows=collect_long(finnish_forms(source/'fi_full.txt'),letters,lambda words:finnish_check(v,words))
         finally:v.terminate()
         policy='source-attested lower-case forms (>=2 occurrences), Voikko spelling and non-name morphology, published tile rules'
     data=encode(additions) if additions else b''
@@ -117,10 +121,12 @@ def run(code, out, target):
                 added=len(additions),target=target,target_met=len(additions)==target,projected_total=len(old)+len(additions),
                 examined=examined,source=provenance,supplement_sha256=sha(data) if data else None,supplement_bytes=len(data),
                 policy=policy,status='candidate only; not embedded or editorially reviewed')
+    report.update(write_inventory(out,long_rows))
     (out/'REPORT.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2),flush=True)
 
 
 def selftest():
+    long_selftest()
     old={'word':0};letters=english_letters()
     forms=['word','words','wordy','quack','qat','zzz','Quack','hello']
     got,_=select(forms,old,letters,100000,lambda words:english_check([lambda w:{'wordy'}&set(w),lambda w:{'hello'}&set(w)],words))
