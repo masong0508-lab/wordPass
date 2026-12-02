@@ -26,6 +26,10 @@ extern bool variantLargeAvailable,variantLargeSaved;
 unsigned vsCapacity(unsigned size);
 VsLayout vsLayout(unsigned size);
 const char *vsName(unsigned size);
+bool vsGridBegin(VsGame *s,unsigned size,uint32_t seed);
+uint32_t vsRandom(VsGame *s);
+// Plant an adjacent, non-revisiting route of n cells, resetting selection.
+bool vsPlant(VsGame *s,unsigned n);
 bool vsBegin(VsGame *s,unsigned size,uint32_t seed,const VsRules *rules);
 unsigned vsFit(const VsGame *s,const char *word);
 bool vsDeal(VsGame *s,const char *target);
