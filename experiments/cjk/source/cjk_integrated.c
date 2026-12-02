@@ -10,6 +10,10 @@
 #include "cjk_integrated.h"
 #include "../../../source/script_career.h"
 #include "cjk_ui_ids.h"
+#ifdef WP_NATIVE_HUNT
+#include "../../../source/native_hunt.h"
+#include "../../../source/shelf_career.h"
+#endif
 #include <stdlib.h>
 unsigned char *cjkPack;
 static CjPack nativePack;
@@ -30,6 +34,10 @@ int cjkDailyRanked;
 static bool recorded;
 static int clipLo,clipHi;
 unsigned cjkEpoch;
+#ifdef WP_NATIVE_HUNT
+NhGame cjkHunt;
+static bool huntActive,huntLeft;
+#endif
 static const char *const packPaths[CJ_LOCALE_COUNT]={"nitro:/cjk/0.bin","nitro:/cjk/1.bin","nitro:/cjk/2.bin",
 #ifdef WP_20_MAIN
     "nitro:/cjk/3.bin","nitro:/cjk/4.bin","nitro:/cjk/5.bin","nitro:/cjk/6.bin",
@@ -270,10 +278,173 @@ static void hint(void){
     }
     dirty=true;
 }
+#ifdef WP_NATIVE_HUNT
+static int huntLookup(const uint16_t *key,unsigned n,void *context){
+    (void)context;
+    int id=cjLookup(&nativePack.lex,key,(int)n);
+#ifdef WP_NATIVE_GROWTH
+    if(id<0&&nativeExtra.file){
+        int extra=cjStreamFind(&nativeExtra,key,n);
+        if(extra>=0)id=(int)nativePack.lex.count+extra;
+    }
+#endif
+    return id;
+}
+static uint16_t huntDrawTile(uint32_t seed,void *context){
+    (void)context;
+    const CjWord *w=&nativePack.lex.words[(seed>>8)%nativePack.lex.count];
+    return w->text[(seed>>24)%w->len];
+}
+static bool huntPick(void){
+    uint16_t chosen[NH_MAX],key[NH_MAX];
+    unsigned best=0,previous=cjkHunt.grid.targetTiles;
+    unsigned limit=cjkHunt.grid.size==VS_SMALL?6:cjkHunt.grid.size==VS_STANDARD?12:NH_MAX;
+#ifdef WP_NATIVE_GROWTH
+    // Bounded source sampling: prefer longer real words, never synthetic text.
+    if(nativeExtra.file){
+        for(unsigned i=0;i<40;i++){
+            unsigned id=(vsRandom(&cjkHunt.grid)>>8)%nativeExtra.count;
+            unsigned n=cjStreamKey(&nativeExtra,id,key);
+            if(n>best&&n<=limit&&n<=NH_MAX&&
+               (n!=previous||memcmp(key,cjkHunt.target,n*sizeof *key))){
+                memcpy(chosen,key,n*sizeof *key);best=n;
+                if(best==limit)break;
+            }
+        }
+    }
+#else
+    (void)key;
+#endif
+    for(unsigned i=0;i<32&&best<limit;i++){
+        const CjWord *w=&nativePack.lex.words[(vsRandom(&cjkHunt.grid)>>8)%nativePack.lex.count];
+        unsigned n=w->len;
+        if(n>best&&n<=limit&&(n!=previous||memcmp(w->text,cjkHunt.target,n*sizeof *w->text))){
+            memcpy(chosen,w->text,n*sizeof *w->text);best=n;
+        }
+    }
+    if(!best){
+        const CjWord *w=&nativePack.lex.words[0];
+        best=w->len;memcpy(chosen,w->text,best*sizeof *chosen);
+    }
+    return nhDeal(&cjkHunt,chosen,best,huntDrawTile,NULL);
+}
+static void huntGlyph(int x,int y,uint16_t cp,int side,u16 color){
+    if(side==16){glyph(lang,x,y,cp,color);return;}
+    if(y+side<=clipLo||y>=clipHi)return;
+    unsigned lo=0,hi=glyphCount;
+    while(lo<hi){unsigned m=lo+(hi-lo)/2;if(glyphs[m].code<cp)lo=m+1;else hi=m;}
+    if(lo==glyphCount||glyphs[lo].code!=cp){box(x,y,side,side,BG,RED);return;}
+    for(int r=0;r<side;r++){
+        int yy=y+r;if(yy<clipLo||yy>=clipHi)continue;
+        unsigned bits=glyphs[lo].rows[r*16/side];
+        for(int col=0;col<side;col++){
+            int xx=x+col;
+            if(xx>=0&&xx<256&&(bits&(1u<<(15-col*16/side))))surface[yy*256+xx]=color;
+        }
+    }
+}
+static void huntRows(const uint16_t *tiles,unsigned n,int y,u16 color){
+    // The large board permits 100 selections, but only up to 20 are valid
+    // dictionary keys. Show a bounded prefix with a count, not overdraw.
+    if(n>NH_MAX)n=NH_MAX;
+    for(unsigned offset=0;offset<n;offset+=10){
+        unsigned count=n-offset;if(count>10)count=10;
+        int x=128-(int)count*9;
+        for(unsigned i=0;i<count;i++)glyph(lang,x+(int)i*18,y+(int)(offset/10)*18,tiles[offset+i],color);
+    }
+}
+static void huntButton(int panel,int y,const char *label){
+    box(panel,y,46,29,PANEL,TEAL);
+    ascii(panel+23-(int)strlen(label)*4,y+9,label,WHITE);
+}
+static void drawHunt(bool upper){
+    const VsGame *v=&cjkHunt.grid;
+    char msg[32];
+    if(upper){
+        box(4,4,248,184,BG,GOLD);
+        centered(10,vsName(v->size),GOLD);
+        sniprintf(msg,sizeof msg,"%u X %u / %u TILES",v->cols,v->rows,v->cells);centered(23,msg,TEAL);
+        huntRows(cjkHunt.target,v->targetTiles,37,WHITE);
+        sniprintf(msg,sizeof msg,"SCORE %lu / GOALS %u",(unsigned long)v->score,v->goals);centered(75,msg,GOLD);
+        if(v->waiting){
+            centered(88,v->matched?"TARGET FOUND":"ACCEPTED",TEAL);
+            huntRows(cjkHunt.last,cjkHunt.lastLen,100,GOLD);
+            if(cjkHunt.lastId>=0)displayWord((unsigned)cjkHunt.lastId,-1,138,1);
+        }else{
+            sniprintf(msg,sizeof msg,"CHAIN %u/%u",v->len,(unsigned)NH_MAX);
+            if(v->rejected)nativeCenter(87,UI_UNKNOWN,RED);else centered(88,msg,TEAL);
+            uint16_t keys[VS_CELLS];unsigned n=nhSpell(&cjkHunt,keys);
+            huntRows(keys,n,105,v->rejected?RED:WHITE);
+        }
+        const VhRecord *r=vhGet((unsigned)(lang+13),v->size);
+        if(r){
+            sniprintf(msg,sizeof msg,"BEST %lu",(unsigned long)r->bestRun);centered(151,msg,WHITE);
+        }
+        if(variantLargeAvailable)centered(163,"GRAND UNLOCKED",GOLD);
+        else{sniprintf(msg,sizeof msg,"GRAND: %u/%u",vhCompactProgress(),VS_UNLOCK_GOALS);centered(163,msg,TEAL);}
+        centered(175,vhSaveError()?"SAVE FAILED":vhPersistent()?"SAVED":"SESSION ONLY",vhSaveError()?RED:WHITE);
+        return;
+    }
+    VsLayout l=vsLayout(v->size);int bx=vsBoardOffset(huntLeft),panel=vsPanelX(huntLeft);
+    for(unsigned c=0;c<v->cols;c++)for(unsigned r=0;r<v->rows;r++){
+        unsigned cell=c*v->rows+r;
+        int x=bx+(int)(l.x+c*l.dx),y=(int)(l.y+r*l.dy+(c&1)*l.odd);
+        bool selected=vsOrder(v,cell)>=0;
+        box(x,y,(int)l.w,(int)l.h,selected?RGB(4,15,12):PANEL,selected?GOLD:TEAL);
+        int side=v->size==VS_LARGE?12:16;
+        huntGlyph(x+((int)l.w-side)/2,y+((int)l.h-side)/2,cjkHunt.tiles[cell],side,selected?GOLD:WHITE);
+    }
+    sniprintf(msg,sizeof msg,"%u",v->len);ascii(panel+23-(int)strlen(msg)*4,20,msg,GOLD);
+    huntButton(panel,48,"SIZE");huntButton(panel,94,v->waiting?"NEXT":"OK");
+    huntButton(panel,131,"CLR");ascii(panel+3,174,"START",TEAL);
+}
+static bool huntInput(u32 down,u32 held,const touchPosition *t){
+    VsGame *v=&cjkHunt.grid;
+    if(down&KEY_START){if(vhPersistent())(void)vhFlush();return false;}
+    int panel=vsPanelX(huntLeft);
+    bool tap=(down&KEY_TOUCH)&&t->px>=panel&&t->px<panel+46;
+    unsigned epoch=v->epoch;
+    if((down&(KEY_L|KEY_R))||(tap&&t->py>=48&&t->py<77)){
+        unsigned count=variantLargeAvailable?VS_SIZE_COUNT:VS_LARGE;
+        unsigned size=(v->size+((down&KEY_L)?count-1:1))%count;
+        uint32_t seed=vsRandom(v);
+        if(nhBegin(&cjkHunt,size,seed))(void)huntPick();
+    }else if(down&KEY_X){
+        (void)nhDeal(&cjkHunt,cjkHunt.target,v->targetTiles,huntDrawTile,NULL);
+    }else{
+        if(down&KEY_B)(void)vsBack(v);
+        if((down&KEY_Y)||(tap&&t->py>=131&&t->py<160))vsClear(v);
+        else if((down&KEY_A)||(tap&&t->py>=94&&t->py<123)){
+            if(v->waiting){
+                if(v->matched)(void)huntPick();
+                else (void)nhDeal(&cjkHunt,cjkHunt.target,v->targetTiles,huntDrawTile,NULL);
+            }else{
+                int result=nhSubmit(&cjkHunt,huntLookup,NULL);
+                if(result!=VS_REJECTED){
+                    (void)vhNote((unsigned)(lang+13),v->size,cjkHunt.lastLen,v->score,result==VS_TARGET);
+                    if(vhPersistent())(void)vhFlush();
+                    if(vhCompactProgress()>=VS_UNLOCK_GOALS){
+                        variantLargeAvailable=true;
+                        if(!variantLargeSaved&&recordPath)variantLargeSaved=vsUnlockWrite(recordPath);
+                    }
+                }
+            }
+        }else if(held&KEY_TOUCH){
+            int cell=vsHitHand(v,t->px,t->py,huntLeft);
+            if(cell>=0)(void)vsAdd(v,(unsigned)cell);
+        }
+    }
+    if(v->epoch!=epoch)cjkEpoch++;
+    return true;
+}
+#endif
 void cjkDraw(u16 *target,bool upper,int y0,int y1){
     if(!cjkPack)return;
     surface=target;clipLo=y0;clipHi=y1;
     rect(0,0,256,192,BG);
+#ifdef WP_NATIVE_HUNT
+    if(huntActive){drawHunt(upper);return;}
+#endif
     const int lesson=cjTrainingStep(&cjkGame);
     if(upper){
     box(4,4,248,184,BG,GOLD);
@@ -384,6 +555,9 @@ void cjkDraw(u16 *target,bool upper,int y0,int y1){
 }
 
 void cjkLeave(void){
+#ifdef WP_NATIVE_HUNT
+    huntActive=false;
+#endif
     finishRecord(true);
     recordPath=NULL;dailyDate=0;dailyMode=false;cjkDailyRanked=0;recorded=false;
 #ifdef WP_NATIVE_GROWTH
@@ -425,8 +599,29 @@ bad:
 unavailableMemory:
     cjkLeave();return false;
 }
+#ifdef WP_NATIVE_HUNT
+bool cjkHuntEnter(int locale,unsigned size,u32 seed,bool left,const char *cfg){
+    cjkLeave();
+    if(!cjkAvailable(locale)||size>=VS_SIZE_COUNT||(size==VS_LARGE&&!variantLargeAvailable))return false;
+    if(!cjPackOpen(&nativePack,packPaths[locale],(unsigned)locale,UI_COUNT)){
+        cjkLeave();return false;
+    }
+    cjkPack=nativePack.data;glyphs=nativePack.glyphs;glyphCount=nativePack.glyphCount;
+    uiLabels=nativePack.labels;ascii8=nativePack.ascii;lang=locale;recordPath=cfg;
+#ifdef WP_NATIVE_GROWTH
+    char path[32];sniprintf(path,sizeof path,"nitro:/cjk/%d.cjx",locale);
+    (void)cjStreamOpenMatching(&nativeExtra,path,&nativePack,packPaths[locale],(unsigned)locale);
+#endif
+    huntLeft=left;
+    if(!nhBegin(&cjkHunt,size,seed)||!huntPick()){cjkLeave();return false;}
+    huntActive=true;cjkEpoch++;return true;
+}
+#endif
 bool cjkInput(u32 down,u32 held,u32 up,const touchPosition *t){
     if(!cjkPack)return false;
+#ifdef WP_NATIVE_HUNT
+    if(huntActive)return huntInput(down,held,t);
+#endif
     dirty=false;
     if(down&(KEY_B|KEY_START))return false;
     if(cjEnded(&cjkGame)){
