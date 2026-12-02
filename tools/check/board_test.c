@@ -336,6 +336,33 @@ static void prefixTests(void)
     }
     CHECK("WPD3 prefixes preserve every bit boundary, full word, case and tier", all && tiers);
     CHECK("WPD3 prefix search excludes absent prefixes and unreachable lengths", bounds);
+    // Independently repack each fixture into the minimal width. Compare all
+    // lookups, prefix lengths, tiers and sampled keys with the canonical table.
+    u8 compact[1024]={0};memcpy(compact,image,76);memcpy(compact,"WPC3",4);
+    size_t src=76,dst=76;
+    for(int length=3;length<=MAX_WORD;length++){
+        size_t width=(size_t)widths[length],tight=(size_t)(5*length+8)/8;
+        for(int w=0;w<4;w++){
+            memcpy(compact+dst,image+src,tight);
+            compact[dst+tight-1]=(compact[dst+tight-1]&0xfeu)|(image[src+width-1]&1u);
+            src+=width;dst+=tight;
+        }
+    }
+    CHECK("compact fixture uses fewer bytes and rejects truncation",
+          dst<offset&&!dictSet(compact,dst-1)&&dictSet(compact,dst));
+    all=tiers=bounds=true;
+    for(int length=3;length<=MAX_WORD;length++){
+        for(int w=0;w<4;w++){
+            const char *word=words[length][w];char sampled[MAX_WORD+1];
+            tiers=tiers&&dictLookup(word,length)==1+(w&1);
+            all=all&&dictSampleWord(length,(u32)w,sampled)&&!strcmp(sampled,word);
+            for(int prefix=1;prefix<=length;prefix++)
+                all=all&&dictHasPrefix(word,prefix,length,length)&&dictHasPrefix(word,prefix,3,MAX_WORD);
+        }
+        char absent[3]={words[length][0][0],'b',0};
+        bounds=bounds&&!dictHasPrefix(absent,2,3,MAX_WORD);
+    }
+    CHECK("WPC3 preserves exact tiers, full keys, prefix pruning and target sampling",all&&tiers&&bounds);
     CHECK("prefix arguments clamp valid ranges and reject invalid inputs",
           dictHasPrefix(words[3][0], 1, -10, 99) &&
           !dictHasPrefix(NULL, 1, 3, 5) && !dictHasPrefix("a", 0, 3, 5) &&
