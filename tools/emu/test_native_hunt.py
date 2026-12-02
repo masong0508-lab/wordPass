@@ -7,7 +7,7 @@ from wp import symbol
 from elf_abi import member_offsets
 
 LAYOUTS=((9,7,38,33,35,29,10),(10,9,27,22,24,19,5),(5,4,20,17,18,15,8))
-ST_TITLE,ST_PICK,ST_HUNT=0,8,13
+ST_TITLE,ST_PICK,ST_HUNT,ST_CYR_HUNT=0,8,13,14
 
 def main(rom,elf,output):
     out=Path(output);out.mkdir(parents=True,exist_ok=True)
@@ -22,15 +22,19 @@ def main(rom,elf,output):
                 e.run(20);return
             e.run(1)
         raise AssertionError((state,e.state()['state']))
+    language_offset=member_offsets(elf,'S',('language',))['language']
+    def selected_language():
+        return int(e.mem.unsigned[symbol(elf,'S')+language_offset])
     def select(i):
         if e.state()['state']==ST_TITLE:e.tap(55,14,settle=12)
         wait(ST_PICK)
-        e.tap(213,23+21*(i-13)+9,settle=12)
+        if i<13:e.tap(80,23+i*12+5,settle=12)
+        else:e.tap(213,23+21*(i-13)+9,settle=12)
         wait(ST_TITLE)
-        assert e.state()['language']==i
-    def enter():
+        assert selected_language()==i
+    def enter(state):
         e.hold('L');e.hold('R');e.press('SELECT',settle=12)
-        e.hold('R',False);e.hold('L',False);wait(ST_HUNT)
+        e.hold('R',False);e.hold('L',False);wait(state)
     native=symbol(elf,'cjkHunt')
     fields=member_offsets(elf,'cjkHunt',('grid','target','last','lastLen','lastId'))
     grid=native+fields['grid']
@@ -49,23 +53,29 @@ def main(rom,elf,output):
             e.tap(x+c*dx+w//2,y+r*dy+(c&1)*odd+h//2,hold=4,settle=2)
         assert num('len')==len(path)
         target=raw(native+fields['target'],2*len(path))
+        expected_mask=raw(cyr_addr+cyr_offsets['targetMask'],4) if selected_language()<13 else None
         before=num('score')
         e.press('A',settle=20)
         assert num('matched',1)==1 and num('waiting',1)==1
         assert num('score')>before and num('len')==0
         assert raw(native+fields['last'],len(target))==target
+        if expected_mask is not None:assert raw(cyr_addr+cyr_offsets['lastMask'],4)==expected_mask
+    cyr_addr=symbol(elf,'cyrHunt')
+    cyr_offsets=member_offsets(elf,'cyrHunt',('game','targetMask','lastMask'))
     wait(ST_PICK)
-    for i in range(13,21):
-        select(i);e.set_tutor(1);enter()
+    for i in range(11,21):
+        native=(cyr_addr+cyr_offsets['game']) if i<13 else symbol(elf,'cjkHunt')
+        grid=native+fields['grid']
+        select(i);e.set_tutor(1);enter(ST_CYR_HUNT if i<13 else ST_HUNT)
         assert num('cells')==25;solve()
         e.press('R',settle=20);assert num('cells')==56;solve()
-        if i>=15:
+        if i>=13:
             e.press('R',settle=20);assert num('cells')==100;solve()
         e.shot(str(out/f'native-hunt-{i}.png'))
         e.press('START',settle=20);wait(ST_TITLE)
         # Native Word Hunt never changes the active language.
-        assert e.state()['language']==i
-    print('NATIVE HUNT DS QA: eight locales, real targets, three sizes, cumulative Compact unlock')
+        assert selected_language()==i
+    print('NATIVE HUNT DS QA: ten script locales, real targets, three sizes, cumulative Compact unlock')
 
 if __name__=='__main__':
     main(*sys.argv[1:])
