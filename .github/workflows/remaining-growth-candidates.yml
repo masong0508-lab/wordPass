@@ -170,6 +170,7 @@ jobs:
         run: |
           sha256sum -c wordPass.nds.sha256
           python3 tools/emu/test_cjk_integration.py wordPass.nds wordPass.elf native-growth-out 21
+          python3 tools/emu/test_native_hunt.py wordPass.nds wordPass.elf native-hunt-out
           python3 tools/emu/test_long_classic.py wordPass.nds wordPass.elf long-classic-out
       - uses: actions/upload-artifact@v7
         if: always()
