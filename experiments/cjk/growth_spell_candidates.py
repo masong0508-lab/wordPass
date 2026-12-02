@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Additional real Greek/Turkish word candidates, with no generated suffixes.
+"""Additional real Greek/Turkish/Hindi word candidates, with no generated suffixes.
 
 Use exact lowercase dictionary surface forms corroborated by a pinned corpus
 and accepted by the original Hunspell engine. This is candidate vocabulary,
@@ -15,7 +15,12 @@ from import_lexicons import Candidate, units_for
 
 DICT_PIN='8cfea406b505e4d7df52d5a19bce525df98c54ab'
 FREQ_PIN='525f9b560de45753a5ea01069454e72e9aa541c6'
+LIBREOFFICE_PIN='79195b017e6d70151337856c59e7d13d311d6630'
 PINS={
+    'hi':('146545b06232a3fbd241f5709e999e29062bfa47',
+          '6fca3ed326ab982de207ae120efc1659fc90d093',
+          '5b6e7c66c276e7610d4a73c70ec1a1f7c1003259',
+          '6036afb5137ab3caa4053418f8ad1f234a1bdcd6'),
     'tr':('8462432906aded651c05dedc13c3b5f127035837',
           'c663303c9a9c0549c4ec825a1840249c5ab67601',
           '31821280dc22483b1df9974d941472501a564f30',
@@ -33,7 +38,7 @@ def specs(locale):
     dic,aff,license_blob,freq=PINS[locale]
     base=f'https://raw.githubusercontent.com/wooorm/dictionaries/{DICT_PIN}/dictionaries/{locale}/'
     corpus=f'https://raw.githubusercontent.com/hermitdave/FrequencyWords/{FREQ_PIN}/'
-    return {
+    files = {
         'index.dic':(base+'index.dic',dic),
         'index.aff':(base+'index.aff',aff),
         'license':(base+'license',license_blob),
@@ -41,6 +46,16 @@ def specs(locale):
         'frequency-README.md':(corpus+'README.md','699216f2874089f5ac0bf487c5c8ab9cf5a613d6'),
         'frequency-code-LICENSE':(corpus+'LICENSE','d187c9c649ae4a1b6c912e6cf691b4866121bfee'),
     }
+    if locale=='hi':
+        root=f'https://raw.githubusercontent.com/LibreOffice/dictionaries/{LIBREOFFICE_PIN}/hi_IN/'
+        files.update({
+            'index.dic':(root+'hi_IN.dic',dic),
+            'index.aff':(root+'hi_IN.aff',aff),
+            'license':(root+'COPYING',license_blob),
+            'dictionary-Copyright':(root+'Copyright','01562e9396ffce32d698101ec1b0445ee84675a9'),
+            'dictionary-README':(root+'README_hi_IN.txt','ed3cdb260452cbbdfa5425da4626b3b036f0ed3f'),
+        })
+    return files
 
 def identify(path,url,blob):
     size=path.stat().st_size
@@ -76,6 +91,9 @@ def verify(locale,root,report):
         raise ValueError('spelling source report mismatch: '+locale)
 
 def eligible(locale,word):
+    # Devanagari is uncased and contains combining signs; the existing Hindi
+    # orthographic-unit validator is the authoritative tile-shape check.
+    if locale=='hi':return bool(units_for(locale,word,max_units=20))
     return word.islower() and word.isalpha() and bool(units_for(locale,word,max_units=20))
 
 def dictionary_lines(locale,path):
@@ -154,4 +172,7 @@ def selftest():
     assert all(r.meaning==MEANING and not r.reading for r in rows)
     assert eligible('el','ευχαριστώ') and not eligible('el','Ευχαριστώ')
     assert eligible('tr','teşekkür') and not eligible('tr','teşekkür')
-    print('CROSSCHECKED SPELLING QA: exact intersection, rejection, deduplication and source IDs')
+    assert eligible('hi','कमल') and eligible('hi','नमस्ते')
+    assert not eligible('hi','aकमल') and not eligible('hi','कमल-घर')
+    assert specs('hi')['dictionary-Copyright'][1]=='01562e9396ffce32d698101ec1b0445ee84675a9'
+    print('CROSSCHECKED SPELLING QA: exact intersection, rejection, deduplication, Hindi shape and source IDs')
