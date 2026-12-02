@@ -113,6 +113,18 @@ static bool entry(CjStream *s,unsigned index,unsigned char *raw){
     unsigned stride=2*s->width+8;
     return s->file&&index<s->count&&!fseek(s->file,(long)(HEAD+stride*index),SEEK_SET)&&readAll(s->file,raw,stride);
 }
+unsigned cjStreamKey(CjStream *s,unsigned index,uint16_t out[CJ_STREAM_MAX]){
+    if(!s||!out||!s->file||s->width>CJ_STREAM_MAX||s->width<2)return 0;
+    unsigned char raw[ENTRY_MAX];if(!entry(s,index,raw))return 0;
+    unsigned n=0;bool padding=false;
+    for(unsigned i=0;i<s->width;i++){
+        unsigned cp=r16(raw+2*i);
+        if(!cp){padding=true;continue;}
+        if(padding)return 0;
+        out[n++]=(uint16_t)cp;
+    }
+    return n>=2?n:0;
+}
 int cjStreamFind(CjStream *s,const uint16_t *tiles,unsigned len){
     if(!s->file||!tiles||len<2||len>s->width)return -1;
     uint16_t key[CJ_STREAM_MAX]={0};
