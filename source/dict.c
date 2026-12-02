@@ -244,6 +244,29 @@ damaged:
     return false;
 }
 
+bool dictExtraSampleWord(int len,u32 seed,char out[MAX_WORD+1])
+{
+    if(!out)return false;
+    out[0]=0;
+    if(extraFd<0||len<MIN_LEN||len>MAX_LEN||!extraCount[len])return false;
+    unsigned stride=recLen[len];
+    u8 record[REC_MAX];
+    if(!extraRead(extraOffset[len]+(seed%extraCount[len])*stride,record,stride)){
+        dictExtraClose();return false;
+    }
+    if(!(record[stride-1]&1))return false;
+    for(int i=0;i<len;i++){
+        unsigned bit=5u*(unsigned)i,at=bit>>3;
+        unsigned window=(unsigned)record[at]<<8;
+        if(at+1<stride)window|=record[at+1];
+        unsigned ch=(window>>(11-(bit&7)))&31u;
+        if(ch>=26){out[0]=0;return false;}
+        out[i]=(char)('a'+ch);
+    }
+    out[len]=0;
+    return true;
+}
+
 int dictExtraLookup(const char *word, int len)
 {
     if (extraFd < 0 || !word || len < MIN_LEN || len > MAX_LEN) return 0;
