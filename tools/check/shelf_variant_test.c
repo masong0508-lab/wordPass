@@ -1,0 +1,85 @@
+#include "shelf_variant.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+static const char *const compact="electroencephalography";
+static const char *const longWord="osseocarnisanguineoviscericartilaginonervomedullary";
+static bool known(const char *word,unsigned len,void *context){
+    (void)context;
+    return len==strlen(word)&&(!strcmp(word,compact)||!strcmp(word,longWord)||!strcmp(word,"quartz")||!strcmp(word,"book"));
+}
+static VsRules rules(void){
+    VsRules r={0};r.qu=true;
+    for(unsigned i=0;i<26;i++)r.weight[i]=r.value[i]=1;
+    return r;
+}
+static void complete(VsGame *g){
+    bool seen[VS_CELLS]={0};
+    for(unsigned i=0;i<g->targetTiles;i++){
+        unsigned cell=g->solution[i];
+        assert(cell<g->cells&&!seen[cell]);
+        if(i)assert(vsAdjacent(g,g->solution[i-1],cell));
+        seen[cell]=true;assert(vsAdd(g,cell));
+    }
+}
+int main(void){
+    VsGame g={0};VsRules r=rules();
+    const unsigned capacities[]={25,56,100};
+    unsigned tested=0;
+    for(unsigned size=0;size<VS_SIZE_COUNT;size++)for(unsigned seed=0;seed<256;seed++){
+        const char *word=size==VS_SMALL?compact:longWord;
+        assert(vsBegin(&g,size,seed,&r)&&g.cells==capacities[size]);
+        assert(vsDeal(&g,word)&&g.targetTiles==strlen(word));
+        VsLayout l=vsLayout(size);
+        for(unsigned c=0;c<g.cols;c++)for(unsigned row=0;row<g.rows;row++){
+            int x=(int)(l.x+c*l.dx+l.w/2),y=(int)(l.y+row*l.dy+(c&1)*l.odd+l.h/2);
+            assert(x<206&&y<192&&vsHit(&g,x,y)==(int)(c*g.rows+row));
+        }
+        assert(vsHit(&g,-1,0)<0&&vsHit(&g,206,94)<0&&vsHit(&g,255,191)<0);
+        assert(vsSubmit(&g,known,NULL)==VS_REJECTED&&g.rejected);
+        complete(&g);char spelled[VS_SPELL_BUF];
+        assert(vsSpell(&g,spelled)==strlen(word)&&!strcmp(spelled,word));
+        assert(vsBack(&g)&&vsSubmit(&g,known,NULL)==VS_REJECTED);
+        assert(vsAdd(&g,g.solution[g.targetTiles-1]));
+        assert(vsSubmit(&g,known,NULL)==VS_TARGET&&g.goals==1&&g.waiting&&g.score==g.points);
+        assert(!strcmp(g.last,word)&&!g.len&&!vsAdd(&g,0));
+        uint32_t score=g.score;
+        assert(vsDeal(&g,g.target)&&g.score==score&&g.goals==1&&!g.waiting);
+        tested++;
+    }
+    assert(vsBegin(&g,VS_SMALL,10,&r)&&!vsDeal(&g,longWord));
+    assert(!vsFit(&g,"qatar")&&vsFit(&g,"quartz")==5);
+    assert(vsDeal(&g,"quartz"));complete(&g);
+    assert(vsSubmit(&g,known,NULL)==VS_TARGET&&!strcmp(g.last,"quartz"));
+    assert(vsDeal(&g,"book"));complete(&g);
+    g.chain[1]=g.chain[0];assert(vsSubmit(&g,known,NULL)==VS_REJECTED&&!g.waiting);
+    vsClear(&g);assert(!g.len&&!g.rejected);
+    // Full 100-cell selection and the worst-case two-letter tile expansion.
+    assert(vsBegin(&g,VS_LARGE,123,&r)&&vsDeal(&g,longWord));
+    for(unsigned i=0;i<g.cells;i++)g.tile[i]='q'-'a';
+    for(unsigned c=0;c<g.cols;c++)for(unsigned i=0;i<g.rows;i++)
+        assert(vsAdd(&g,c*g.rows+((c&1)?g.rows-1-i:i)));
+    char spelled[VS_SPELL_BUF];assert(g.len==100&&vsSpell(&g,spelled)==200&&strlen(spelled)==200);
+    assert(vsSubmit(&g,known,NULL)==VS_REJECTED&&!g.score);
+    assert(vsAdd(&g,g.chain[49])&&g.len==50);
+    vsClear(&g);assert(!g.len);
+    // Valid non-target words earn points but never unlock the next board.
+    assert(vsDeal(&g,longWord));
+    g.tile[0]='b'-'a';g.tile[1]='o'-'a';g.tile[2]='o'-'a';g.tile[3]='k'-'a';
+    for(unsigned i=0;i<4;i++)assert(vsAdd(&g,i));
+    assert(vsSubmit(&g,known,NULL)==VS_SCORED&&g.goals==0&&g.score>0);
+    // The immutable unlock marker survives reboot independently of WPS2.
+    const char *cfg="variant-test.cfg";
+    unlink("variant-test.cfg.wide");unlink("variant-test.cfg.wide.tmp");
+    FILE *f=fopen(cfg,"wb");assert(f&&fwrite("legacy",1,6,f)==6&&!fclose(f));
+    assert(!vsUnlockRead(cfg)&&!vsUnlockWrite(NULL));
+    assert(vsUnlockWrite(cfg)&&vsUnlockWrite(cfg)&&vsUnlockRead(cfg));
+    char data[7]={0};f=fopen(cfg,"rb");assert(f&&fread(data,1,6,f)==6&&!fclose(f)&&!strcmp(data,"legacy"));
+    f=fopen("variant-test.cfg.wide","wb");assert(f&&fwrite("bad",1,3,f)==3&&!fclose(f));
+    assert(!vsUnlockRead(cfg)&&vsUnlockWrite(cfg)&&vsUnlockRead(cfg));
+    unlink(cfg);unlink("variant-test.cfg.wide");unlink("variant-test.cfg.wide.tmp");
+    printf("WORD HUNT QA: %u seeded boards; 25/56/100 tiles, touch bounds, Qu, score and unlock recovery\n",tested);
+    return 0;
+}
