@@ -375,6 +375,36 @@ int main(void)
                   dictSet(dict_bin, IMAGE_TRUSTED) && dictLookup(longWord, 45) == 2);
             CHECK("extended words never enter the base automatic prefix search",
                   !dictHasPrefix(longWord, 21, 21, 45));
+            const char *nearFull = "osseocarnisanguineoviscericartilaginonervomedullary";
+            CHECK("51-letter literary challenge recognized and fits the 56-cell field",
+                  strlen(nearFull) == 51 && strlen(nearFull) <= COLS*ROWS &&
+                  dictLookup(nearFull, 51) == 2);
+            static const struct { int language; const char *word; } examples[] = {
+                { LANG_ES, "electroencefalografista" },
+                { LANG_FR, "anticonstitutionnellement" },
+                { LANG_DE, "dienstleistungsunternehmen" },
+                { LANG_IT, "precipitevolissimevolmente" },
+                { LANG_PT, "pneumoultramicroscopicossilicovulcanoconiotico" },
+                { LANG_NL, "vervoerdersaansprakelijkheidsverzekering" },
+                { LANG_SV, "realisationsvinstbeskattning" },
+                { LANG_PL, "piecdziesieciogroszowka" },
+                { LANG_DA, "arbejdsloshedsforsikring" },
+                { LANG_FI, "kolmivaihekilowattituntimittari" },
+            };
+            // A valid image isolates testing locale selection from external file access.
+            // Full real-language pack checks remain above.
+            for (size_t i = 0; i < sizeof examples / sizeof *examples; ++i) {
+                int length = (int)strlen(examples[i].word);
+                CHECK("locale-aware long word recognized only in its language",
+                      dictSetForLanguage(b, n, examples[i].language) &&
+                      dictLookup(examples[i].word, length) == 2 &&
+                      !dictLookup(nearFull, 51));
+                CHECK("malformed image disables extended vocabulary",
+                      !dictSetForLanguage(b, 2, examples[i].language) &&
+                      !dictLookup(examples[i].word, length));
+            }
+            CHECK("English long recognition restored",
+                  dictSet(dict_bin, IMAGE_TRUSTED) && dictLookup(nearFull, 51) == 2);
         }
         if (i == 1 && b) {
             pools_bin = b; poolsInit();
