@@ -602,7 +602,7 @@ bool cjkEnter(int locale,u32 initialSeed,int date,bool training,int difficulty,c
     // the exact published base vocabulary. Missing/invalid extras are optional.
     if(!daily&&!training){
         char path[32];sniprintf(path,sizeof path,"nitro:/cjk/%d.cjx",locale);
-        (void)cjStreamOpenMatching(&nativeExtra,path,&nativePack,packPaths[locale],(unsigned)locale);
+        (void)cjStreamOpen(&nativeExtra,path,&nativePack,nativePack.sourceStamp,(unsigned)locale);
     }
 #endif
     lang=locale;dailyMode=daily;dailyDate=date;recordPath=cfg;recorded=false;
@@ -628,7 +628,7 @@ bool cjkHuntEnter(int locale,unsigned size,u32 seed,bool left,const char *cfg){
     uiLabels=nativePack.labels;ascii8=nativePack.ascii;lang=locale;recordPath=cfg;
 #ifdef WP_NATIVE_GROWTH
     char path[32];sniprintf(path,sizeof path,"nitro:/cjk/%d.cjx",locale);
-    (void)cjStreamOpenMatching(&nativeExtra,path,&nativePack,packPaths[locale],(unsigned)locale);
+    (void)cjStreamOpen(&nativeExtra,path,&nativePack,nativePack.sourceStamp,(unsigned)locale);
 #endif
     huntLeft=left;
     if(!nhBegin(&cjkHunt,size,seed)||!huntPick()){cjkLeave();return false;}
