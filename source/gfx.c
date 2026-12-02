@@ -5117,6 +5117,12 @@ void gfxFrame(const Game *g)
     // The hardware dim is re-requested by overlayCard every frame it is wanted; a state
     // that draws no card (play) must not inherit it from the previous frame's card.
     dimOn = false;
+#ifdef WP_CJK_MAIN
+    // Static CJK boards change only on input. Each of the two physical
+    // VRAM banks must receive the new epoch once, then can flip untouched.
+    static unsigned cjkBankEpoch[2],cjkBankValid;
+    if(g->state!=ST_CJK_PLAY&&g->state!=ST_NATIVE_HUNT)cjkBankValid=0;
+#endif
     static unsigned variantBankEpoch[2],variantBankValid;
     if(g->state!=ST_VARIANT)variantBankValid=0;
     static unsigned legendBankEpoch[2],legendBankValid;
@@ -5146,10 +5152,6 @@ void gfxFrame(const Game *g)
         PROF(0); PROF(1); PROF(2); PROF(3); PROF(4);
     } else
 #ifdef WP_CJK_MAIN
-    // Static CJK boards change only on input. Each of the two physical
-    // VRAM banks must receive the new epoch once, then can flip untouched.
-    static unsigned cjkBankEpoch[2],cjkBankValid;
-    if(g->state!=ST_CJK_PLAY&&g->state!=ST_NATIVE_HUNT)cjkBankValid=0;
     if(g->state==ST_CJK_PLAY||g->state==ST_NATIVE_HUNT){
         unsigned bank=(unsigned)backBank&1u,bit=1u<<bank;
         if(!(cjkBankValid&bit)||cjkBankEpoch[bank]!=cjkEpoch){
