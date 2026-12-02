@@ -3,6 +3,7 @@
 #include <string.h>
 
 LegendShelf legendShelf;
+unsigned legendAwards,legendSavedAwards;
 static const char *const names[LEG_COUNT]={"THE LEGENDARY WORD","THE 45-LETTER WORD","THE BARD'S SECRET"};
 static const char *const texts[LEG_COUNT]={
     "osseocarnisanguineoviscericartilaginonervomedullary",
