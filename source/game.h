@@ -8,9 +8,17 @@
 
 #define COLS 7
 #define ROWS 8
-#define MAX_WORD 20           // longest dictionary word
-#define MAX_CHAIN 20          // gems in a chain
-#define WORD_BUF 48           // room for a full chain spelled out: 20 gems, every one a Qu, plus the NUL
+#define MAX_WORD 20           // published WPD3 width and legacy word-record limit
+#define MAX_CHAIN 20          // bounded automatic hint/search depth
+#ifdef WP_LONG_CLASSIC
+#define LIVE_CHAIN_MAX (COLS * ROWS)
+#define LIVE_WORD_MAX 64
+#define WORD_BUF (2 * LIVE_CHAIN_MAX + 1) // every tile could theoretically be Qu
+#else
+#define LIVE_CHAIN_MAX MAX_CHAIN
+#define LIVE_WORD_MAX MAX_WORD
+#define WORD_BUF 48
+#endif
 #define MSG_LEN 40            // a message of up to 39 characters (the tutorial prompts run to 34)
 #define LEDGER_N 8            // words remembered per shelf for the repeat penalty and the HUD ledger
 
@@ -79,7 +87,7 @@ typedef struct {
     u8   passLen;
     u8   found[12];           // per pass letter: revealed?
 
-    u8   chainC[MAX_CHAIN], chainR[MAX_CHAIN];
+    u8   chainC[LIVE_CHAIN_MAX], chainR[LIVE_CHAIN_MAX];
     u8   chainLen;
 
     int  shelf;               // 1-based level
@@ -102,11 +110,11 @@ typedef struct {
     int  armed, armC, armR;   // a peek touch is down on this gem; the peel happens on release
     int  wordsThisShelf;
     int  lastWordLen, lastWordScore;
-    char lastWord[MAX_WORD + 1];
+    char lastWord[LIVE_WORD_MAX + 1];
     char msg[MSG_LEN];        // the top screen's message line (the first 31 characters are mirrored for the tests)
     int  msgTimer;            // frames to show it; -1 = sticky (a tutorial prompt), 0 = none
     bool lockdown;
-    char bestWord[MAX_WORD + 1];        // per-shelf results card
+    char bestWord[LIVE_WORD_MAX + 1];        // per-shelf results card
     int  bestWordScore;
     int  peels;
     int  mode;                // MODE_CLASSIC or MODE_DAILY
@@ -116,7 +124,7 @@ typedef struct {
     int  rareWords;           // rare words spelled this shelf
     int  optRow;              // highlighted row on the options screen
     // ---- scoring ledger (per shelf): a ring of the words spelled, newest at ledgerHead - 1
-    char ledger[LEDGER_N][MAX_WORD + 1];   // the whole word, so a repeat is found whatever its length
+    char ledger[LEDGER_N][LIVE_WORD_MAX + 1];   // the whole word, so a repeat is found whatever its length
     int  ledgerPts[LEDGER_N];
     int  ledgerN, ledgerHead;
     int  uniqueWords;         // words this shelf that were not repeats
@@ -424,6 +432,7 @@ const char *poolNameEn(int theme);                            // the English nam
 bool poolsSet(const u8 *p, size_t bytes);                         // activate a WPP1 image of `bytes` bytes (NULL = the compiled-in English); false = damaged, English stays
 int  poolCount(int theme, int len);                           // words of that length in the theme
 void poolWord(int theme, int len, int idx, char *out);        // out holds len + 1 bytes
+const char *dictLongEntry(unsigned index);       // NULL at end; other locales return empty string
 int  dictLookup(const char *word, int len);   // 0 none, 1 common, 2 rare
 #ifdef WP_LATIN_GROWTH
 // Optional file-backed expansion; base lookup and hint prefix index stay unchanged.
