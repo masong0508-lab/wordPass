@@ -4,6 +4,7 @@
 #include "legendary.h"
 #include "shelf_variant.h"
 #include "shelf_career.h"
+#include "shelf_labels.h"
 #ifdef WP_LONG_CLASSIC
 #include "long_career.h"
 #endif
@@ -1785,7 +1786,10 @@ static void drawTopTitle(void)
     drawText(192, 175, WP_BUILD_FLAVOR, DIM_TEXT, 1);
     if (G.msg[0]) drawTextCenter(128, 158, G.msg, GOLD_LT, 1);   // e.g. SET THE DS CLOCK FOR DAILY
     else if(S.language<LANG_COUNT&&(S.tutorDone||S.shelvesCleared))
-        drawTextCenter(128,158,"L+R+SELECT: WORD HUNT",ACCENT,1);
+        {
+        char hunt[48];siprintf(hunt,"L+R+SEL: %s",vhLabel((unsigned)langCur(),VH_HUNT));
+        drawTextCenter(128,158,hunt,ACCENT,1);
+    }
     else if (!S.tutorDone) drawTextCenter(128,158,menuLabel(UI_T_NEWHERE),ACCENT,1);   // until the first guided shelf is done
 }
 
@@ -3464,6 +3468,7 @@ static void drawVariantBoard(void)
     const VsGame *v=&variantShelf;VsLayout l=vsLayout(v->size);
     bool left=S.hand==HAND_LEFT;
     int bx=vsBoardOffset(left),panel=vsPanelX(left);
+    unsigned language=(unsigned)langCur();
     fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);
     for(unsigned c=0;c<v->cols;c++)for(unsigned r=0;r<v->rows;r++){
         unsigned cell=c*v->rows+r;int x=bx+(int)(l.x+c*l.dx),y=(int)(l.y+r*l.dy+(c&1)*l.odd);
@@ -3477,10 +3482,10 @@ static void drawVariantBoard(void)
     }
     char info[18];siprintf(info,"%u/%u",v->len,v->cells);
     drawTextCenter(panel+23,20,info,GOLD_LT,1);
-    drawTextCenter(panel+23,36,"TILES",DIM_TEXT,1);
-    variantButton(panel,48,"SIZE",ACCENT);
-    variantButton(panel,94,v->waiting?"NEXT":"SUBMIT",ACCENT);
-    variantButton(panel,131,"CLEAR",GOLD_DK);
+    drawTextCenter(panel+23,36,vhLabel(language,VH_TILES),DIM_TEXT,1);
+    variantButton(panel,48,vhLabel(language,VH_SIZE),ACCENT);
+    variantButton(panel,94,vhLabel(language,v->waiting?VH_NEXT:VH_SUBMIT),ACCENT);
+    variantButton(panel,131,vhLabel(language,VH_CLEAR),GOLD_DK);
     drawTextCenter(panel+23,174,"START",DIM_TEXT,1);
 }
 static void variantWordRows(const char *word,int y,u16 color)
@@ -3503,32 +3508,34 @@ static void drawVariantTop(void)
     const VsGame *v=&variantShelf;char info[48],word[VS_SPELL_BUF];
     fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);
     rectOutline(5,5,246,182,GOLD_DK);
-    drawTextCenter(128,12,vsName(v->size),GOLD_LT,1);
-    siprintf(info,"%u X %u  |  %u TILES",v->cols,v->rows,v->cells);
+    unsigned language=(unsigned)langCur();
+    drawTextCenter(128,12,vhLabel(language,v->size),GOLD_LT,1);
+    siprintf(info,"%u X %u  |  %u %s",v->cols,v->rows,v->cells,vhLabel(language,VH_TILES));
     drawTextCenter(128,24,info,ACCENT,1);
-    siprintf(info,"TARGET - %u TILES",v->targetTiles);
+    siprintf(info,"%s - %u %s",vhLabel(language,VH_TARGET),v->targetTiles,vhLabel(language,VH_TILES));
     drawTextCenter(128,41,info,DIM_TEXT,1);variantWordRows(v->target,53,WHITE);
-    siprintf(info,"SCORE %lu  GOALS %u",(unsigned long)v->score,v->goals);
+    siprintf(info,"%s %lu  %s %u",vhLabel(language,VH_SCORE),(unsigned long)v->score,vhLabel(language,VH_GOALS),v->goals);
     drawTextCenter(128,80,info,GOLD_LT,1);
     if(v->waiting){
-        siprintf(info,v->matched?"TARGET FOUND! +%lu":"WORD ACCEPTED +%lu",(unsigned long)v->points);
+        siprintf(info,"%s +%lu",vhLabel(language,v->matched?VH_FOUND:VH_ACCEPTED),(unsigned long)v->points);
         drawTextCenter(128,96,info,ACCENT,1);variantWordRows(v->last,108,WHITE);
     }else{
-        drawTextCenter(128,96,v->rejected?"NOT AN ACCEPTED WORD":"YOUR CHAIN",v->rejected?FIRE2:ACCENT,1);
+        drawTextCenter(128,96,vhLabel(language,v->rejected?VH_INVALID:VH_CHAIN),v->rejected?FIRE2:ACCENT,1);
         vsSpell(v,word);variantWordRows(word,108,WHITE);
     }
     const VhRecord *record=vhGet((unsigned)langCur(),v->size);
     if(record){
-        siprintf(info,"BEST %lu  TARGETS %lu",(unsigned long)record->bestRun,(unsigned long)record->targets);
+        siprintf(info,"%s %lu  %s %lu",vhLabel(language,VH_BEST),(unsigned long)record->bestRun,vhLabel(language,VH_GOALS),(unsigned long)record->targets);
         drawTextCenter(128,132,info,ACCENT,1);
     }
-    if(variantLargeAvailable)drawTextCenter(128,144,"GRAND SHELF UNLOCKED",GOLD_LT,1);
+    if(variantLargeAvailable)drawTextCenter(128,144,vhLabel(language,VH_UNLOCKED),GOLD_LT,1);
     else{
-        siprintf(info,"GRAND: %u/%u COMPACT GOALS",vhCompactProgress(),VS_UNLOCK_GOALS);
+        siprintf(info,"%s: %u/%u %s",vhLabel(language,VH_GRAND),vhCompactProgress(),VS_UNLOCK_GOALS,vhLabel(language,VH_SMALL));
         drawTextCenter(128,144,info,DIM_TEXT,1);
     }
     drawTextCenter(128,156,vhSaveError()?ui(UI_OP_SAVEFAIL):vhPersistent()?ui(UI_OP_SAVED):ui(UI_OP_NOSAVE),vhSaveError()?FIRE2:DIM_TEXT,1);
-    drawTextCenter(128,169,"L/R SIZE  X REDEAL  START EXIT",WHITE,1);
+    siprintf(info,"L/R: %s  X: NEW  START: %s",vhLabel(language,VH_SIZE),ui(UI_OP_BACK));
+    drawTextCenter(128,169,info,WHITE,1);
 }
 
 // Independent full-field challenge; no retail board/word-buffer indexing.
