@@ -50,3 +50,39 @@ deduplicated tile paths and existing glyph and pack-budget gates. It never
 generates suffix combinations or counts an inventory as playable vocabulary.
 The original base packs and earlier selections are unchanged. New candidate
 counts and full ROM CI have not been verified.
+
+
+## Follow-up: full-field manual Classic candidate
+
+`WP_LONG_CLASSIC=1` enables manual chains through all 56 cells and
+recognition through 64 letters on the eleven Latin-script languages.
+This is limited to Classic, Full library, non-training play; English
+also requires Both spellings until extended variant metadata exists.
+Every candidate must match an actual entry in the active dictionary.
+Long chains use the original scoring, repeat penalty, fire, clue and
+gravity rules. The original WPD3 length and 20-tile automatic hint
+search remain unchanged. A separate 4096-node exact-target fallback
+screens letter counts and prevents a known long-word-only shelf from
+being declared dead; exhausting that budget is treated as unknown.
+The extended HUD wraps accepted words and abbreviates narrow summaries.
+Legacy settings are unchanged: lifetime word/rare counters include
+accepted long words, but the legacy saved longest-word/best-word fields
+retain records of 20 letters or fewer. Full long records remain in
+the current shelf's live word history; a persistent extended lifetime
+record remains future work.
+
+Default builds now reject a recognized spelling that exceeds the live
+word buffer, avoiding the previously unsafe recognition-to-ledger path.
+No historical dictionary, theme pool, achievement ID or saved layout
+has been replaced.
+
+Build locally with `make clean` followed by the existing 21-language
+build command plus `WP_LONG_CLASSIC=1`. The sourced ROM workflow
+includes a separate artifact named
+`wordPass-21-language-long-classic-candidate`, with the original
+21-language main candidate retained. Added host and DeSmuME regression
+tests check the planted 51-letter chain, scoring, full ledger,
+mode restrictions, and Qu buffer limits. These tests and the linked
+memory/ROM audit are configured but their results have not yet been
+verified. This pass integrates the earlier 177 recognition entries;
+it does not claim additional sourced dictionary counts.
