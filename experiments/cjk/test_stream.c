@@ -33,6 +33,10 @@ int main(int argc,char **argv){
     assert(cjStreamFind(&stream,key20,6)==-1);
     assert(cjStreamFind(&stream,key20,7)==1);
     assert(cjStreamFind(&stream,key20,20)==2);
+    uint16_t sampled[CJ_STREAM_MAX];
+    assert(cjStreamKey(&stream,2,sampled)==20&&!memcmp(sampled,key20,20*sizeof *sampled));
+    assert(cjStreamKey(&stream,0,sampled)==2&&!memcmp(sampled,key20,2*sizeof *sampled));
+    assert(!cjStreamKey(&stream,3,sampled));
     assert(cjStreamFind(&stream,key20,21)==-1);
     assert(cjStreamText(&stream,2,&r,&m)&&!*r&&!strcmp(m,"twenty fixture"));
     const char *badLong[]={"long-bad-offset.cjx","long-gap.cjx"};
