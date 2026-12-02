@@ -1045,6 +1045,7 @@ int main(void)
                 break;
             case ST_LEGEND: {
                 if (down & KEY_START) { G.state=ST_TITLE;gfxFadeIn();break; }
+                if (down & KEY_X) { legendStart(&legendShelf,legendShelf.challenge,seedCounter);break; }
                 if (down & (KEY_L|KEY_R)) {
                     unsigned k=(legendShelf.challenge+((down&KEY_R)?1:LEG_COUNT-1))%LEG_COUNT;
                     legendStart(&legendShelf,k,seedCounter);break;
