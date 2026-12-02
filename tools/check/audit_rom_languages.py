@@ -11,7 +11,8 @@ from collections import Counter
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'lang'))
 import dict_v4,pools_v2,tiles_v2
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'experiments'/'cjk'))
-from pack_format import HEADER,TILE_RECORD,decode_pack
+from pack_format import HEADER,TILE_RECORD,decode_pack,checksum,metadata_bytes
+from stream_pack import HEADER as GROWTH_HEADER,LONG_ENTRY,LONG_UNITS,MAX_WORDS,MAX_BYTES,tile_ok
 from sanitize_retail import WIDTHS,unpack_word,unreachable,passwords
 
 LANGS=('en','es','fr','de','it','pt','nl','sv','pl','da','fi')
@@ -160,10 +161,72 @@ def audit_native_packs(files,expected,expanded_manifest=None):
         report[locale]=summary
     return report
 
+def audit_native_growth(files,report,manifest_path):
+    manifest=json.loads(manifest_path.read_text(encoding='utf-8'))
+    if manifest.get('format')!='CJX2' or len(manifest['locales'])!=len(EXT):
+        raise ValueError('invalid native growth manifest')
+    expected=set()
+    for i,code in enumerate(EXT):
+        row=manifest['locales'][i]
+        base=files[f'cjk/{i}.bin']
+        if row['language']!=code or row['index']!=i or row['base_sha256']!=hashlib.sha256(base).hexdigest():
+            raise ValueError('growth base identity mismatch: '+code)
+        if row['baseline']!=report[code]['words']:
+            raise ValueError('growth baseline count mismatch: '+code)
+        count=row['added']
+        if type(count) is not int or not 0<=count<=MAX_WORDS or row['total']!=row['baseline']+count:
+            raise ValueError('invalid growth count: '+code)
+        if row['shortfall']!=max(0,200000-row['total']):
+            raise ValueError('incorrect growth shortfall: '+code)
+        if count:
+            name=f'cjk/{i}.cjx';expected.add(name);data=files[name]
+            if not GROWTH_HEADER.size<len(data)<=MAX_BYTES or len(data)!=row['supplement_bytes'] or hashlib.sha256(data).hexdigest()!=row['supplement_sha256']:
+                raise ValueError('embedded supplement differs from staged payload: '+code)
+            magic,n,stamp,text_size,crc=GROWTH_HEADER.unpack_from(data)
+            pos=GROWTH_HEADER.size;start=pos+n*LONG_ENTRY.size
+            if magic!=b'CJX2' or n!=count or stamp!=checksum(base) or start+text_size!=len(data) or crc!=checksum(memoryview(data)[pos:]):
+                raise ValueError('invalid embedded supplement header: '+code)
+            pack=decode_pack(base)
+            known={t for t,_,_ in pack['records']}
+            dealt={cp for t in known for cp in t}
+            glyphs={cp for cp,bits in pack['glyphs'].items() if any(bits)}
+            prev=();at=0;long_count=0
+            for j in range(n):
+                fields=LONG_ENTRY.unpack_from(data,pos+j*LONG_ENTRY.size)
+                key=tuple(fields[:LONG_UNITS]);tiles=tuple(cp for cp in key if cp)
+                off,size,reserved=fields[LONG_UNITS:]
+                if not 2<=len(tiles)<=LONG_UNITS or key!=tiles+(0,)*(LONG_UNITS-len(tiles)) or tiles<=prev or tiles in known:
+                    raise ValueError('invalid or duplicate supplement spelling: '+code)
+                if not all(cp in dealt and cp in glyphs and tile_ok(i,cp) for cp in tiles):
+                    raise ValueError('unplayable supplement spelling: '+code)
+                if off!=at or reserved or not 3<=size<=320 or off+size>text_size:
+                    raise ValueError('invalid supplement metadata: '+code)
+                meta=data[start+off:start+off+size];parts=meta.split(b'\0')
+                if len(parts)!=3 or parts[2]:
+                    raise ValueError('invalid supplement text terminators')
+                reading=parts[0].decode('utf-8');meaning=parts[1].decode('ascii')
+                if metadata_bytes(reading,meaning)!=meta or any(ord(c)>=128 and ord(c) not in glyphs for c in reading):
+                    raise ValueError('invalid supplement reading')
+                prev=tiles;at+=size;long_count+=len(tiles)>6
+            if at!=text_size or long_count!=row['long_records']:
+                raise ValueError('supplement metadata/count mismatch: '+code)
+        else:
+            if row['supplement_bytes'] or row['supplement_sha256'] is not None:
+                raise ValueError('invalid empty growth locale')
+        report[code].update(base_words=row['baseline'],supplement_words=count,words=row['total'],
+                            long_supplement_words=row['long_records'],target_shortfall=row['shortfall'],
+                            supplement_sha256=row['supplement_sha256'])
+    if {name for name in files if name.startswith('cjk/') and name.endswith('.cjx')}!=expected:
+        raise ValueError('unexpected embedded native supplement')
+    if sum(e['supplement_bytes'] for e in manifest['locales'])!=manifest['supplement_bytes'] or sum(e['total'] for e in manifest['locales'])!=manifest['total_records']:
+        raise ValueError('native growth aggregate mismatch')
+
+
 def main():
     p=argparse.ArgumentParser();p.add_argument('rom',type=Path);p.add_argument('elf',type=Path)
     p.add_argument('--nm',default='nm');p.add_argument('--expected',type=int,choices=(16,20,21),default=21)
     p.add_argument('--expanded-manifest',type=Path,help='verify all eight embedded CJK2 packs against this manifest')
+    p.add_argument('--native-growth-manifest',type=Path,help='verify all embedded CJX2 supplements and count separately')
     p.add_argument('--output',type=Path,required=True);a=p.parse_args()
     rom=a.rom.read_bytes();files=nitro(rom);enD,enP=english(rom,a.elf,a.nm);report={}
     for code in LANGS:
@@ -181,6 +244,11 @@ def main():
         print(code,report[code],flush=True)
     for locale,summary in audit_native_packs(files,a.expected,a.expanded_manifest).items():
         report[locale]=summary;print(locale,summary,flush=True)
+    if a.native_growth_manifest:
+        if a.expected!=21 or not a.expanded_manifest:raise ValueError('growth audit requires the full pinned 21-language base')
+        audit_native_growth(files,report,a.native_growth_manifest)
+    elif any(name.startswith('cjk/') and name.endswith('.cjx') for name in files):
+        raise ValueError('native supplements require a growth manifest')
     assert len(report)==a.expected
     a.output.parent.mkdir(parents=True,exist_ok=True)
     a.output.write_text(json.dumps(report,indent=2)+'\n')
