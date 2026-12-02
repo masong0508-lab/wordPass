@@ -3,6 +3,7 @@
 #include "game.h"
 #include "legendary.h"
 #include "shelf_variant.h"
+#include "shelf_career.h"
 #ifdef WP_LONG_CLASSIC
 #include "long_career.h"
 _Static_assert((int)LC_LANGUAGES==(int)LANG_COUNT && (int)LC_WORD_MAX==LIVE_WORD_MAX,"extended career layout");
@@ -1034,7 +1035,9 @@ static void variantAction(void)
     int result=vsSubmit(&variantShelf,variantAccept,NULL);
     if(result==VS_REJECTED){musicSfx(SFX_INVALID,0);return;}
     musicWord((int)strlen(variantShelf.last),(int)variantShelf.points,false);
-    if(result==VS_TARGET&&variantShelf.size==VS_SMALL&&variantShelf.goals>=VS_UNLOCK_GOALS){
+    vhNote((unsigned)langCur(),variantShelf.size,(unsigned)strlen(variantShelf.last),variantShelf.score,result==VS_TARGET);
+    if(vhPersistent())(void)vhFlush();
+    if(vhCompactProgress()>=VS_UNLOCK_GOALS){
         variantLargeAvailable=true;
         if(!variantLargeSaved&&settingsPersistent())
             variantLargeSaved=vsUnlockWrite(settingsCfgPath());
@@ -1056,6 +1059,8 @@ int main(void)
 #endif
     legendAwards=legendSavedAwards=legendReadAwards(settingsPersistent()?settingsCfgPath():NULL);
     variantLargeAvailable=variantLargeSaved=vsUnlockRead(settingsPersistent()?settingsCfgPath():NULL);
+    vhLoad(settingsPersistent()?settingsCfgPath():NULL);
+    variantLargeAvailable|=vhCompactProgress()>=VS_UNLOCK_GOALS;
 #ifdef WP_CYR_MAIN
     scriptCareerLoad(settingsPersistent()?settingsCfgPath():NULL);
 #endif
@@ -1172,8 +1177,11 @@ int main(void)
                 break;
             }
             case ST_VARIANT: {
-                if(down&KEY_START){G.state=ST_TITLE;gfxFadeIn();break;}
-                bool sizeTap=(down&KEY_TOUCH)&&t.px>=206&&t.py>=48&&t.py<77;
+                if(down&KEY_START){if(vhPersistent())(void)vhFlush();G.state=ST_TITLE;gfxFadeIn();break;}
+                bool left=S.hand==HAND_LEFT;
+                int panel=vsPanelX(left);
+                bool panelTap=(down&KEY_TOUCH)&&t.px>=panel&&t.px<panel+46;
+                bool sizeTap=panelTap&&t.py>=48&&t.py<77;
                 if((down&(KEY_L|KEY_R))||sizeTap){
                     unsigned count=variantLargeAvailable?VS_SIZE_COUNT:VS_LARGE;
                     unsigned size=(variantShelf.size+((down&KEY_L)?count-1:1))%count;
@@ -1182,10 +1190,10 @@ int main(void)
                 if(down&KEY_X){vsDeal(&variantShelf,variantShelf.target);break;}
                 if(down&KEY_Y)vsClear(&variantShelf);
                 if(down&KEY_B)vsBack(&variantShelf);
-                if(held&KEY_TOUCH){int cell=vsHit(&variantShelf,t.px,t.py);if(cell>=0)vsAdd(&variantShelf,(unsigned)cell);}
-                if((down&KEY_A)||((down&KEY_TOUCH)&&t.px>=206&&t.py>=94&&t.py<126))
+                if(held&KEY_TOUCH){int cell=vsHitHand(&variantShelf,t.px,t.py,left);if(cell>=0)vsAdd(&variantShelf,(unsigned)cell);}
+                if((down&KEY_A)||(panelTap&&t.py>=94&&t.py<123))
                     variantAction();
-                else if((down&KEY_TOUCH)&&t.px>=206&&t.py>=131&&t.py<160)
+                else if(panelTap&&t.py>=131&&t.py<160)
                     vsClear(&variantShelf);
                 break;
             }
