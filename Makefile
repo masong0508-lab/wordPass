@@ -234,6 +234,8 @@ check: check-lockdown-ramp
 	$(BUILD)/native_hunt_check
 	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/shelf_hint_test.c source/shelf_variant.c source/native_hunt.c -o $(BUILD)/shelf_hint_check
 	$(BUILD)/shelf_hint_check
+	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/shelf_rewards_test.c source/shelf_variant.c source/native_hunt.c -o $(BUILD)/shelf_rewards_check
+	$(BUILD)/shelf_rewards_check
 	@mkdir -p $(BUILD)
 	gcc -std=gnu11 -Wall -Wextra -Wshadow -I tools/check/stub -I source -DCFG_PATH='"$(BUILD)/settings_test.cfg"' \
 	    tools/check/settings_test.c source/settings.c -Wl,--wrap=rename,--wrap=fwrite,--wrap=remove -o $(BUILD)/settings_check
