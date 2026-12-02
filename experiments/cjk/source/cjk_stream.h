@@ -2,14 +2,16 @@
 #define WORDPASS_CJK_STREAM_H
 #include "cjk_pack.h"
 
+#define CJ_STREAM_MAX 20
 // Experimental read-only supplement: no per-word resident allocation.
 // Enabled in Classic manual play only by the optional native growth build.
 typedef struct {
     FILE *file;
     uint32_t count, textStart, textBytes;
+    unsigned width; // 6 for CJX1, 20 for optional CJX2
     const CjPack *base;
     unsigned char cache[320];
-    uint16_t query[CJ_MAX];
+    uint16_t query[CJ_STREAM_MAX];
     int queryResult;
     bool queryValid;
     unsigned textIndex, meaningOffset;
