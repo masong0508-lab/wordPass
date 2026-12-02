@@ -3,6 +3,7 @@
 #include "game.h"
 #include "legendary.h"
 #include "shelf_variant.h"
+#include "shelf_career.h"
 #ifdef WP_LONG_CLASSIC
 #include "long_career.h"
 #endif
@@ -3453,17 +3454,19 @@ static void drawScriptPreviewTop(void)
 
 // Independently sized Word Hunt: same hex adjacency as Classic, but
 // no accesses to fixed COLS/ROWS arrays. Dirty banks are cached below.
-static void variantButton(int y,const char *label,u16 color)
+static void variantButton(int x,int y,const char *label,u16 color)
 {
-    fillRect(206,y,46,29,C(7,10,14));rectOutline(206,y,46,29,color);
-    drawTextCenter(229,y+11,label,WHITE,1);
+    fillRect(x,y,46,29,C(7,10,14));rectOutline(x,y,46,29,color);
+    drawTextCenter(x+23,y+11,label,WHITE,1);
 }
 static void drawVariantBoard(void)
 {
     const VsGame *v=&variantShelf;VsLayout l=vsLayout(v->size);
+    bool left=S.hand==HAND_LEFT;
+    int bx=vsBoardOffset(left),panel=vsPanelX(left);
     fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);
     for(unsigned c=0;c<v->cols;c++)for(unsigned r=0;r<v->rows;r++){
-        unsigned cell=c*v->rows+r;int x=(int)(l.x+c*l.dx),y=(int)(l.y+r*l.dy+(c&1)*l.odd);
+        unsigned cell=c*v->rows+r;int x=bx+(int)(l.x+c*l.dx),y=(int)(l.y+r*l.dy+(c&1)*l.odd);
         bool selected=vsOrder(v,cell)>=0;
         fillRect(x,y,(int)l.w,(int)l.h,selected?C(9,21,18):C(6,9,15));
         rectOutline(x,y,(int)l.w,(int)l.h,selected?GOLD_LT:GOLD_DK);
@@ -3473,12 +3476,12 @@ static void drawVariantBoard(void)
         drawTextCenter(x+(int)l.w/2,y+((int)l.h-7*scale)/2,label,selected?GOLD_LT:WHITE,scale);
     }
     char info[18];siprintf(info,"%u/%u",v->len,v->cells);
-    drawTextCenter(229,20,info,GOLD_LT,1);
-    drawTextCenter(229,36,"TILES",DIM_TEXT,1);
-    variantButton(48,"SIZE",ACCENT);
-    variantButton(94,v->waiting?"NEXT":"SUBMIT",ACCENT);
-    variantButton(131,"CLEAR",GOLD_DK);
-    drawTextCenter(229,174,"START",DIM_TEXT,1);
+    drawTextCenter(panel+23,20,info,GOLD_LT,1);
+    drawTextCenter(panel+23,36,"TILES",DIM_TEXT,1);
+    variantButton(panel,48,"SIZE",ACCENT);
+    variantButton(panel,94,v->waiting?"NEXT":"SUBMIT",ACCENT);
+    variantButton(panel,131,"CLEAR",GOLD_DK);
+    drawTextCenter(panel+23,174,"START",DIM_TEXT,1);
 }
 static void variantWordRows(const char *word,int y,u16 color)
 {
@@ -3514,13 +3517,18 @@ static void drawVariantTop(void)
         drawTextCenter(128,96,v->rejected?"NOT AN ACCEPTED WORD":"YOUR CHAIN",v->rejected?FIRE2:ACCENT,1);
         vsSpell(v,word);variantWordRows(word,108,WHITE);
     }
-    if(variantLargeAvailable)drawTextCenter(128,142,"GRAND SHELF UNLOCKED",GOLD_LT,1);
-    else{
-        siprintf(info,"GRAND: %u/%u COMPACT GOALS",v->size==VS_SMALL?v->goals:0,VS_UNLOCK_GOALS);
-        drawTextCenter(128,142,info,DIM_TEXT,1);
+    const VhRecord *record=vhGet((unsigned)langCur(),v->size);
+    if(record){
+        siprintf(info,"BEST %lu  TARGETS %lu",(unsigned long)record->bestRun,(unsigned long)record->targets);
+        drawTextCenter(128,132,info,ACCENT,1);
     }
-    drawTextCenter(128,155,"L/R SIZE  X REDEAL  B BACK",WHITE,1);
-    drawTextCenter(128,169,"A SUBMIT/NEXT  START TITLE",DIM_TEXT,1);
+    if(variantLargeAvailable)drawTextCenter(128,144,"GRAND SHELF UNLOCKED",GOLD_LT,1);
+    else{
+        siprintf(info,"GRAND: %u/%u COMPACT GOALS",vhCompactProgress(),VS_UNLOCK_GOALS);
+        drawTextCenter(128,144,info,DIM_TEXT,1);
+    }
+    drawTextCenter(128,156,vhSaveError()?ui(UI_OP_SAVEFAIL):vhPersistent()?ui(UI_OP_SAVED):ui(UI_OP_NOSAVE),vhSaveError()?FIRE2:DIM_TEXT,1);
+    drawTextCenter(128,169,"L/R SIZE  X REDEAL  START EXIT",WHITE,1);
 }
 
 // Independent full-field challenge; no retail board/word-buffer indexing.
