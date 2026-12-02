@@ -77,6 +77,10 @@ static void testPackedWidths(void)
             CHECK(opened, "reference dictionary bits=%u length=%d", bits, length);
             if (!opened) continue;
             for (int word = 0; word < 4; word++) {
+                uint8_t decoded[WPD4_MAX_WORD];uint32_t mask=99;
+                CHECK(v4DictSampleIds(&d,length,(uint32_t)word,decoded,&mask)&&
+                      !memcmp(decoded,ids[word],(size_t)length)&&mask==0,
+                      "sample matches packed record bits=%u length=%d word=%d",bits,length,word);
                 CHECK(v4DictLookupIds(&d, ids[word], length) == 1 + (word & 1),
                       "packed lookup bits=%u length=%d word=%d", bits, length, word);
                 for (int prefix = 1; prefix <= length; prefix++) {
@@ -341,6 +345,13 @@ static void testApostrophe(const char *file)
         CHECK(v4DictNarrowPrefixLengthId(&d, 4, i, ids[i], &first, &past),
               "hint prefix intervals still work with appended masks");
     CHECK(past == first + 1u, "extended prefix identifies exactly one spelling");
+    uint8_t sampled[WPD4_MAX_WORD];
+    CHECK(v4DictSampleIds(&d,4,first,sampled,&mask)&&mask==2&&!memcmp(sampled,ids,4),
+          "exact sampled Ukrainian word retains the apostrophe mask");
+    CHECK(!v4DictSampleIds(&d,4,d.count[4],sampled,&mask)&&!mask,
+          "out-of-range sample refuses lookup and clears mask");
+    CHECK(!v4DictSampleIds(&d,21,0,sampled,&mask)&&!v4DictSampleIds(&d,2,0,sampled,&mask),
+          "sample rejects out-of-range word lengths");
     size_t trailer = (size_t)(d.apostrophe[WPD4_MIN_WORD] - p);
     p[trailer] |= 1;
     fixChecksum(p, bytes);
