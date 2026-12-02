@@ -172,3 +172,56 @@ The host regression and DS input regressions are committed. This pass
 does not verify full DS compilation, native UI rendering, hardware
 performance, or the new vocabulary totals. The old Classic, Daily,
 legendary and save formats are unchanged.
+
+
+## Follow-up: side words, clean streaks and actual CI recovery
+
+A round now awards at most eight distinct non-target words. Exact ASCII
+spellings or Unicode tile sequences are retained in fixed-size live
+storage; duplicate words and further side words after the cap do not
+score. Same-target redeals preserve the history. The required target
+remains acceptable at the side-word cap. Completing it resets the side
+allowance for the next target. Successive hint-free targets add 100
+points per consecutive clear after the first, capped at +400 (five
+clears); an assisted completion resets the clean streak. This is an
+additional flat reward, not a multiplier. The existing hint penalties,
+unlock counts and WVH2 save format remain unchanged. All three language
+frontends show side progress, clean streak and specific rejection reasons.
+
+Local GCC C11 strict warning and address/undefined-behavior sanitizer runs
+passed 768 seeded reward cases; the preceding 768 hint and 1,874 input
+cases also passed against the updated shared core. Exact tested blobs:
+shelf_variant.h c9cab86d32c560fef72324034ddef121b1d84b5f,
+shelf_variant.c e123d521576dd460c079179ec3a4329452fceb2b,
+native_hunt.c 780147b214433f5b66dce0dde100f6599c655628,
+shelf_rewards_test.c 4883b05737f8f4adc96a1aa40976708d0c8084d6.
+
+CI investigation: run 46993487293 failed because the Makefile copy
+loops used single-dollar shell variable references. These now use
+literal double-dollar references; run 46995017274 subsequently passed
+the complete host check and built a 17,157,120-byte retail NDS. That
+run still failed the static budget: 47,421 bytes of remaining reserve,
+below the existing 65,536-byte requirement, with _dtoa_r and
+_svfprintf_r linked. The two new full snprintf calls in legendary.c
+and gfx.c were replaced by bounded filename construction and integer
+formatting. No RAM, ROM or emulator check was weakened. A successful
+new linked-memory audit and emulator test remain required.
+
+Actual source-candidate results from workflow run 46983110799:
+zh-Hans 79,244 (+54,244); zh-Hant 79,115 (+54,115);
+ko 26,577 (+1,577); hi 20,392 (+4,730); id 20,171 (+12,020);
+tr 142,135 (+134,303); el 200,000 (+193,973). Japanese failed at
+upstream network access, but earlier successful run 46790882262
+reports 200,000 (+175,000). Its unexpired Japanese candidate artifact
+15561604238 retains source.gz with SHA-256
+4d2a8422a06406fb0d7d1bdfa3e5ae8ffee997fe709909ac42a13b05d6edd415.
+The workflow now uses this exact earlier snapshot only if primary
+download or gzip validation fails; the fallback remains subject to
+hash checking and all ordinary source and pack validation.
+
+Across these separately successful intake jobs, 629,962 additional
+candidate records give 767,634 projected records including original
+bases. The source runs are different revisions; this is not a single
+verified embedded-ROM total. New integrated builds, staging audits,
+redistribution/license review, and actual emulator results are still
+required. The 200k per-language objective is not yet complete.
