@@ -19,6 +19,7 @@ import urllib.request
 import common
 import gen_dict
 import hunspell
+from long_inventory import eligible_long, collect_long, write_inventory, selftest as long_selftest
 from sanitize_retail import sanitize, unpack_word, unreachable
 
 PIN = '8cfea406b505e4d7df52d5a19bce525df98c54ab'
@@ -167,9 +168,10 @@ def main(code, out, target):
     # This optional filter leaves the historical Hunspell expander unchanged
     # when absent. It avoids retaining unrelated source words in the bulk run.
     forms = hunspell.expand(source/'index.dic', source/'index.aff',
-                            accept_form=lambda raw: eligible(raw,old,letters) is not None)
+                            accept_form=lambda raw: eligible(raw,old,letters) is not None or eligible_long(raw,letters) is not None)
     with SpellChecker(source) as check:
         additions, examined = select(forms, old, letters, target, check)
+        long_rows = collect_long(forms, letters, check)
     if not additions:
         raise ValueError('source yielded no new playable paths')
     packed = encode(additions)
@@ -188,11 +190,13 @@ def main(code, out, target):
                   supplement_sha256=sha(packed), supplement_bytes=len(packed),
                   status='source-checked candidate only; not embedded, not editorially reviewed',
                   policy='all new paths rare; shortest packed widths first; lower-case forms only')
+    report.update(write_inventory(out,long_rows))
     (out/'REPORT.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2),flush=True)
 
 
 def selftest():
+    long_selftest()
     letters = bytearray(68); letters[4]=1
     letters[12:16] = (0x104111).to_bytes(4,'little')
     letters[16:42] = bytes([1]*26)
