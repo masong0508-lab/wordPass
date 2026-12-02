@@ -57,5 +57,15 @@ static const struct { int language; const char *word; } longWords[] = {
     { LANG_FI, "kolmivaihekilowattituntimittari" }, // kolmivaihekilowattituntimittari | https://en.wikipedia.org/wiki/Longest_words (Finnish)
     { LANG_FI, "liikekannallepanotarkastuskierros" }, // liikekannallepanotarkastuskierros | ibid.
     { LANG_FI, "peruspalveluliikelaitoskuntayhtyma" }, // peruspalveluliikelaitoskuntayhtymä | ibid.
+    { LANG_EN, "psychoneuroimmunology" }, // psychoneuroimmunology | https://nodixo.com/watch-your-language/blog/longest-words-28-languages/
+    { LANG_ES, "hipopotomonstrosesquipedaliofobia" }, // hipopotomonstrosesquipedaliofobia | https://en.wikipedia.org/wiki/Longest_word_in_Spanish (playful medical term, not RAE headword)
+    { LANG_ES, "esternocleidooccipitomastoideo" }, // esternocleidooccipitomastoideo | https://en.wikipedia.org/wiki/Longest_word_in_Spanish
+    { LANG_ES, "hexakosioihexekontahexafobia" }, // hexakosioihexekontahexafobia | https://en.wikipedia.org/wiki/Longest_word_in_Spanish
+    { LANG_FR, "electroencephalographique" }, // électroencéphalographique | https://www.larousse.fr/dictionnaires/francais/%C3%A9lectroenc%C3%A9phalographique/28254
+    { LANG_FR, "electrocardiographique" }, // électrocardiographique | https://www.larousse.fr/index/dictionnaires/francais/e/5
+    { LANG_IT, "stereoelettroencefalogramma" }, // stereoelettroencefalogramma | https://www.treccani.it/vocabolario/ricerca/elettroencefalogramma/
+    { LANG_IT, "psiconeuroendocrinoimmunologia" }, // psiconeuroendocrinoimmunologia | https://edl.ecml.at/cs/Fun/Longest-words
+    { LANG_PT, "anticonstitucionalissimamente" }, // anticonstitucionalissimamente | https://edl.ecml.at/cs/Fun/Longest-words
+    { LANG_PL, "konstantynopolitanczykowianeczka" }, // konstantynopolitańczykowianeczka | https://edl.ecml.at/cs/Fun/Longest-words (unusual attested diminutive)
 };
 #endif
