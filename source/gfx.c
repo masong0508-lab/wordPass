@@ -1,6 +1,7 @@
 // Software renderer: Bejeweled gems in an N+ frame, two 16-bit bitmap screens,
 // particles, floating popups, hardware fades and screen shake.
 #include "game.h"
+#include "legendary.h"
 #include "script_preview.h"
 #ifdef WP_CJK_MAIN
 #include "cjk_integrated.h"
@@ -3410,8 +3411,61 @@ static void drawScriptPreviewTop(void)
 }
 #endif
 
+// Independent full-field challenge; no retail board/word-buffer indexing.
+static void drawLegendBoard(void)
+{
+    fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);
+    for(int c=0;c<LEG_COLS;c++)for(int r=0;r<LEG_ROWS;r++){
+        unsigned cell=(unsigned)(c*LEG_ROWS+r);
+        int x=10+c*27,y=9+r*22+(c&1)*5;
+        int order=legendOrder(&legendShelf,cell);
+        bool selected=order>=0;
+        bool correct=selected&&legendShelf.tile[cell]==legendShelf.target[order];
+        fillRect(x,y,24,19,selected?(correct?C(8,19,15):C(19,7,5)):C(6,8,14));
+        rectOutline(x,y,24,19,selected?(correct?ACCENT:FIRE2):GOLD_DK);
+        char label[3]={(char)(legendShelf.tile[cell]-'a'+'A'),0,0};
+        if(legendShelf.tile[cell]=='q')label[1]='U';
+        drawTextCenter(x+12,y+6,label,WHITE,1);
+    }
+    fillRect(204,94,46,32,C(6,16,13));rectOutline(204,94,46,32,ACCENT);
+    drawTextCenter(227,106,"SUBMIT",WHITE,1);
+    fillRect(204,131,46,29,C(8,9,14));rectOutline(204,131,46,29,GOLD_DK);
+    drawTextCenter(227,142,"CLEAR",WHITE,1);
+    char progress[16];snprintf(progress,sizeof progress,"%u/%u",legendShelf.length,legendShelf.count);
+    drawTextCenter(227,30,progress,GOLD_LT,1);
+    drawTextCenter(227,50,"L/R",ACCENT,1);
+    drawTextCenter(227,62,"CHANGE",DIM_TEXT,1);
+    drawTextCenter(227,174,"START",DIM_TEXT,1);
+}
+static void drawLegendTop(void)
+{
+    fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);
+    rectOutline(5,5,246,182,GOLD_DK);
+    drawTextCenter(128,16,legendName(legendShelf.challenge),GOLD_LT,1);
+    const char *word=legendText(legendShelf.challenge);
+    char line[29];
+    size_t length=strlen(word);
+    for(unsigned i=0;i<2;i++){
+        size_t offset=i*28,n=length>offset?length-offset:0;
+        if(n>28)n=28;
+        if(n){for(size_t j=0;j<n;j++)line[j]=(char)(word[offset+j]-'a'+'A');line[n]=0;drawTextCenter(128,42+(int)i*14,line,WHITE,1);}
+    }
+    drawTextCenter(128,82,"CHAIN THE COMPLETE TEXT",ACCENT,1);
+    drawTextCenter(128,96,"NO REUSED TILES - QU IS ONE",DIM_TEXT,1);
+    if(legendShelf.won) {
+        drawTextCenter(128,117,"LEGENDARY ACHIEVEMENT!",GOLD_LT,1);
+        drawTextCenter(128,131,(legendSavedAwards&(1u<<legendShelf.challenge))?"AWARD SAVED":"SESSION AWARD",ACCENT,1);
+    }else{
+        drawTextCenter(128,117,"TRACE OR TAP EACH GEM",WHITE,1);
+        drawTextCenter(128,131,"A SUBMIT   B BACK   Y CLEAR",DIM_TEXT,1);
+    }
+    drawTextCenter(128,151,(legendAwards&(1u<<legendShelf.challenge))?"ACHIEVEMENT EARNED":"SECRET ACHIEVEMENT LOCKED",GOLD_LT,1);
+    drawTextCenter(128,169,"L/R: SHELF   START: TITLE",DIM_TEXT,1);
+}
+
 static void drawTop(const Game *g)
 {
+    if(g->state==ST_LEGEND){drawLegendTop();return;}
 #ifdef WP_CJK_MAIN
     if(g->state==ST_CJK_PLAY){cjkDraw(cur,true,clipY0,clipY1);return;}
 #endif
@@ -4527,6 +4581,10 @@ static inline u32 hmix(u32 h, u32 v) { return (h ^ v) * 16777619u; }
 static u32 hstr(u32 h, const char *t) { while (*t) h = hmix(h, (u8)*t++); return h; }
 static void topSigs(const Game *g, u32 sig[4])
 {
+    if(g->state==ST_LEGEND){
+        for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=0x1e670000u+legendShelf.epoch;
+        return;
+    }
 #ifdef WP_CJK_MAIN
     if(g->state==ST_CJK_PLAY){
         for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=0xc4a00000u+cjkEpoch;
@@ -4801,6 +4859,15 @@ void gfxFrame(const Game *g)
     // The hardware dim is re-requested by overlayCard every frame it is wanted; a state
     // that draws no card (play) must not inherit it from the previous frame's card.
     dimOn = false;
+    static unsigned legendBankEpoch[2],legendBankValid;
+    if(g->state!=ST_LEGEND)legendBankValid=0;
+    if(g->state==ST_LEGEND){
+        unsigned bank=(unsigned)backBank&1u,bit=1u<<bank;
+        if(!(legendBankValid&bit)||legendBankEpoch[bank]!=legendShelf.epoch){
+            drawLegendBoard();legendBankEpoch[bank]=legendShelf.epoch;legendBankValid|=bit;
+        }
+        PROF(0); PROF(1); PROF(2); PROF(3); PROF(4);
+    } else
 #ifdef WP_CJK_MAIN
     // Static CJK boards change only on input. Each of the two physical
     // VRAM banks must receive the new epoch once, then can flip untouched.
@@ -4905,6 +4972,7 @@ void gfxFrame(const Game *g)
 #ifdef WP_CJK_MAIN
     if(g->state==ST_CJK_PLAY)kind=3;
 #endif
+    if(g->state==ST_LEGEND)kind=4;
     if (kind != lastTopKind) { lastTopKind = kind; topNeed = 0xF; }
     // Slices whose content changed (the chain word, the score, a callout, the plaque) are drawn this very vblank,
     // before the 15 Hz rotation: the top screen then shows an event on the same frame as the touch screen. At most
