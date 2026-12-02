@@ -103,8 +103,13 @@ reject:
 // Immutable per-challenge markers, separate from WPS2 and Daily records.
 static bool awardPath(const char *cfg,unsigned k,char *path,size_t cap,const char *suffix){
     if(!cfg||k>=LEG_COUNT)return false;
-    int n=snprintf(path,cap,"%s.leg%u%s",cfg,k,suffix);
-    return n>0&&(size_t)n<cap;
+    // Fixed one-digit challenge IDs: avoid pulling floating-point stdio
+    // formatting into the 4 MiB Nintendo DS executable.
+    _Static_assert(LEG_COUNT<=10,"award marker digit");
+    size_t n=strlen(cfg),m=strlen(suffix);
+    if(cap<6||n>cap-6||m>cap-6-n)return false;
+    memcpy(path,cfg,n);memcpy(path+n,".leg0",5);path[n+4]=(char)('0'+k);
+    memcpy(path+n+5,suffix,m+1);return true;
 }
 static bool awardValid(const char *path,unsigned k){
     FILE *f=fopen(path,"rb");if(!f)return false;
