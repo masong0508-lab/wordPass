@@ -2,6 +2,7 @@
 // particles, floating popups, hardware fades and screen shake.
 #include "game.h"
 #include "legendary.h"
+#include "shelf_variant.h"
 #ifdef WP_LONG_CLASSIC
 #include "long_career.h"
 #endif
@@ -1782,6 +1783,8 @@ static void drawTopTitle(void)
     drawText(16, 175, WP_BUILD_LABEL, DIM_TEXT, 1);
     drawText(192, 175, WP_BUILD_FLAVOR, DIM_TEXT, 1);
     if (G.msg[0]) drawTextCenter(128, 158, G.msg, GOLD_LT, 1);   // e.g. SET THE DS CLOCK FOR DAILY
+    else if(S.language<LANG_COUNT&&(S.tutorDone||S.shelvesCleared))
+        drawTextCenter(128,158,"L+R+SELECT: WORD HUNT",ACCENT,1);
     else if (!S.tutorDone) drawTextCenter(128,158,menuLabel(UI_T_NEWHERE),ACCENT,1);   // until the first guided shelf is done
 }
 
@@ -3448,6 +3451,78 @@ static void drawScriptPreviewTop(void)
 }
 #endif
 
+// Independently sized Word Hunt: same hex adjacency as Classic, but
+// no accesses to fixed COLS/ROWS arrays. Dirty banks are cached below.
+static void variantButton(int y,const char *label,u16 color)
+{
+    fillRect(206,y,46,29,C(7,10,14));rectOutline(206,y,46,29,color);
+    drawTextCenter(229,y+11,label,WHITE,1);
+}
+static void drawVariantBoard(void)
+{
+    const VsGame *v=&variantShelf;VsLayout l=vsLayout(v->size);
+    fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);
+    for(unsigned c=0;c<v->cols;c++)for(unsigned r=0;r<v->rows;r++){
+        unsigned cell=c*v->rows+r;int x=(int)(l.x+c*l.dx),y=(int)(l.y+r*l.dy+(c&1)*l.odd);
+        bool selected=vsOrder(v,cell)>=0;
+        fillRect(x,y,(int)l.w,(int)l.h,selected?C(9,21,18):C(6,9,15));
+        rectOutline(x,y,(int)l.w,(int)l.h,selected?GOLD_LT:GOLD_DK);
+        char label[3]={(char)('A'+v->tile[cell]),0,0};
+        if(v->rules.qu&&v->tile[cell]=='q'-'a')label[1]='U';
+        int scale=v->size==VS_SMALL?2:1;
+        drawTextCenter(x+(int)l.w/2,y+((int)l.h-7*scale)/2,label,selected?GOLD_LT:WHITE,scale);
+    }
+    char info[18];siprintf(info,"%u/%u",v->len,v->cells);
+    drawTextCenter(229,20,info,GOLD_LT,1);
+    drawTextCenter(229,36,"TILES",DIM_TEXT,1);
+    variantButton(48,"SIZE",ACCENT);
+    variantButton(94,v->waiting?"NEXT":"SUBMIT",ACCENT);
+    variantButton(131,"CLEAR",GOLD_DK);
+    drawTextCenter(229,174,"START",DIM_TEXT,1);
+}
+static void variantWordRows(const char *word,int y,u16 color)
+{
+    char line[33];unsigned len=(unsigned)strlen(word);
+    if(!len){drawTextCenter(128,y,"-",DIM_TEXT,1);return;}
+    unsigned n=len>32?32:len;
+    for(unsigned i=0;i<n;i++)line[i]=(char)(word[i]-'a'+'A');
+    line[n]=0;drawTextCenter(128,y,line,color,1);
+    if(len>32){
+        unsigned first=32;
+        if(len>64){memcpy(line,"...",3);first=len-29;n=3;}
+        else n=0;
+        while(first<len&&n<32)line[n++]=(char)(word[first++]-'a'+'A');
+        line[n]=0;drawTextCenter(128,y+12,line,color,1);
+    }
+}
+static void drawVariantTop(void)
+{
+    const VsGame *v=&variantShelf;char info[48],word[VS_SPELL_BUF];
+    fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);
+    rectOutline(5,5,246,182,GOLD_DK);
+    drawTextCenter(128,12,vsName(v->size),GOLD_LT,1);
+    siprintf(info,"%u X %u  |  %u TILES",v->cols,v->rows,v->cells);
+    drawTextCenter(128,24,info,ACCENT,1);
+    siprintf(info,"TARGET - %u TILES",v->targetTiles);
+    drawTextCenter(128,41,info,DIM_TEXT,1);variantWordRows(v->target,53,WHITE);
+    siprintf(info,"SCORE %lu  GOALS %u",(unsigned long)v->score,v->goals);
+    drawTextCenter(128,80,info,GOLD_LT,1);
+    if(v->waiting){
+        siprintf(info,v->matched?"TARGET FOUND! +%lu":"WORD ACCEPTED +%lu",(unsigned long)v->points);
+        drawTextCenter(128,96,info,ACCENT,1);variantWordRows(v->last,108,WHITE);
+    }else{
+        drawTextCenter(128,96,v->rejected?"NOT AN ACCEPTED WORD":"YOUR CHAIN",v->rejected?FIRE2:ACCENT,1);
+        vsSpell(v,word);variantWordRows(word,108,WHITE);
+    }
+    if(variantLargeAvailable)drawTextCenter(128,142,"GRAND SHELF UNLOCKED",GOLD_LT,1);
+    else{
+        siprintf(info,"GRAND: %u/%u COMPACT GOALS",v->size==VS_SMALL?v->goals:0,VS_UNLOCK_GOALS);
+        drawTextCenter(128,142,info,DIM_TEXT,1);
+    }
+    drawTextCenter(128,155,"L/R SIZE  X REDEAL  B BACK",WHITE,1);
+    drawTextCenter(128,169,"A SUBMIT/NEXT  START TITLE",DIM_TEXT,1);
+}
+
 // Independent full-field challenge; no retail board/word-buffer indexing.
 static void drawLegendBoard(void)
 {
@@ -3521,6 +3596,7 @@ static void drawLongLiveWord(const char *word,u16 color)
 
 static void drawTop(const Game *g)
 {
+    if(g->state==ST_VARIANT){drawVariantTop();return;}
     if(g->state==ST_LEGEND){drawLegendTop();return;}
 #ifdef WP_CJK_MAIN
     if(g->state==ST_CJK_PLAY){cjkDraw(cur,true,clipY0,clipY1);return;}
@@ -4656,6 +4732,10 @@ static inline u32 hmix(u32 h, u32 v) { return (h ^ v) * 16777619u; }
 static u32 hstr(u32 h, const char *t) { while (*t) h = hmix(h, (u8)*t++); return h; }
 static void topSigs(const Game *g, u32 sig[4])
 {
+    if(g->state==ST_VARIANT){
+        for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=0x5e170000u+variantShelf.epoch;
+        return;
+    }
     if(g->state==ST_LEGEND){
         for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=0x1e670000u+legendShelf.epoch;
         return;
@@ -4934,9 +5014,17 @@ void gfxFrame(const Game *g)
     // The hardware dim is re-requested by overlayCard every frame it is wanted; a state
     // that draws no card (play) must not inherit it from the previous frame's card.
     dimOn = false;
+    static unsigned variantBankEpoch[2],variantBankValid;
+    if(g->state!=ST_VARIANT)variantBankValid=0;
     static unsigned legendBankEpoch[2],legendBankValid;
     if(g->state!=ST_LEGEND)legendBankValid=0;
-    if(g->state==ST_LEGEND){
+    if(g->state==ST_VARIANT){
+        unsigned bank=(unsigned)backBank&1u,bit=1u<<bank;
+        if(!(variantBankValid&bit)||variantBankEpoch[bank]!=variantShelf.epoch){
+            drawVariantBoard();variantBankEpoch[bank]=variantShelf.epoch;variantBankValid|=bit;
+        }
+        PROF(0); PROF(1); PROF(2); PROF(3); PROF(4);
+    } else if(g->state==ST_LEGEND){
         unsigned bank=(unsigned)backBank&1u,bit=1u<<bank;
         if(!(legendBankValid&bit)||legendBankEpoch[bank]!=legendShelf.epoch){
             drawLegendBoard();legendBankEpoch[bank]=legendShelf.epoch;legendBankValid|=bit;
@@ -5048,6 +5136,7 @@ void gfxFrame(const Game *g)
     if(g->state==ST_CJK_PLAY)kind=3;
 #endif
     if(g->state==ST_LEGEND)kind=4;
+    if(g->state==ST_VARIANT)kind=5;
     if (kind != lastTopKind) { lastTopKind = kind; topNeed = 0xF; }
     // Slices whose content changed (the chain word, the score, a callout, the plaque) are drawn this very vblank,
     // before the 15 Hz rotation: the top screen then shows an event on the same frame as the touch screen. At most
