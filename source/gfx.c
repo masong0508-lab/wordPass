@@ -3475,6 +3475,13 @@ static void variantButton(int x,int y,const char *label,u16 color)
     fillRect(x,y,46,29,C(7,10,14));rectOutline(x,y,46,29,color);
     drawTextCenter(x+23,y+11,label,WHITE,1);
 }
+static void variantHintButton(const VsGame *v,int panel)
+{
+    char label[8];siprintf(label,"? %u",VS_HINT_MAX-v->hintUses);
+    u16 edge=(!v->waiting&&v->hintUses<VS_HINT_MAX)?ACCENT:DIM_TEXT;
+    fillRect(panel,78,46,15,C(7,10,14));rectOutline(panel,78,46,15,edge);
+    drawTextCenter(panel+23,82,label,edge,1);
+}
 #ifdef WP_NATIVE_HUNT
 static void cyrHuntWord(const uint16_t *key,unsigned n,uint32_t mask,int y,u16 color)
 {
@@ -3503,8 +3510,9 @@ static void drawCyrHuntBoard(void)
         bool selected=marks[cell]!=0;
         bool tail=selected&&marks[cell]==v->len;
         bool cursor=v->cursorActive&&v->cursor==cell&&!v->waiting;
-        fillRect(x,y,(int)l.w,(int)l.h,tail?C(16,16,5):selected?C(9,21,18):C(6,9,15));
-        rectOutline(x,y,(int)l.w,(int)l.h,cursor?WHITE:selected?GOLD_LT:GOLD_DK);
+        bool hint=v->hintShown&&v->hintCell==cell&&!v->waiting;
+        fillRect(x,y,(int)l.w,(int)l.h,hint?C(5,12,23):tail?C(16,16,5):selected?C(9,21,18):C(6,9,15));
+        rectOutline(x,y,(int)l.w,(int)l.h,hint?C(16,25,31):cursor?WHITE:selected?GOLD_LT:GOLD_DK);
         int scale=v->size==VS_LARGE?1:2;
         drawGlyph(x+((int)l.w-5*scale)/2,y+((int)l.h-7*scale)/2,fontGlyphCodepoint(h->tiles[cell]),selected?GOLD_LT:WHITE,scale);
     }
@@ -3512,6 +3520,7 @@ static void drawCyrHuntBoard(void)
     drawTextCenter(panel+23,20,info,GOLD_LT,1);
     drawTextCenter(panel+23,36,uk?"КЛІТКИ":"КЛЕТКИ",DIM_TEXT,1);
     variantButton(panel,48,uk?"РОЗМІР":"РАЗМЕР",ACCENT);
+    variantHintButton(v,panel);
     variantButton(panel,94,v->waiting?(uk?"ДАЛІ":"ДАЛЕЕ"):"OK",ACCENT);
     variantButton(panel,131,uk?"ОЧИСТ.":"СБРОС",GOLD_DK);
     drawTextCenter(panel+23,162,"D-PAD",DIM_TEXT,1);
@@ -3533,7 +3542,8 @@ static void drawCyrHuntTop(void)
         drawTextCenter(128,91,v->matched?(uk?"ЦІЛЬ ЗНАЙДЕНО":"ЦЕЛЬ НАЙДЕНА"):(uk?"СЛОВО ПРИЙНЯТО":"СЛОВО ПРИНЯТО"),ACCENT,1);
         cyrHuntWord(h->last,h->lastLen,cyrHunt.lastMask,102,WHITE);
     }else{
-        drawTextCenter(128,91,v->rejected?(uk?"НЕМАЄ В СЛОВНИКУ":"НЕТ В СЛОВАРЕ"):(uk?"ВАШЕ СЛОВО":"ВАШЕ СЛОВО"),v->rejected?FIRE2:ACCENT,1);
+        if(v->hintShown){siprintf(info,"%s -%u%%",uk?"ПІДКАЗКА":"ПОДСКАЗКА",25u*v->hintUses);drawTextCenter(128,91,info,ACCENT,1);}
+        else drawTextCenter(128,91,v->rejected?(uk?"НЕМАЄ В СЛОВНИКУ":"НЕТ В СЛОВАРЕ"):"ВАШЕ СЛОВО",v->rejected?FIRE2:ACCENT,1);
         uint16_t key[VS_CELLS];unsigned n=nhSpell(h,key);
         cyrHuntWord(key,n,0,102,WHITE);
     }
@@ -3558,8 +3568,9 @@ static void drawVariantBoard(void)
         bool selected=marks[cell]!=0;
         bool tail=selected&&marks[cell]==v->len;
         bool cursor=v->cursorActive&&v->cursor==cell&&!v->waiting;
-        fillRect(x,y,(int)l.w,(int)l.h,tail?C(16,16,5):selected?C(9,21,18):C(6,9,15));
-        rectOutline(x,y,(int)l.w,(int)l.h,cursor?WHITE:selected?GOLD_LT:GOLD_DK);
+        bool hint=v->hintShown&&v->hintCell==cell&&!v->waiting;
+        fillRect(x,y,(int)l.w,(int)l.h,hint?C(5,12,23):tail?C(16,16,5):selected?C(9,21,18):C(6,9,15));
+        rectOutline(x,y,(int)l.w,(int)l.h,hint?C(16,25,31):cursor?WHITE:selected?GOLD_LT:GOLD_DK);
         char label[3]={(char)('A'+v->tile[cell]),0,0};
         if(v->rules.qu&&v->tile[cell]=='q'-'a')label[1]='U';
         int scale=v->size==VS_SMALL?2:1;
@@ -3569,6 +3580,7 @@ static void drawVariantBoard(void)
     drawTextCenter(panel+23,20,info,GOLD_LT,1);
     drawTextCenter(panel+23,36,vhLabel(language,VH_TILES),DIM_TEXT,1);
     variantButton(panel,48,vhLabel(language,VH_SIZE),ACCENT);
+    variantHintButton(v,panel);
     variantButton(panel,94,vhLabel(language,v->waiting?VH_NEXT:VH_SUBMIT),ACCENT);
     variantButton(panel,131,vhLabel(language,VH_CLEAR),GOLD_DK);
     drawTextCenter(panel+23,162,"D-PAD",DIM_TEXT,1);
@@ -3607,7 +3619,8 @@ static void drawVariantTop(void)
         siprintf(info,"%s +%lu",vhLabel(language,v->matched?VH_FOUND:VH_ACCEPTED),(unsigned long)v->points);
         drawTextCenter(128,96,info,ACCENT,1);variantWordRows(v->last,108,WHITE);
     }else{
-        drawTextCenter(128,96,vhLabel(language,v->rejected?VH_INVALID:VH_CHAIN),v->rejected?FIRE2:ACCENT,1);
+        if(v->hintShown){siprintf(info,"%s -%u%%",ui(UI_P_CLUE),25u*v->hintUses);drawTextCenter(128,96,info,ACCENT,1);}
+        else drawTextCenter(128,96,vhLabel(language,v->rejected?VH_INVALID:VH_CHAIN),v->rejected?FIRE2:ACCENT,1);
         vsSpell(v,word);variantWordRows(word,108,WHITE);
     }
     const VhRecord *record=vhGet((unsigned)langCur(),v->size);
