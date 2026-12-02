@@ -177,10 +177,10 @@ $(BUILD):
 	    work=$$(mktemp -d "$(NITRO)/.cjk.XXXXXX"); \
 	    trap 'rm -rf "$$work"' EXIT; \
 	    mkdir "$$work/cjk"; \
-	    for pack in $(CJK_PACKS); do cp "$(CJK_ASSETS_DIR)/$pack" "$work/cjk/"; done; \
+	    for pack in $(CJK_PACKS); do cp "$(CJK_ASSETS_DIR)/$$pack" "$$work/cjk/"; done; \
 	    if [ -n "$(strip $(NATIVE_GROWTH_DIR))" ]; then \
 	        python3 experiments/cjk/stage_native_growth.py --base "$(CJK_ASSETS_DIR)" --out "$(NATIVE_GROWTH_DIR)" --verify-only; \
-	        for pack in "$(NATIVE_GROWTH_DIR)"/*.cjx; do if [ -f "$pack" ]; then cp "$pack" "$work/cjk/"; fi; done; \
+	        for pack in "$(NATIVE_GROWTH_DIR)"/*.cjx; do if [ -f "$$pack" ]; then cp "$$pack" "$$work/cjk/"; fi; done; \
 	    fi; \
 	    rm -rf "$(NITRO)/cjk"; \
 	    mv "$$work/cjk" "$(NITRO)/cjk"; \
