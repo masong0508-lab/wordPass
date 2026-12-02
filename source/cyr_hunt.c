@@ -37,7 +37,7 @@ static bool sample(CyrHunt *h,int len,uint32_t id,uint16_t out[NH_MAX],uint32_t 
 bool chNext(CyrHunt *h){
     if(!h||!h->dict||!h->tiles)return false;
     unsigned previous=h->game.grid.targetTiles;
-    int cap=h->game.grid.size==VS_SMALL?8:h->game.grid.size==VS_STANDARD?14:NH_MAX;
+    int cap=(int)vsGoalLimit(&h->game.grid,true);
     uint16_t key[NH_MAX];uint32_t mask;
     // Longer fields get longer dictionary goals; vary the length as well as
     // the source ordinal. All sampled targets remain real WPD4 entries.
