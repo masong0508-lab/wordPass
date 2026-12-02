@@ -94,3 +94,39 @@ A local git clone attempt failed because github.com could not be resolved;
 the GitHub contents connector was used for source changes. The preceding
 host test counts in this document refer to their earlier implementation
 passes, not to a newly completed run of the full integrated suite.
+
+
+## Follow-up: common Word Hunt touch and controller input
+
+All Latin, Cyrillic and CJK Word Hunt frontends now use the same transient
+input state and bounded stylus segment traversal. A fast drag crosses the
+intervening touched cells in order, supports backtracking, and stops rather
+than jumping across a nonadjacent cell. A stroke starting outside the board
+does not begin a chain by moving into it. Button actions cancel a pending
+stroke, and redealing resets both the stroke and controller cursor.
+
+D-pad activates/moves a visible cursor, SELECT adds its cell, B backtracks,
+Y clears and A submits or continues. Both handed layouts use the same
+geometry. The chain end has a distinct fill; cursor focus has a white
+outline. The board renderers now build a single ordered mark array instead
+of scanning the chain individually for every tile. X redeal is disabled
+while an accepted result awaits continuation, preventing repeated target
+completion via X on the result screen. No new persistent fields or
+dictionary records are involved.
+
+Local GCC C11, strict warnings and address/undefined-behavior sanitizers:
+1,874 stroke cases passed, covering every directed adjacent pair on all
+three sizes in both handed layouts, long vertical strokes, backtracks,
+controller navigation, canceled/panel-origin strokes and the full 100-cell
+chain. Locally tested exact Git blobs:
+
+- shelf_variant.h: 57387a95e7158a8fe0f0ae019f19eb13de452809
+- shelf_variant.c: f252bda7357eba314fe3aa56748c05fef96b079a
+- shelf_input.c: afa7aad9df04202fa82ee006d1d37fe80cafd82d
+- shelf_input_test.c: 9b47a31e5c53565dbd598e5921ffaafe26224177
+
+The regression is part of make check. The Latin and integrated ten-script
+emulator tests additionally exercise fast strokes, D-pad selection and
+result-screen redeal protection. Those emulator tests have not been run
+in this pass. No actual hardware frame-rate measurement, new compiled
+ROM, or increased dictionary total is claimed.
