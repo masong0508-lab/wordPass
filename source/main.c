@@ -2,6 +2,7 @@
 // and fire that punishes lazy words and careless peeling.
 #include "game.h"
 #include "legendary.h"
+#include "shelf_variant.h"
 #ifdef WP_LONG_CLASSIC
 #include "long_career.h"
 _Static_assert((int)LC_LANGUAGES==(int)LANG_COUNT && (int)LC_WORD_MAX==LIVE_WORD_MAX,"extended career layout");
@@ -964,6 +965,83 @@ static void handlePlay(u32 down, u32 held, touchPosition *t)
     }
 }
 
+// Independent board-size Word Hunt. All scoring/progression is local to
+// this mode; neither seeded Daily boards nor the original career is changed.
+static bool variantAccept(const char *word,unsigned len,void *context)
+{
+    (void)context;
+    if(len>MAX_WORD && (S.library!=LIB_FULL ||
+       (langCur()==LANG_EN&&S.spelling!=SPELL_BOTH)))return false;
+    if(boardWordOk(word,(int)len))return true;
+#ifdef WP_LATIN_GROWTH
+    if(len<=MAX_WORD && S.library==LIB_FULL && dictExtraLookup(word,(int)len))return true;
+#endif
+    return false;
+}
+static uint32_t variantRandom(void)
+{
+    variantShelf.rng=variantShelf.rng*1664525u+1013904223u;
+    return variantShelf.rng;
+}
+static bool variantPick(void)
+{
+    char previous[VS_WORD_MAX+1],chosen[VS_WORD_MAX+1]={0},sample[MAX_WORD+1];
+    strcpy(previous,variantShelf.target);
+    unsigned eligible=0,minimum=variantShelf.size==VS_LARGE?26:variantShelf.size==VS_SMALL?16:21;
+    // Prefer real extended entries that fit the chosen field. Use reservoir
+    // sampling without a second dictionary allocation.
+    for(unsigned i=0;;i++){
+        const char *word=dictLongEntry(i);if(!word)break;
+        unsigned tiles=vsFit(&variantShelf,word);
+        if(tiles<minimum||!strcmp(word,previous)||!variantAccept(word,(unsigned)strlen(word),NULL))continue;
+        if((variantRandom()>>8)%++eligible==0)strcpy(chosen,word);
+    }
+    if(chosen[0])return vsDeal(&variantShelf,chosen);
+    // Any active language also has shorter, verified base headwords.
+    for(int len=MAX_WORD;len>=3;len--){
+        for(int tries=0;tries<16;tries++){
+            if(dictSampleWord(len,variantRandom()>>8,sample)&&strcmp(sample,previous)&&
+               vsFit(&variantShelf,sample)&&variantAccept(sample,(unsigned)len,NULL))
+                return vsDeal(&variantShelf,sample);
+        }
+    }
+    // A validated theme/password is the deterministic fallback.
+    for(int len=POOL_MAX_LEN;len>=POOL_MIN_LEN;len--)
+        for(int theme=0;theme<poolThemeCount();theme++){
+            int count=poolCount(theme,len);if(!count)continue;
+            poolWord(theme,len,0,sample);
+            if(vsFit(&variantShelf,sample)&&variantAccept(sample,(unsigned)len,NULL))
+                return vsDeal(&variantShelf,sample);
+        }
+    return previous[0]&&vsDeal(&variantShelf,previous);
+}
+static bool variantEnter(unsigned size,uint32_t seed)
+{
+    if(selectedLanguage()>=LANG_COUNT)return false;
+    const LangTables *t=langTables();VsRules rules;
+    memcpy(rules.weight,t->weight,26);memcpy(rules.value,t->value,26);rules.qu=t->qu!=0;
+    if(!vsBegin(&variantShelf,size,seed,&rules)||!variantPick())return false;
+    G.chainLen=0;G.state=ST_VARIANT;G.msg[0]=0;G.msgTimer=0;gfxFadeIn();musicMenu();
+    return true;
+}
+static void variantAction(void)
+{
+    if(variantShelf.waiting){
+        if(variantShelf.matched){if(!variantPick())vsDeal(&variantShelf,variantShelf.target);}
+        else vsDeal(&variantShelf,variantShelf.target);
+        return;
+    }
+    int result=vsSubmit(&variantShelf,variantAccept,NULL);
+    if(result==VS_REJECTED){musicSfx(SFX_INVALID,0);return;}
+    musicWord((int)strlen(variantShelf.last),(int)variantShelf.points,false);
+    if(result==VS_TARGET&&variantShelf.size==VS_SMALL&&variantShelf.goals>=VS_UNLOCK_GOALS){
+        variantLargeAvailable=true;
+        if(!variantLargeSaved&&settingsPersistent())
+            variantLargeSaved=vsUnlockWrite(settingsCfgPath());
+    }
+    gfxFlash();
+}
+
 // The results and fail cards ignore taps for their first frames (the stylus that made the last peel is still landing);
 // a tap after CARD_QUEUE_FROM is remembered and applied when the gate opens.
 #define CARD_QUEUE_FROM 10
@@ -977,6 +1055,7 @@ int main(void)
     longCareerLoad(settingsPersistent()?settingsCfgPath():NULL);
 #endif
     legendAwards=legendSavedAwards=legendReadAwards(settingsPersistent()?settingsCfgPath():NULL);
+    variantLargeAvailable=variantLargeSaved=vsUnlockRead(settingsPersistent()?settingsCfgPath():NULL);
 #ifdef WP_CYR_MAIN
     scriptCareerLoad(settingsPersistent()?settingsCfgPath():NULL);
 #endif
@@ -1032,6 +1111,13 @@ int main(void)
                     break;
                 }
 #endif
+                if((down&KEY_SELECT)&&(held&(KEY_L|KEY_R))==(KEY_L|KEY_R)){
+                    if(selectedLanguage()>=LANG_COUNT){setMsg("WORD HUNT: LATIN LANGUAGES",110);break;}
+                    if(!S.tutorDone&&!S.shelvesCleared){setMsg("FINISH TRAINING TO UNLOCK",110);break;}
+                    variantLargeAvailable|=S.shelvesCleared>=5||(legendAwards&(1u<<3))!=0;
+                    if(!variantEnter(VS_SMALL,seedCounter))setMsg("WORD HUNT UNAVAILABLE",110);
+                    break;
+                }
                 if ((down & KEY_X) && (held & (KEY_L|KEY_R)) == (KEY_L|KEY_R) &&
                     (S.tutorDone || S.shelvesCleared>0)) {
                     legendStart(&legendShelf,0,seedCounter);G.state=ST_LEGEND;gfxFadeIn();break;
@@ -1083,6 +1169,23 @@ int main(void)
                     } else if (!legendShelf.won) gfxInvalidWord();
                 }
                 if ((down&KEY_TOUCH)&&t.px>=204&&t.py>=131&&t.py<160) legendClear(&legendShelf);
+                break;
+            }
+            case ST_VARIANT: {
+                if(down&KEY_START){G.state=ST_TITLE;gfxFadeIn();break;}
+                if(down&(KEY_L|KEY_R)){
+                    unsigned size=(variantShelf.size+((down&KEY_R)?1:VS_SIZE_COUNT-1))%VS_SIZE_COUNT;
+                    if(size==VS_LARGE&&!variantLargeAvailable){musicSfx(SFX_INVALID,0);break;}
+                    (void)variantEnter(size,seedCounter);break;
+                }
+                if(down&KEY_X){vsDeal(&variantShelf,variantShelf.target);break;}
+                if(down&KEY_Y)vsClear(&variantShelf);
+                if(down&KEY_B)vsBack(&variantShelf);
+                if(held&KEY_TOUCH){int cell=vsHit(&variantShelf,t.px,t.py);if(cell>=0)vsAdd(&variantShelf,(unsigned)cell);}
+                if((down&KEY_A)||((down&KEY_TOUCH)&&t.px>=206&&t.py>=94&&t.py<126))
+                    variantAction();
+                else if((down&KEY_TOUCH)&&t.px>=206&&t.py>=131&&t.py<160)
+                    vsClear(&variantShelf);
                 break;
             }
             case ST_GUIDE: {     // eight pages: LEFT/RIGHT or L/R or the buttons or a page dot flip them; B, START or BACK leaves
