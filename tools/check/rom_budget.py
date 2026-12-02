@@ -22,6 +22,7 @@ PREVIEW_CODES = ('ru', 'uk')
 NATIVE_CODES = ('zh-Hans','zh-Hant','ja','ko','hi','id','tr','el')
 ROM_LIMIT = 18 * 1024 * 1024
 EXPANDED_ROM_LIMIT = 32 * 1024 * 1024
+NATIVE_GROWTH_ROM_LIMIT = 256 * 1024 * 1024  # separate streamed-dictionary candidate
 MIN_RESERVE = 64 * 1024
 ITCM_BASE, ITCM_LIMIT = 0x01000000, 0x01008000
 DTCM_BASE, DTCM_LIMIT = 0x02ff0000, 0x02ff4000
@@ -199,12 +200,12 @@ def evaluate(symbols, rom_bytes, mode, retail_packs, preview_packs=None,
         missing.append('__sbss_end (or __sbss_end__)')
     if missing:
         raise BudgetInputError('missing linker budget symbols: ' + ', '.join(missing))
-    if mode not in ('retail', 'preview','expanded') or not retail_packs or (mode in ('preview','expanded') and not preview_packs):
+    if mode not in ('retail', 'preview','expanded','native-growth') or not retail_packs or (mode in ('preview','expanded','native-growth') and not preview_packs):
         raise BudgetInputError('budget requires the selected mode and its complete resource pack list')
-    if mode=='expanded' and (not native_packs or {p['language'] for p in native_packs}!=set(NATIVE_CODES)):
+    if mode in ('expanded','native-growth') and (not native_packs or {p['language'] for p in native_packs}!=set(NATIVE_CODES)):
         raise BudgetInputError('expanded budget requires all eight native resource packs')
     violations = []
-    rom_limit=EXPANDED_ROM_LIMIT if mode=='expanded' else ROM_LIMIT
+    rom_limit=(NATIVE_GROWTH_ROM_LIMIT if mode=='native-growth' else EXPANDED_ROM_LIMIT if mode=='expanded' else ROM_LIMIT)
     if not 512 <= rom_bytes <= rom_limit:
         violations.append(f'ROM has {rom_bytes} bytes; required range is 512..{rom_limit} bytes')
     heap_start, heap_end = symbols['__end__'], symbols['__eheap_end']
@@ -220,7 +221,7 @@ def evaluate(symbols, rom_bytes, mode, retail_packs, preview_packs=None,
     largest_retail = max(retail_packs, key=lambda pack: pack['allocation_bytes'])
     active = [('retail', largest_retail)]
     largest_preview = None
-    if mode in ('preview','expanded'):
+    if mode in ('preview','expanded','native-growth'):
         largest_preview = max(preview_packs, key=lambda pack: pack['allocation_bytes'])
         active.append(('preview', largest_preview))
     largest_native=max(native_packs,key=lambda pack:pack['allocation_bytes']) if native_packs else None
@@ -268,7 +269,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--rom', required=True, type=Path)
     parser.add_argument('--elf', required=True, type=Path)
-    parser.add_argument('--mode', required=True, choices=('retail', 'preview','expanded'))
+    parser.add_argument('--mode', required=True, choices=('retail', 'preview','expanded','native-growth'))
     parser.add_argument('--retail-root', type=Path, default=ROOT / 'data' / 'lang')
     parser.add_argument('--preview-root', type=Path)
     parser.add_argument('--native-root',type=Path)
@@ -280,13 +281,13 @@ def main(argv=None):
     try:
         if not args.rom.is_file():
             raise BudgetInputError(f'missing ROM: {args.rom}')
-        if args.mode in ('preview','expanded') and args.preview_root is None:
+        if args.mode in ('preview','expanded','native-growth') and args.preview_root is None:
             raise BudgetInputError('--preview-root is required for the preview ROM budget')
-        if args.mode=='expanded' and (args.native_root is None or args.native_count!=8):
+        if args.mode in ('expanded','native-growth') and (args.native_root is None or args.native_count!=8):
             raise BudgetInputError('--native-root with all eight packs is required for the expanded ROM budget')
         report = evaluate(read_symbols(args.elf, args.nm), args.rom.stat().st_size,
                           args.mode, scan_packs(args.retail_root, 'retail'),
-                          scan_packs(args.preview_root, 'preview') if args.mode in ('preview','expanded') else None,
+                          scan_packs(args.preview_root, 'preview') if args.mode in ('preview','expanded','native-growth') else None,
                           args.forbid_float_printf,
                           scan_native_packs(args.native_root,args.native_count) if args.native_root else None)
         code = 0 if report['status'] == 'pass' else 1
