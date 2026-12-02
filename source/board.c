@@ -1128,6 +1128,7 @@ int boardSubmit(Game *g)
             cl->flash = 8;
         }
     }
+    memset(g->lastWord, 0, sizeof g->lastWord);
     memcpy(g->lastWord, w, (size_t)len + 1);
     g->lastWordLen = len;
     g->lastWordScore = gained;
