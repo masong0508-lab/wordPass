@@ -72,9 +72,11 @@ def rom_file_range(rom, path):
     raise KeyError(path)
 
 
-def make_card(path, files, total_mb=64):
-    """A fresh FAT16 card image holding `files` [(name, bytes)] in its root directory."""
-    return fatimg.create(path, files, total_mb=total_mb)
+def make_card(path, files, total_mb=None):
+    """FAT16 card holding the ROM and ample room for game saves."""
+    files=list(files)
+    total_mb,spc=fatimg.card_geometry(files,total_mb)
+    return fatimg.create(path,files,total_mb=total_mb,spc=spc)
 
 
 def read_cfg(path, name='wordPass.cfg'):
