@@ -56,6 +56,7 @@ bool vsPlant(VsGame *s,unsigned n){
     uint8_t route[VS_CELLS];
     s->targetTiles=n;s->len=0;s->waiting=s->matched=s->rejected=false;
     s->dragActive=s->cursorActive=false;
+    s->hintUses=0;s->hintShown=false;
     unsigned flags=vsRandom(s)>>29;
     for(unsigned i=0;i<s->cells;i++){
         unsigned c,r;
@@ -78,6 +79,7 @@ bool vsPlant(VsGame *s,unsigned n){
 }
 bool vsDeal(VsGame *s,const char *target){
     uint8_t keys[VS_CELLS];unsigned n=tokenize(s,target,keys);if(!n)return false;
+    unsigned hints=(!s->matched&&s->targetTiles&&!strcmp(s->target,target))?s->hintUses:0;
     memmove(s->target,target,strlen(target)+1);
     unsigned weight=0;for(unsigned i=0;i<26;i++)weight+=s->rules.weight[i];
     for(unsigned i=0;i<s->cells;i++){
@@ -86,6 +88,7 @@ bool vsDeal(VsGame *s,const char *target){
         s->tile[i]=(uint8_t)ch;
     }
     if(!vsPlant(s,n))return false;
+    s->hintUses=(uint8_t)hints;
     for(unsigned i=0;i<n;i++)s->tile[s->solution[i]]=keys[i];
     return true;
 }
@@ -111,10 +114,10 @@ bool vsAdd(VsGame *s,unsigned cell){
     int old=vsOrder(s,cell);
     if(old>=0){if((unsigned)old+1==s->len)return false;s->len=(unsigned)old+1;}
     else{if(s->len>=s->cells||(s->len&&!vsAdjacent(s,s->chain[s->len-1],cell)))return false;s->chain[s->len++]=(uint8_t)cell;}
-    s->rejected=false;s->epoch++;return true;
+    s->hintShown=false;s->rejected=false;s->epoch++;return true;
 }
-bool vsBack(VsGame *s){if(s->waiting||!s->len)return false;s->len--;s->rejected=false;s->epoch++;return true;}
-void vsClear(VsGame *s){if(!s->waiting&&(s->len||s->rejected)){s->len=0;s->rejected=false;s->epoch++;}}
+bool vsBack(VsGame *s){if(s->waiting||!s->len)return false;s->len--;s->hintShown=false;s->rejected=false;s->epoch++;return true;}
+void vsClear(VsGame *s){if(!s->waiting&&(s->len||s->rejected||s->hintShown)){s->len=0;s->rejected=s->hintShown=false;s->epoch++;}}
 unsigned vsSpell(const VsGame *s,char out[VS_SPELL_BUF]){
     unsigned n=0;out[0]=0;
     if(s->len>s->cells||s->cells>VS_CELLS)return 0;
@@ -136,14 +139,42 @@ int vsSubmit(VsGame *s,VsAccept accept,void *context){
     if(!accept(word,n,context))goto reject;
     unsigned mult=n<=4?1:n<=6?2:n<=8?3:4;
     s->matched=!strcmp(word,s->target);
-    s->points=base*mult*10+(s->matched?500+20*n:0);
+    s->points=base*mult*10+(s->matched?vsTargetBonus(s,n):0);
     s->score=s->score>999999999u-s->points?999999999u:s->score+s->points;
-    memcpy(s->last,word,n+1);s->len=0;s->waiting=true;s->rejected=false;
+    memcpy(s->last,word,n+1);s->len=0;s->waiting=true;s->rejected=s->hintShown=false;
     if(s->matched&&s->goals<9999)s->goals++;
     s->epoch++;return s->matched?VS_TARGET:VS_SCORED;
 reject:
     if(!s->rejected){s->rejected=true;s->epoch++;}
     return VS_REJECTED;
+}
+// A hint aligns the selection to the known valid route. The player must
+// still select the revealed tile. Repeat requests for a visible hint are free.
+bool vsHint(VsGame *s){
+    if(!s||s->waiting||!s->targetTiles||s->targetTiles>s->cells||
+       s->cells>VS_CELLS||s->len>s->cells)return false;
+    unsigned prefix=0;
+    while(prefix<s->len&&prefix<s->targetTiles&&s->chain[prefix]==s->solution[prefix])prefix++;
+    if(prefix==s->targetTiles)return false;
+    unsigned cell=s->solution[prefix];
+    if(cell>=s->cells||(prefix&&!vsAdjacent(s,s->solution[prefix-1],cell)))return false;
+    if(s->hintShown&&s->hintCell==cell&&prefix==s->len)return true;
+    if(s->hintUses>=VS_HINT_MAX)return false;
+    s->len=prefix;s->hintCell=(uint8_t)cell;s->hintShown=true;s->hintUses++;
+    s->rejected=false;s->dragActive=false;s->epoch++;return true;
+}
+unsigned vsTargetBonus(const VsGame *s,unsigned letters){
+    unsigned hints=s->hintUses>VS_HINT_MAX?VS_HINT_MAX:s->hintUses;
+    return (500+20*letters)*(4-hints)/4;
+}
+unsigned vsGoalLimit(const VsGame *s,bool native){
+    unsigned size=s->size<VS_SIZE_COUNT?s->size:VS_SMALL;
+    unsigned level=s->goals>8?8:s->goals;
+    static const unsigned latinStart[]={8,20,40},latinStep[]={3,4,4},latinMax[]={25,56,64};
+    static const unsigned nativeStart[]={4,6,12},nativeStep[]={1,2,2},nativeMax[]={8,14,20};
+    unsigned cap=native?nativeMax[size]:latinMax[size];
+    unsigned n=native?nativeStart[size]+level*nativeStep[size]:latinStart[size]+level*latinStep[size];
+    return n<cap?n:cap;
 }
 static bool markerPath(const char *cfg,char out[128],bool temp){
     if(!cfg||!*cfg)return false;
