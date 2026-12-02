@@ -112,7 +112,7 @@ export DEPSDIR := $(CURDIR)/$(BUILD)
 
 CFILES   := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 ifneq ($(WP_21_MAIN),1)
-CFILES := $(filter-out native_hunt.c,$(CFILES))
+CFILES := $(filter-out native_hunt.c cyr_hunt.c,$(CFILES))
 endif
 ifneq ($(WP_LONG_CLASSIC),1)
 CFILES := $(filter-out long_career.c,$(CFILES))
