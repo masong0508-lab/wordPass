@@ -72,6 +72,7 @@ int main(int argc,char **argv)
             char word[21];decode(s+off,len,word);off+=widths[len];
             assert(!dictLookup(word,len));
             assert(dictExtraLookup(word,len)==2);
+            if(i==0||i%997u==0){char picked[21];assert(dictExtraSampleWord(len,i,picked)&&!strcmp(word,picked));}
             if (!sample[0] && len>=3 && len<=8 && !strchr(word,'q'))strcpy(sample,word);
             count++;
         }
