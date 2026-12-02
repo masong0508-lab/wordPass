@@ -18,6 +18,9 @@ bool cjkAvailable(int locale);
 bool cjkEnter(int locale,u32 seed,int dailyDate,bool training,int difficulty,const char *cfg);
 extern int cjkDailyRanked; // 0 practice, 1 ranked attempt, 2 result recorded
 void cjkLeave(void);
+#ifdef WP_NATIVE_HUNT
+bool cjkHuntEnter(int locale,unsigned size,u32 seed,bool left,const char *cfg);
+#endif
 bool cjkInput(u32 down,u32 held,u32 up,const touchPosition *t);
 void cjkDraw(u16 *target,bool upper,int y0,int y1);
 extern unsigned cjkEpoch;
