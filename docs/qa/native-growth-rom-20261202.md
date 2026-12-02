@@ -46,3 +46,62 @@ files and duplicate keys with recomputed checksums. These are added tests,
 not a report of passing CI. The actual new dictionary counts, ROM size,
 build completion and emulator compatibility remain unverified. The 200k
 goal is not counted as met merely because the new capacity is available.
+
+
+## Follow-up: source breadth and bounded seek optimization
+
+The previously added Greek/Turkish spelling-and-corpus candidate importer is
+now enabled in the enlarged ROM workflow, together with its Hunspell runtime
+dependency. Hindi is also supported from the pinned LibreOffice dictionary
+and corpus below. Staging rechecks every selected supplemental spelling
+against the pinned source files and real spell checker, then preserves the
+source data and exact license notices with the candidate artifact. Missing
+definitions remain explicit rather than invented. Upstream redistribution
+conditions must be reviewed before promoting these candidates to a release.
+
+Additional source survey (preliminary exact intersection, before Hindi
+orthographic-unit segmentation, glyph availability, Hunspell filtering and
+deduplication against the base):
+
+| Language | Exact dictionary entries also in corpus >=2 times |
+| --- | ---: |
+| Indonesian (2–20 ASCII lowercase letters) | 14,450 |
+| Hindi (NFC Devanagari-script spelling shape) | 7,170 |
+
+Dictionary source: LibreOffice/dictionaries commit
+`79195b017e6d70151337856c59e7d13d311d6630`.
+Hindi dictionary blob `146545b06232a3fbd241f5709e999e29062bfa47`,
+affix blob `6fca3ed326ab982de207ae120efc1659fc90d093`, original
+copyright notice `01562e9396ffce32d698101ec1b0445ee84675a9`,
+GPL text `5b6e7c66c276e7610d4a73c70ec1a1f7c1003259` and README
+`ed3cdb260452cbbdfa5425da4626b3b036f0ed3f` are pinned.
+Indonesian dictionary blob `b7dbe8e70d11262536d56d710a9072b6e186084a`;
+its affix file has an LGPL-3.0-only SPDX notice, but the full upstream
+dictionary redistribution terms still require review, so it is not enabled.
+Corpus commit `525f9b560de45753a5ea01069454e72e9aa541c6`:
+Hindi `6036afb5137ab3caa4053418f8ad1f234a1bdcd6`, Indonesian
+`fc21153809ee462b073effc0708e9ac76737055f`. The survey is not an
+increase to playable-word totals.
+
+The streamed reader retains a fixed sparse index of at most 64 boundaries
+(2,560 bytes of key storage), validates records in batches, and caches
+recently validated glyph IDs during opening. It keeps full checksum,
+ordering, padding, and base-duplicate checks. At the 250,000-record
+per-supplement limit, the searched interval is at most 3,907 records
+instead of 250,000, so a cold binary lookup needs at most 12 disk seeks
+rather than 18; exact fence hits require zero seeks.
+
+Local isolated GCC C11 regression used exact Git blobs
+`f95fe5dad307f9f63531dfb9affcd4c78a19b9c5` (cjk_stream.c) and
+`2756f2266c7361b0ad87a2123862e5c4e797364e` (cjk_stream.h), a stub
+base-lexicon interface and synthetic CJX1/CJX2 files. It passed
+1,100,386 exact lookups across sizes 1, 63, 64, 65, 100,000, 200,000 and
+250,000 in both formats, repeated cache hits, sampled absent keys and
+definitions, bad-base rejection, duplicate/padding/checksum rejection.
+A host fseek wrapper measured a maximum of 12 seeks. Host reader state
+was 2,976 bytes (not an ARM9 memory measurement). The repository regression
+now checks all sparse boundaries and reset behavior as well.
+
+The isolated test does not validate the real base loader, emulator,
+physical hardware speed, or generated vocabulary totals. The larger
+candidate ROM, source intake jobs and complete CI remain unverified.
