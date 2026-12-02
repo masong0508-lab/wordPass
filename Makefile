@@ -44,6 +44,12 @@ CFLAGS   := -g -Wall -Wextra -Wshadow -O2 -ffunction-sections -fdata-sections\
 # The regular ROM keeps its 11-language picker and settings format.
 # The integrated development candidate must use the real, validated source
 # packs. Never silently promote the small engineering fixture vocabulary.
+ifneq ($(strip $(NATIVE_GROWTH_DIR)),)
+ifneq ($(WP_21_MAIN),1)
+$(error NATIVE_GROWTH_DIR requires WP_21_MAIN=1)
+endif
+CFLAGS += -DWP_NATIVE_GROWTH -DWP_NATIVE_LONG_WORDS
+endif
 ifeq ($(WP_21_MAIN),1)
 override WP_20_MAIN := 1
 CFLAGS += -DWP_21_MAIN
@@ -111,6 +117,9 @@ endif
 ifeq ($(WP_CJK_MAIN),1)
 export VPATH := $(VPATH) $(CURDIR)/experiments/cjk/source
 CFILES += cjk_core.c cjk_pack.c cjk_text.c cjk_integrated.c
+ifneq ($(strip $(NATIVE_GROWTH_DIR)),)
+CFILES += cjk_stream.c
+endif
 endif
 # The standard 11-language ROM must not compile or link any experimental
 # Russian/Ukrainian WPD4 gameplay, dictionary, ledger or Daily modules.
@@ -165,7 +174,11 @@ $(BUILD):
 	    work=$$(mktemp -d "$(NITRO)/.cjk.XXXXXX"); \
 	    trap 'rm -rf "$$work"' EXIT; \
 	    mkdir "$$work/cjk"; \
-	    for pack in $(CJK_PACKS); do cp "$(CJK_ASSETS_DIR)/$$pack" "$$work/cjk/"; done; \
+	    for pack in $(CJK_PACKS); do cp "$(CJK_ASSETS_DIR)/$pack" "$work/cjk/"; done; \
+	    if [ -n "$(strip $(NATIVE_GROWTH_DIR))" ]; then \
+	        python3 experiments/cjk/stage_native_growth.py --base "$(CJK_ASSETS_DIR)" --out "$(NATIVE_GROWTH_DIR)" --verify-only; \
+	        for pack in "$(NATIVE_GROWTH_DIR)"/*.cjx; do if [ -f "$pack" ]; then cp "$pack" "$work/cjk/"; fi; done; \
+	    fi; \
 	    rm -rf "$(NITRO)/cjk"; \
 	    mv "$$work/cjk" "$(NITRO)/cjk"; \
 	elif [ -n "$(strip $(NITRO))" ]; then \
