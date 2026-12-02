@@ -352,6 +352,29 @@ int main(void)
         if (i == 0 && b) {
             dict_bin = b; dictInit();
             CHECK("English dictionary still answers", dictLookup("book", 4) == 1 && dictLookup("zax", 3) == 2 && dictLookup("xxx", 3) == 0);
+            const char *longWord = "pneumonoultramicroscopicsilicovolcanoconiosis";
+            CHECK("45-letter English headword recognized as rare",
+                  strlen(longWord) == 45 && dictLookup(longWord, 45) == 2);
+            CHECK("long-word lookup is case insensitive",
+                  dictLookup("PNEUMONOULTRAMICROSCOPICSILICOVOLCANOCONIOSIS", 45) == 2);
+            CHECK("other verified long headwords recognized",
+                  dictLookup("antidisestablishmentarianism", 28) == 2 &&
+                  dictLookup("floccinaucinihilipilification", 29) == 2);
+            CHECK("long-word recognition rejects misspellings, prefixes and punctuation",
+                  !dictLookup("pneumonoultramicroscopicsilicovolcanoconiosix", 45) &&
+                  !dictLookup(longWord, 44) &&
+                  !dictLookup("pneumonoultramicroscopicsilicovolcanoconiosi!", 45));
+            char oversized[66];
+            memset(oversized, 'a', sizeof oversized - 1);
+            oversized[65] = 0;
+            CHECK("long-word upper bound does not recognize arbitrary strings",
+                  !dictLookup(oversized, 64) && !dictLookup(oversized, 65));
+            CHECK("extended recognition is disabled for externally loaded dictionaries",
+                  dictSet(b, n) && !dictLookup(longWord, 45));
+            CHECK("English restoration enables extended recognition",
+                  dictSet(dict_bin, IMAGE_TRUSTED) && dictLookup(longWord, 45) == 2);
+            CHECK("extended words never enter the base automatic prefix search",
+                  !dictHasPrefix(longWord, 21, 21, 45));
         }
         if (i == 1 && b) {
             pools_bin = b; poolsInit();
