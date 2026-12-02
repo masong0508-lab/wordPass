@@ -1,0 +1,42 @@
+#ifndef WORDPASS_SHELF_VARIANT_H
+#define WORDPASS_SHELF_VARIANT_H
+#include <stdbool.h>
+#include <stdint.h>
+enum { VS_SMALL,VS_STANDARD,VS_LARGE,VS_SIZE_COUNT };
+enum { VS_CELLS=100,VS_WORD_MAX=64,VS_SPELL_BUF=2*VS_CELLS+1,VS_UNLOCK_GOALS=3 };
+enum { VS_REJECTED,VS_SCORED,VS_TARGET };
+typedef struct {
+    uint8_t weight[26],value[26];
+    bool qu;
+} VsRules;
+typedef struct {
+    unsigned x,y,dx,dy,w,h,odd;
+} VsLayout;
+typedef struct {
+    uint8_t tile[VS_CELLS],chain[VS_CELLS],solution[VS_CELLS];
+    char target[VS_WORD_MAX+1],last[VS_WORD_MAX+1];
+    VsRules rules;
+    uint32_t rng,score,points;
+    unsigned size,cols,rows,cells,len,targetTiles,goals,epoch;
+    bool waiting,matched,rejected;
+} VsGame;
+typedef bool (*VsAccept)(const char *word,unsigned len,void *context);
+extern VsGame variantShelf;
+extern bool variantLargeAvailable,variantLargeSaved;
+unsigned vsCapacity(unsigned size);
+VsLayout vsLayout(unsigned size);
+const char *vsName(unsigned size);
+bool vsBegin(VsGame *s,unsigned size,uint32_t seed,const VsRules *rules);
+unsigned vsFit(const VsGame *s,const char *word);
+bool vsDeal(VsGame *s,const char *target);
+bool vsAdjacent(const VsGame *s,unsigned a,unsigned b);
+int vsHit(const VsGame *s,int x,int y);
+int vsOrder(const VsGame *s,unsigned cell);
+bool vsAdd(VsGame *s,unsigned cell);
+bool vsBack(VsGame *s);
+void vsClear(VsGame *s);
+unsigned vsSpell(const VsGame *s,char out[VS_SPELL_BUF]);
+int vsSubmit(VsGame *s,VsAccept accept,void *context);
+bool vsUnlockRead(const char *cfg);
+bool vsUnlockWrite(const char *cfg);
+#endif
