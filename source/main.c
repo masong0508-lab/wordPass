@@ -1018,6 +1018,15 @@ static bool variantPick(void)
 }
 static bool variantEnter(unsigned size,uint32_t seed)
 {
+#ifdef WP_NATIVE_HUNT
+    if(selectedLanguage()>=LANG_ZH_HANS&&selectedLanguage()<LANG_PICK_COUNT){
+        int locale=selectedLanguage()-LANG_ZH_HANS;
+        (void)langLoad(LANG_EN);
+        gfxLoading(cjkLocaleName(locale));
+        if(!cjkHuntEnter(locale,size,seed,S.hand==HAND_LEFT,settingsPersistent()?settingsCfgPath():NULL))return false;
+        G.chainLen=0;G.state=ST_NATIVE_HUNT;G.msg[0]=0;G.msgTimer=0;gfxFadeIn();musicMenu();return true;
+    }
+#endif
     if(selectedLanguage()>=LANG_COUNT)return false;
     const LangTables *t=langTables();VsRules rules;
     memcpy(rules.weight,t->weight,26);memcpy(rules.value,t->value,26);rules.qu=t->qu!=0;
@@ -1117,9 +1126,19 @@ int main(void)
                 }
 #endif
                 if((down&KEY_SELECT)&&(held&(KEY_L|KEY_R))==(KEY_L|KEY_R)){
-                    if(selectedLanguage()>=LANG_COUNT){setMsg("WORD HUNT: LATIN LANGUAGES",110);break;}
-                    if(!S.tutorDone&&!S.shelvesCleared){setMsg("FINISH TRAINING TO UNLOCK",110);break;}
-                    variantLargeAvailable|=S.shelvesCleared>=5||(legendAwards&(1u<<3))!=0;
+                    bool unlocked=S.tutorDone||S.shelvesCleared;
+                    unsigned cleared=S.shelvesCleared;
+#ifdef WP_NATIVE_HUNT
+                    int selected=selectedLanguage();
+                    if(selected>=LANG_ZH_HANS&&selected<LANG_PICK_COUNT){
+                        unsigned nativeCleared=scriptCareer[selected-LANG_COUNT].cleared;
+                        unlocked|=nativeCleared>0;
+                        if(nativeCleared>=5)cleared=5;
+                    }else
+#endif
+                    if(selectedLanguage()>=LANG_COUNT){setMsg("WORD HUNT UNAVAILABLE HERE",110);break;}
+                    if(!unlocked){setMsg("FINISH TRAINING TO UNLOCK",110);break;}
+                    variantLargeAvailable|=cleared>=5||(legendAwards&(1u<<3))!=0;
                     if(!variantEnter(VS_SMALL,seedCounter))setMsg("WORD HUNT UNAVAILABLE",110);
                     break;
                 }
@@ -1602,6 +1621,9 @@ int main(void)
 #endif
 #ifdef WP_CJK_MAIN
             case ST_CJK_PLAY:
+#ifdef WP_NATIVE_HUNT
+            case ST_NATIVE_HUNT:
+#endif
                 if(!cjkInput(down,held,keysUp(),&t)){
                     cjkLeave();G.state=ST_TITLE;musicMenu();
                 }
