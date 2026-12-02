@@ -23,6 +23,15 @@ static Table dict, variants;
 static int longLanguage = -1;
 #include "long_words.h"
 
+// Expose one candidate at a time to the bounded long-word dead-shelf
+// check, without allocating a second table or mixing language identities.
+const char *dictLongEntry(unsigned index)
+{
+    if(index>=sizeof longWords/sizeof *longWords)return NULL;
+    return longWords[index].language==longLanguage?longWords[index].word:"";
+}
+
+
 // Recognition only: leave the historical WPD3, board and save limits intact.
 #define LONG_MAX 64
 static int longLookup(const char *word, int len)
