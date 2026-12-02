@@ -3,7 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 enum { VS_SMALL,VS_STANDARD,VS_LARGE,VS_SIZE_COUNT };
-enum { VS_CELLS=100,VS_WORD_MAX=64,VS_SPELL_BUF=2*VS_CELLS+1,VS_UNLOCK_GOALS=3 };
+enum { VS_CELLS=100,VS_WORD_MAX=64,VS_SPELL_BUF=2*VS_CELLS+1,VS_UNLOCK_GOALS=3, VS_HINT_MAX=3 };
 enum { VS_REJECTED,VS_SCORED,VS_TARGET };
 typedef struct {
     uint8_t weight[26],value[26];
@@ -23,6 +23,8 @@ typedef struct {
     int16_t touchX,touchY;
     uint8_t cursor;
     bool dragActive,cursorActive;
+    uint8_t hintUses,hintCell;
+    bool hintShown;
 } VsGame;
 typedef bool (*VsAccept)(const char *word,unsigned len,void *context);
 extern VsGame variantShelf;
@@ -48,6 +50,10 @@ bool vsTouch(VsGame *s,bool down,bool held,int x,int y,bool left);
 bool vsCursorMove(VsGame *s,int dc,int dr);
 bool vsCursorSelect(VsGame *s);
 void vsMarks(const VsGame *s,uint8_t out[VS_CELLS]);
+// Explicit help reveals the next planted route tile; it never selects it.
+bool vsHint(VsGame *s);
+unsigned vsTargetBonus(const VsGame *s,unsigned letters);
+unsigned vsGoalLimit(const VsGame *s,bool native);
 int vsOrder(const VsGame *s,unsigned cell);
 bool vsAdd(VsGame *s,unsigned cell);
 bool vsBack(VsGame *s);
