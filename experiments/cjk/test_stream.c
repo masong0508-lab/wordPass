@@ -9,6 +9,7 @@ int main(int argc,char **argv){
     path(file,argv[1],"base.bin");assert(cjPackOpen(&base,file,5,1));uint32_t sig=stamp(file);
     path(file,argv[1],"extra.cjx");assert(cjStreamOpen(&stream,file,&base,sig,5));assert(stream.count==100000);
     const char *r,*m;
+    assert(stream.fenceStep==(100000+63)/64&&stream.fenceCount==63);
     for(unsigned i=0;i<100000;i++){
         uint16_t key[4];unsigned v=i;
         for(int j=3;j>=0;j--){key[j]=(uint16_t)('a'+v%26);v/=26;}
@@ -40,6 +41,20 @@ int main(int argc,char **argv){
     }
     path(file,argv[1],"long-capacity.cjx");
     assert(cjStreamOpen(&stream,file,&base,sig,5)&&stream.count==200000);
+    assert(stream.fenceStep==3125&&stream.fenceCount==63);
+    // All sparse boundaries and their neighbors must resolve to the original
+    // ordinals. Exact fences require no file seek, even with a cold query cache.
+    for(unsigned block=1;block<=stream.fenceCount;block++){
+        unsigned id=block*stream.fenceStep;
+        for(int delta=-1;delta<=1;delta++){
+            unsigned ordinal=(unsigned)((int)id+delta),v=ordinal;
+            for(int j=3;j>=0;j--){key20[j]=(uint16_t)('a'+v%26);v/=26;}
+            for(unsigned j=4;j<20;j++)key20[j]=122;
+            stream.queryValid=false;long position=ftell(stream.file);
+            assert(position>=0&&cjStreamFind(&stream,key20,20)==(int)ordinal);
+            if(delta==0)assert(ftell(stream.file)==position);
+        }
+    }
     const unsigned ids[]={0,65535,65536,131071,199999};
     for(unsigned i=0;i<sizeof ids/sizeof *ids;i++){
         unsigned v=ids[i];
@@ -54,7 +69,7 @@ int main(int argc,char **argv){
 #else
     assert(!cjStreamOpen(&stream,file,&base,sig,5)&&!stream.file);
 #endif
-    cjStreamClose(&stream);cjPackClose(&base);
+    cjStreamClose(&stream);assert(!stream.fenceCount&&!stream.fenceStep&&!stream.queryValid);cjPackClose(&base);
     printf("CJX1 QA OK: 100000 exact disk lookups, >65535 indices, text and corruption checks; %zu-byte reader state (host ABI, excludes stdio)\n",sizeof stream);
     return 0;
 }
