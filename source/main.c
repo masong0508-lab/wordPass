@@ -1,6 +1,7 @@
 // wordPass: Bookworm chaining on a hex grid, a hidden pass behind the board,
 // and fire that punishes lazy words and careless peeling.
 #include "game.h"
+#include "legendary.h"
 #include "script_preview.h"
 #ifdef WP_CJK_MAIN
 #include "cjk_integrated.h"
@@ -962,6 +963,7 @@ static int trainingCardQueued;
 int main(void)
 {
     settingsInit();
+    legendAwards=legendSavedAwards=legendReadAwards(settingsPersistent()?settingsCfgPath():NULL);
 #ifdef WP_CYR_MAIN
     scriptCareerLoad(settingsPersistent()?settingsCfgPath():NULL);
 #endif
@@ -1017,6 +1019,10 @@ int main(void)
                     break;
                 }
 #endif
+                if ((down & KEY_X) && (held & (KEY_L|KEY_R)) == (KEY_L|KEY_R) &&
+                    (S.tutorDone || S.shelvesCleared>0)) {
+                    legendStart(&legendShelf,0,seedCounter);G.state=ST_LEGEND;gfxFadeIn();break;
+                }
                 if (seedCounter % 60 == 0) refreshClock();   // midnight passes under an idle title
                 if (down & KEY_TOUCH) {
                     // only the drawn buttons do anything; a stray tap elsewhere is ignored
@@ -1037,6 +1043,34 @@ int main(void)
                 else if (down & KEY_X) { G.state = ST_STATS; musicSfx(SFX_MENU, 0); }
                 else if (down & KEY_B) openGuide(ST_TITLE);
                 break;
+            case ST_LEGEND: {
+                if (down & KEY_START) { G.state=ST_TITLE;gfxFadeIn();break; }
+                if (down & (KEY_L|KEY_R)) {
+                    unsigned k=(legendShelf.challenge+((down&KEY_R)?1:LEG_COUNT-1))%LEG_COUNT;
+                    legendStart(&legendShelf,k,seedCounter);break;
+                }
+                if (down & KEY_Y) legendClear(&legendShelf);
+                if (down & KEY_B) legendBack(&legendShelf);
+                if (held & KEY_TOUCH) {
+                    int x=(int)t.px-10,c=x>=0?x/27:-1;
+                    if(c>=0&&c<LEG_COLS) {
+                        int y=(int)t.py-9-(c&1)*5;
+                        int r=y>=0?y/22:-1;
+                        if(r>=0&&r<LEG_ROWS&&x%27<24&&y%22<19)
+                            legendAdd(&legendShelf,(unsigned)(c*LEG_ROWS+r));
+                    }
+                }
+                if ((down&KEY_A)||((down&KEY_TOUCH)&&t.px>=204&&t.py>=94&&t.py<126)) {
+                    if (legendSubmit(&legendShelf)) {
+                        unsigned bit=1u<<legendShelf.challenge;legendAwards|=bit;
+                        if (settingsPersistent()&&legendWriteAward(settingsCfgPath(),legendShelf.challenge))
+                            legendSavedAwards|=bit;
+                        gfxFlash();
+                    } else if (!legendShelf.won) gfxInvalidWord();
+                }
+                if ((down&KEY_TOUCH)&&t.px>=204&&t.py>=131&&t.py<160) legendClear(&legendShelf);
+                break;
+            }
             case ST_GUIDE: {     // eight pages: LEFT/RIGHT or L/R or the buttons or a page dot flip them; B, START or BACK leaves
                 int hit = (down & KEY_TOUCH) ? gfxGuideHit(t.px, t.py) : GH_NONE, dir = 0;
                 if (down & (KEY_TOUCH | KEY_A | KEY_B | KEY_X | KEY_Y | KEY_START | KEY_SELECT | KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT | KEY_L | KEY_R)) gfxGuideSkip();   // any press finishes the typing (a page flip then starts the next page's)
