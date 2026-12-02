@@ -142,6 +142,55 @@ class ExpandedRomTests(unittest.TestCase):
             self.check_packs(self.manifest, 20)
 
 
+class NativeGrowthAuditTests(unittest.TestCase):
+    def setUp(self):
+        from stream_pack import encode
+        self.files={f'cjk/{i}.bin':expanded_pack(letters) for i,letters in enumerate(TILES.values())}
+        self.rows=[]
+        for i,locale in enumerate(TILES):
+            base=self.files[f'cjk/{i}.bin']
+            # Synthetic fixture only: production artifacts must come from source intake.
+            a,b=map(ord,TILES[locale])
+            raw=encode(base,[((b,a),'','fixture'),((a,b,a,b,a,b,a),'','long fixture')],i,20)
+            self.files[f'cjk/{i}.cjx']=raw
+            self.rows.append(dict(language=locale,index=i,baseline=1,base_sha256=hashlib.sha256(base).hexdigest(),
+                                  added=2,total=3,shortfall=199997,long_records=1,
+                                  supplement_bytes=len(raw),supplement_sha256=hashlib.sha256(raw).hexdigest()))
+    def check(self):
+        report=audit.audit_native_packs(self.files,21)
+        manifest={'format':'CJX2','locales':self.rows,
+                  'supplement_bytes':sum(r['supplement_bytes'] for r in self.rows),
+                  'total_records':sum(r['total'] for r in self.rows)}
+        with tempfile.TemporaryDirectory() as directory:
+            p=Path(directory)/'NATIVE-GROWTH-MANIFEST.json'
+            p.write_text(json.dumps(manifest))
+            audit.audit_native_growth(self.files,report,p)
+        return report
+    def test_all_eight_supplements_count_distinct_words(self):
+        report=self.check()
+        self.assertEqual(sum(r['words'] for r in report.values()),24)
+        self.assertTrue(all(r['long_supplement_words']==1 and r['target_shortfall']==199997 for r in report.values()))
+    def test_changed_embedded_supplement_rejected(self):
+        p='cjk/5.cjx'
+        self.files[p]=self.files[p][:-1]+b'X'
+        with self.assertRaisesRegex(ValueError,'differs from staged'):
+            self.check()
+    def test_extra_supplement_rejected(self):
+        self.files['cjk/8.cjx']=self.files['cjk/5.cjx']
+        with self.assertRaisesRegex(ValueError,'unexpected embedded'):
+            self.check()
+    def test_malformed_key_rejected_even_with_fresh_checksums(self):
+        p='cjk/5.cjx';raw=bytearray(self.files[p])
+        # Make the first record overlap the published word, with a valid payload checksum.
+        raw[20:60]=struct.pack('<20H',97,98,*([0]*18))
+        from pack_format import checksum
+        struct.pack_into('<I',raw,16,checksum(memoryview(raw)[20:]))
+        self.files[p]=bytes(raw)
+        self.rows[5]['supplement_sha256']=hashlib.sha256(raw).hexdigest()
+        with self.assertRaisesRegex(ValueError,'duplicate supplement'):
+            self.check()
+
+
 class LegacyNativeAuditTests(unittest.TestCase):
     def test_valid_legacy_and_optional_expanded_reading(self):
         self.assertEqual(audit.native(legacy_pack(), 'id')['format'], 1)
