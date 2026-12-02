@@ -991,18 +991,20 @@ static bool variantPick(void)
 {
     char previous[VS_WORD_MAX+1],chosen[VS_WORD_MAX+1]={0},sample[MAX_WORD+1];
     strcpy(previous,variantShelf.target);
-    unsigned eligible=0,minimum=variantShelf.size==VS_LARGE?26:variantShelf.size==VS_SMALL?16:21;
+    unsigned eligible=0,limit=vsGoalLimit(&variantShelf,false),minimum=variantShelf.size==VS_LARGE?26:21;
     // Prefer real extended entries that fit the chosen field. Use reservoir
     // sampling without a second dictionary allocation.
     for(unsigned i=0;;i++){
         const char *word=dictLongEntry(i);if(!word)break;
         unsigned tiles=vsFit(&variantShelf,word);
-        if(tiles<minimum||!strcmp(word,previous)||!variantAccept(word,(unsigned)strlen(word),NULL))continue;
+        if(tiles<minimum||tiles>limit||!strcmp(word,previous)||!variantAccept(word,(unsigned)strlen(word),NULL))continue;
         if((variantRandom()>>8)%++eligible==0)strcpy(chosen,word);
     }
     if(chosen[0])return vsDeal(&variantShelf,chosen);
     // Any active language also has shorter, verified base headwords.
-    for(int len=MAX_WORD;len>=3;len--){
+    unsigned baseLimit=limit>MAX_WORD?MAX_WORD:limit;
+    int wanted=(int)baseLimit-(int)((variantRandom()>>8)%3);
+    for(int len=wanted;len>=3;len--){
         for(int tries=0;tries<16;tries++){
             if(dictSampleWord(len,variantRandom()>>8,sample)&&strcmp(sample,previous)&&
                vsFit(&variantShelf,sample)&&variantAccept(sample,(unsigned)len,NULL))
@@ -1053,7 +1055,7 @@ static void variantTraceInput(VsGame *v,u32 down,u32 held,const touchPosition *t
     else if(down&KEY_DOWN)(void)vsCursorMove(v,0,1);
     else if(down&KEY_LEFT)(void)vsCursorMove(v,-1,0);
     else if(down&KEY_RIGHT)(void)vsCursorMove(v,1,0);
-    else if(down&KEY_SELECT)(void)vsCursorSelect(v);
+    else if(down&KEY_SELECT){if(v->cursorActive)(void)vsCursorSelect(v);else (void)vsHint(v);}
     else (void)vsTouch(v,(down&KEY_TOUCH)!=0,(held&KEY_TOUCH)!=0,t->px,t->py,left);
 }
 static void variantAction(void)
@@ -1238,6 +1240,7 @@ int main(void)
                     }
                     break;
                 }
+                if(tap&&t.py>=78&&t.py<93){(void)vsHint(v);break;}
                 if(down&KEY_X){vsInputCancel(v);if(!v->waiting)(void)chRedeal(&cyrHunt);break;}
                 if(down&KEY_B){vsInputCancel(v);(void)vsBack(v);}
                 else if((down&KEY_Y)||(tap&&t.py>=131&&t.py<160)){vsInputCancel(v);vsClear(v);}
@@ -1274,6 +1277,7 @@ int main(void)
                     (void)variantEnter(size,seedCounter);break;
                 }
                 VsGame *v=&variantShelf;
+                if(panelTap&&t.py>=78&&t.py<93){(void)vsHint(v);break;}
                 if(down&KEY_X){vsInputCancel(v);if(!v->waiting)(void)vsDeal(v,v->target);break;}
                 if(down&KEY_B){vsInputCancel(v);(void)vsBack(v);}
                 else if((down&KEY_Y)||(panelTap&&t.py>=131&&t.py<160)){vsInputCancel(v);vsClear(v);}
