@@ -169,7 +169,7 @@ unsigned vsTargetBonus(const VsGame *s,unsigned letters){
 }
 unsigned vsGoalLimit(const VsGame *s,bool native){
     unsigned size=s->size<VS_SIZE_COUNT?s->size:VS_SMALL;
-    unsigned level=s->goals>8?8:s->goals;
+    unsigned level=s->goals>12?12:s->goals;
     static const unsigned latinStart[]={8,20,40},latinStep[]={3,4,4},latinMax[]={25,56,64};
     static const unsigned nativeStart[]={4,6,12},nativeStep[]={1,2,2},nativeMax[]={8,14,20};
     unsigned cap=native?nativeMax[size]:latinMax[size];
