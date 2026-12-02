@@ -112,6 +112,21 @@ class BudgetTests(unittest.TestCase):
                                  [pack('nl',128*1024)],[pack('ru',100*1024)],False,native)
         self.assertEqual(too_long['status'],'fail')
 
+    def test_native_growth_rom_expands_storage_not_ram(self):
+        native=[pack(code,160*1024) for code in budget.NATIVE_CODES]
+        args=([pack('nl',128*1024)],[pack('ru',100*1024)],False,native)
+        enough=symbols(160*1024+budget.MIN_RESERVE)
+        report=budget.evaluate(enough,256*1024*1024,'native-growth',*args)
+        self.assertEqual(report['status'],'pass')
+        self.assertEqual(report['rom_limit_bytes'],256*1024*1024)
+        self.assertEqual(report['remaining_before_other_allocations_bytes'],budget.MIN_RESERVE)
+        self.assertEqual(budget.evaluate(enough,256*1024*1024+1,'native-growth',*args)['status'],'fail')
+        self.assertEqual(budget.evaluate(enough,32*1024*1024+1,'expanded',*args)['status'],'fail')
+        low=symbols(160*1024+budget.MIN_RESERVE-1)
+        self.assertEqual(budget.evaluate(low,128*1024*1024,'native-growth',*args)['status'],'fail')
+        with self.assertRaises(budget.BudgetInputError):
+            budget.evaluate(enough,128*1024*1024,'native-growth',args[0],args[1],False,native[:-1])
+
     def test_expanded_budget_requires_every_native_pack(self):
         with self.assertRaises(budget.BudgetInputError):
             budget.evaluate(symbols(),20*1024*1024,'expanded',[pack('nl',1024)],
