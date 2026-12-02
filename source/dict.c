@@ -148,6 +148,24 @@ static int tableLookup(const Table *t, const char *word, int len)
     return 0;
 }
 
+// Sample a known packed headword by length and seed. Keep all published
+// dictionary indices unchanged and validate the decoded alphabet.
+bool dictSampleWord(int len,u32 seed,char out[MAX_WORD+1])
+{
+    out[0]=0;
+    if(len<MIN_LEN||len>MAX_LEN||!dict.base[len]||!dict.count[len])return false;
+    const u8 *p=dict.base[len]+(size_t)(seed%dict.count[len])*recLen[len];
+    for(int i=0;i<len;i++){
+        unsigned at=(unsigned)(5*i)>>3,shift=(unsigned)(5*i)&7u;
+        unsigned window=(unsigned)p[at]<<8;
+        if(at+1<recLen[len])window|=p[at+1];
+        unsigned ch=(window>>(11-shift))&31u;
+        if(ch>=26){out[0]=0;return false;}
+        out[i]=(char)('a'+ch);
+    }
+    out[len]=0;return true;
+}
+
 // 0 = not a word, 1 = common, 2 = rare
 int dictLookup(const char *word, int len) {
     if (len > MAX_LEN) return longLookup(word, len);
