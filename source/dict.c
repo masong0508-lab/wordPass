@@ -20,6 +20,35 @@ static const u8 recLen[MAX_LEN + 1] = { 0, 0, 0, 4, 4, 4, 4, 5, 6, 7, 7, 8, 8, 9
 // One sorted table per file: the dictionary (WPD3) and the spelling variants (WPV1) share a layout.
 typedef struct { const u8 *base[MAX_LEN + 1]; u32 count[MAX_LEN + 1]; } Table;
 static Table dict, variants;
+static bool englishActive;
+
+// Separate exact-match recognition for exceptionally long English words.
+// Do not widen WPD3 headers, board chains, hint searches or save fields.
+// This table may accept new attested ASCII headwords through 64 letters.
+#define ENGLISH_LONG_MAX 64
+static const char *const englishLongWords[] = {
+    "antidisestablishmentarianism",
+    "floccinaucinihilipilification",
+    "pneumonoultramicroscopicsilicovolcanoconiosis",
+};
+// Headword spellings checked against Cambridge English Dictionary:
+// https://dictionary.cambridge.org/dictionary/english/antidisestablishmentarianism
+// https://dictionary.cambridge.org/dictionary/english/floccinaucinihilipilification
+// https://dictionary.cambridge.org/dictionary/english/pneumonoultramicroscopicsilicovolcanoconiosis
+static int englishLongLookup(const char *word, int len)
+{
+    if (!englishActive || !word || len <= MAX_LEN || len > ENGLISH_LONG_MAX) return 0;
+    char normalized[ENGLISH_LONG_MAX + 1];
+    for (int i = 0; i < len; i++) {
+        unsigned ch = (unsigned char)word[i] | 32u;
+        if (ch < 'a' || ch > 'z') return 0;
+        normalized[i] = (char)ch;
+    }
+    normalized[len] = 0;
+    for (size_t i = 0; i < sizeof englishLongWords / sizeof *englishLongWords; i++)
+        if (!strcmp(normalized, englishLongWords[i])) return 2; // rare tier
+    return 0;
+}
 
 // bytes = how many bytes the image really has (a loaded language file), or IMAGE_TRUSTED for the compiled-in tables.
 // An image whose magic is wrong, whose header is cut short, whose records would run past its end or that holds no
@@ -53,7 +82,7 @@ void dictInit(void)
 #ifdef WP_LATIN_GROWTH
     dictExtraClose();
 #endif
-    tableInit(&dict, dict_bin, IMAGE_TRUSTED, "WPD3");
+    englishActive = tableInit(&dict, dict_bin, IMAGE_TRUSTED, "WPD3");
     tableInit(&variants, variants_bin, IMAGE_TRUSTED, "WPV1");
 }
 
@@ -64,7 +93,9 @@ bool dictSet(const u8 *p, size_t bytes) {
 #ifdef WP_LATIN_GROWTH
     dictExtraClose();
 #endif
-    return tableInit(&dict, p, bytes, "WPD3");
+    bool ok = tableInit(&dict, p, bytes, "WPD3");
+    englishActive = ok && p == dict_bin && bytes == IMAGE_TRUSTED;
+    return ok;
 }
 
 // 5 bits per letter, big-endian, left aligned in rec bytes, tier bit clear. A letter at bit
@@ -115,7 +146,10 @@ static int tableLookup(const Table *t, const char *word, int len)
 }
 
 // 0 = not a word, 1 = common, 2 = rare
-int dictLookup(const char *word, int len) { return tableLookup(&dict, word, len); }
+int dictLookup(const char *word, int len) {
+    if (len > MAX_LEN) return englishLongLookup(word, len);
+    return tableLookup(&dict, word, len);
+}
 
 #ifdef WP_LATIN_GROWTH
 // The supplement is an optional immutable NitroFS WPD3 file. Keep the full
