@@ -55,6 +55,7 @@ bool vsPlant(VsGame *s,unsigned n){
        s->cols!=columns[s->size]||s->rows!=rows[s->size]||s->cells!=vsCapacity(s->size))return false;
     uint8_t route[VS_CELLS];
     s->targetTiles=n;s->len=0;s->waiting=s->matched=s->rejected=false;
+    s->dragActive=s->cursorActive=false;
     unsigned flags=vsRandom(s)>>29;
     for(unsigned i=0;i<s->cells;i++){
         unsigned c,r;
