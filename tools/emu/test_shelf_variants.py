@@ -28,6 +28,19 @@ def main(rom,elf,out):
         return int.from_bytes(raw(name,4),'little')
     def word(name):
         return raw(name,65).split(b'\0',1)[0].decode('ascii')
+    def probe_input():
+        size=num('size');rows=num('rows')
+        x,y,dx,dy,w,h,odd=LAYOUTS[size]
+        e.emu.input.touch_set_pos(x+w//2,y+h//2);e.run(5)
+        e.emu.input.touch_set_pos(x+w//2,y+(rows-1)*dy+h//2);e.run(5)
+        assert num('len')==rows,'fast stylus stroke skipped cells'
+        e.emu.input.touch_set_pos(x+w//2,y+h//2);e.run(5)
+        assert num('len')==1,'fast backtrack failed'
+        e.emu.input.touch_release();e.run(5)
+        e.press('Y',settle=5);assert num('len')==0
+        e.press('UP',settle=5);e.press('SELECT',settle=5)
+        assert num('len')==1,'controller selection failed'
+        e.press('B',settle=5);assert num('len')==0
     def solve():
         size=num('size');cols=num('cols');rows=num('rows')
         x,y,dx,dy,w,h,odd=LAYOUTS[size]
@@ -41,6 +54,9 @@ def main(rom,elf,out):
         e.press('A',settle=30)
         assert raw('waiting',1)==b'\x01' and raw('matched',1)==b'\x01'
         assert word('last')==target and num('score')>0
+        before=(num('score'),num('goals'),word('target'))
+        e.press('X',settle=10)
+        assert raw('waiting',1)==b'\x01' and before==(num('score'),num('goals'),word('target'))
     assert num('cells')==25
     e.press('R',settle=20);assert num('cells')==56
     e.press('R',settle=20);assert num('cells')==25,'large shelf unlocked prematurely'
@@ -51,7 +67,7 @@ def main(rom,elf,out):
     e.shot(str(out/'grand-unlocked.png'))
     e.press('R',settle=20);assert num('cells')==56
     e.press('R',settle=20);assert num('cells')==100
-    e.shot(str(out/'grand.png'));solve()
+    probe_input();e.shot(str(out/'grand.png'));solve()
     e.shot(str(out/'grand-solved.png'))
     e.press('START',settle=20);assert e.state()['state']==ST_TITLE
     enter();e.press('L',settle=20);assert num('cells')==100
