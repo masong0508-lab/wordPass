@@ -443,6 +443,8 @@ int  dictLookup(const char *word, int len);   // 0 none, 1 common, 2 rare
 bool dictExtraOpen(const char *path);
 void dictExtraClose(void);
 int dictExtraLookup(const char *word, int len);
+// Sample an exact rare supplement entry, without loading the supplement into RAM.
+bool dictExtraSampleWord(int len,u32 seed,char out[MAX_WORD+1]);
 #endif
 // Any tier, inclusive total-letter bounds; no extra index or heap allocation.
 // Completed words still need the game's library and spelling acceptance check.
