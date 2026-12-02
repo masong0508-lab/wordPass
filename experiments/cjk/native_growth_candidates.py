@@ -68,7 +68,7 @@ def choose(locale, base, rows, mapping, target):
 def short_candidates(locale, rows, long_words):
     """Inventory real longer spellings separately; never pack them as playable."""
     for row in rows:
-        units = units_for(locale, row.word, max_units=20)
+        units = units_for(locale, row.word, max_units=36)
         if not units or not row.source_id or any(c in row.source_id for c in '\t\r\n'):
             continue
         if len(units) <= 6:
@@ -94,7 +94,7 @@ def build(locale, base_root, snapshot, expected_sha, out, target, total_target=N
         raise ValueError('source snapshot SHA-256 mismatch')
     provenance = next(s for s in json.loads((ROOT/'imported/SOURCES.json').read_text())['sources'] if locale in s['locales'])
     long_words = {}
-    candidates = short_candidates(locale, source_rows(locale, snapshot, max_units=20), long_words)
+    candidates = short_candidates(locale, source_rows(locale, snapshot, max_units=36), long_words)
     rows, records, rejected = choose(locale, base, candidates, prior.get('tile_map', {}), target)
     # Complete the inventory even if the playable candidate quota is met early.
     for _ in candidates:
@@ -119,7 +119,7 @@ def build(locale, base_root, snapshot, expected_sha, out, target, total_target=N
                   long_word_inventory_count=len(long_words),
                   long_word_inventory_by_units=dict(sorted(long_lengths.items())),
                   long_word_inventory_sha256=sha256(out/'long-word-inventory.tsv.gz'),
-                  long_word_inventory_status='source-attested only; not glyph-validated or playable; excluded from target',
+                  long_word_inventory_status='source-attested 7..36 tile spellings only; not glyph-validated or playable; excluded from target',
                   supplement_sha256=hashlib.sha256(payload).hexdigest() if payload else None,
                   supplement_bytes=len(payload), source_rows_sha256=sha256(out/'source-rows.tsv.gz'),
                   status='candidate only; new glyphs and longer words require a separate engine change')
