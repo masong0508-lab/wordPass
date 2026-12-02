@@ -7,7 +7,7 @@ typedef struct {
     char tile[LEG_CELLS], target[LEG_CELLS+1];
     uint8_t chain[LEG_CELLS], solution[LEG_CELLS];
     unsigned count, length, challenge, epoch;
-    bool won;
+    bool won, rejected;
 } LegendShelf;
 extern LegendShelf legendShelf;
 extern unsigned legendAwards,legendSavedAwards;
