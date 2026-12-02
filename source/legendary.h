@@ -2,7 +2,7 @@
 #define WORDPASS_LEGENDARY_H
 #include <stdbool.h>
 #include <stdint.h>
-enum { LEG_COLS=7, LEG_ROWS=8, LEG_CELLS=56, LEG_COUNT=3 };
+enum { LEG_COLS=7, LEG_ROWS=8, LEG_CELLS=56, LEG_COUNT=4 };
 typedef struct {
     char tile[LEG_CELLS], target[LEG_CELLS+1];
     uint8_t chain[LEG_CELLS], solution[LEG_CELLS];
