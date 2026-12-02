@@ -5,12 +5,14 @@
 
 int main(void){
     LegendShelf s={0};
-    const unsigned tileCounts[]={51,45,55};
-    const unsigned letterCounts[]={51,45,56};
+    const unsigned tileCounts[]={51,45,55,56};
+    const unsigned letterCounts[]={51,45,56,56};
+    uint8_t firstRoute[LEG_CELLS]={0};unsigned varied=0;
     unsigned runs=0;
     for(unsigned k=0;k<LEG_COUNT;k++)for(unsigned seed=0;seed<256;seed++){
         legendStart(&s,k,seed);
         assert(s.count==tileCounts[k]&&strlen(legendText(k))==letterCounts[k]);
+        if(k==3){if(!seed)memcpy(firstRoute,s.solution,sizeof firstRoute);else if(memcmp(firstRoute,s.solution,sizeof firstRoute))varied++;}
         assert(!s.length&&!s.won&&!legendSubmit(&s)&&!legendAdd(&s,LEG_CELLS));
         assert(legendAdd(&s,s.solution[0]));
         assert(!legendAdd(&s,s.solution[0]));
@@ -34,8 +36,9 @@ int main(void){
         assert(legendSubmit(&s)&&s.won&&!legendSubmit(&s)&&!legendBack(&s));
         runs++;
     }
+    assert(varied>200);
     const char *cfg="legendary-test.cfg";
-    remove("legendary-test.cfg.leg0");remove("legendary-test.cfg.leg1");remove("legendary-test.cfg.leg2");
+    remove("legendary-test.cfg.leg0");remove("legendary-test.cfg.leg1");remove("legendary-test.cfg.leg2");remove("legendary-test.cfg.leg3");
     assert(!legendReadAwards(cfg)&&!legendReadAwards(NULL));
     for(unsigned k=0;k<LEG_COUNT;k++){
         assert(legendWriteAward(cfg,k));
@@ -44,8 +47,8 @@ int main(void){
     }
     FILE *f=fopen("legendary-test.cfg.leg1","wb");assert(f);
     assert(fwrite("bad",1,3,f)==3&&!fclose(f));
-    assert(legendReadAwards(cfg)==5);
-    remove("legendary-test.cfg.leg0");remove("legendary-test.cfg.leg1");remove("legendary-test.cfg.leg2");
+    assert(legendReadAwards(cfg)==13);
+    remove("legendary-test.cfg.leg0");remove("legendary-test.cfg.leg1");remove("legendary-test.cfg.leg2");remove("legendary-test.cfg.leg3");
     printf("Legendary QA: %u guaranteed-solvable boards, exact chains and separate award markers\n",runs);
     return 0;
 }
