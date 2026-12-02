@@ -6,6 +6,11 @@ on:
       - 'tools/lang/expand_en_fi_candidates.py'
       - 'experiments/cjk/native_growth_candidates.py'
       - 'experiments/cjk/stream_pack.py'
+      - 'experiments/cjk/stage_native_growth.py'
+      - 'experiments/cjk/source/cjk_stream.*'
+      - 'tools/check/audit_rom_languages.py'
+      - 'tools/check/rom_budget.py'
+      - 'Makefile'
       - 'experiments/cjk/import_lexicons.py'
       - 'experiments/cjk/growth_attested_forms.py'
       - 'experiments/cjk/import_forms.py'
@@ -68,3 +73,107 @@ jobs:
         with:
           name: wordPass-${{ matrix.locale }}-remaining-growth-candidate-cjx2
           path: candidate/
+
+  native-growth-stage:
+    needs: native
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46572420837
+          name: wordPass-21-language-assets
+          path: native-packs
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: wordPass-*-remaining-growth-candidate-cjx2
+          path: candidates
+      - run: sudo apt-get update && sudo apt-get install -y python3-pil
+      - name: Validate all eight supplements against the pinned base and source mappings
+        run: |
+          /usr/bin/python3 experiments/cjk/stage_native_growth.py --base native-packs --candidates candidates --out staged-native
+          /usr/bin/python3 experiments/cjk/stage_native_growth.py --base native-packs --out staged-native --verify-only
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wordPass-native-growth-staged
+          path: staged-native/
+
+  native-growth-rom:
+    needs: native-growth-stage
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:20240511
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46572420837
+          name: wordPass-ru-uk-sourced-lexicons
+          path: .
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46572420837
+          name: wordPass-21-language-assets
+          path: native-packs
+      - uses: actions/download-artifact@v7
+        with:
+          name: wordPass-native-growth-staged
+          path: staged-native
+      - name: Build self-contained expanded ROM, no external dictionary files
+        run: |
+          make clean
+          make WP_21_MAIN=1 WP_LONG_CLASSIC=1 CYR_EXTERNAL_DIR=expanded-preview CJK_ASSETS_DIR=native-packs NATIVE_GROWTH_DIR=staged-native
+          python3 tools/check/audit_rom_languages.py wordPass.nds wordPass.elf --nm "$DEVKITARM/bin/arm-none-eabi-nm" --expected 21 --expanded-manifest native-packs/EXPANDED-MANIFEST.json --native-growth-manifest staged-native/NATIVE-GROWTH-MANIFEST.json --output build/language-packed-audit.json
+          python3 tools/check/rom_budget.py --rom wordPass.nds --elf wordPass.elf --mode native-growth --preview-root nitrofiles/cyrpreview --native-root nitrofiles/cjk --nm "$DEVKITARM/bin/arm-none-eabi-nm" --forbid-float-printf --output build/rom-budget-native-growth.json
+          sha256sum wordPass.nds > wordPass.nds.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wordPass-21-language-native-growth-ROM-candidate
+          path: |
+            wordPass.nds
+            wordPass.elf
+            wordPass.nds.sha256
+            build/language-packed-audit.json
+            build/rom-budget-native-growth.json
+            native-packs/EXPANDED-MANIFEST.json
+            native-packs/*NOTICE.txt
+            native-packs/source-notices/
+            expanded-preview/ru/LICENSE-SOURCE.txt
+            expanded-preview/uk/LICENSE-SOURCE.txt
+            expanded-preview/ru/SOURCE-MANIFEST.json
+            expanded-preview/uk/SOURCE-MANIFEST.json
+            expanded-preview/ru/EXPANSION-REPORT.json
+            expanded-preview/uk/EXPANSION-REPORT.json
+            staged-native/NATIVE-GROWTH-MANIFEST.json
+            staged-native/provenance/
+
+  native-growth-emulator:
+    needs: native-growth-rom
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: wordPass-21-language-native-growth-ROM-candidate
+          path: .
+      - run: python3 -m pip install py-desmume pillow numpy
+      - name: Verify integrated native modes and full-length Classic submission
+        run: |
+          sha256sum -c wordPass.nds.sha256
+          python3 tools/emu/test_cjk_integration.py wordPass.nds wordPass.elf native-growth-out 21
+          python3 tools/emu/test_long_classic.py wordPass.nds wordPass.elf long-classic-out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: wordPass-native-growth-emulator-screens
+          path: |
+            native-growth-out/*.png
+            long-classic-out/*.png
