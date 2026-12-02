@@ -1,4 +1,4 @@
-"""Experimental CJX1 supplement codec. Never replace a published CJK1/2 pack.
+"""Experimental CJX1/CJX2 supplement codecs. Never replace a published CJK1/2 pack.
 
 Only already renderable tile IDs and readings may be added. Records are sorted
 on numeric tile IDs; definitions stay on disk. Synthetic fixtures are QA only.
@@ -12,6 +12,8 @@ from pack_format import checksum, decode_pack, encode_v2, metadata_bytes, requir
 
 HEADER = struct.Struct('<4sIIII')
 ENTRY = struct.Struct('<6HIHH')
+LONG_ENTRY = struct.Struct('<20HIHH')
+LONG_UNITS = 20
 MAX_WORDS = 250000
 MAX_BYTES = 32 * 1024 * 1024
 
@@ -26,7 +28,10 @@ def tile_ok(locale, cp):
     return False
 
 
-def encode(base_bytes, records, locale):
+def encode(base_bytes, records, locale, max_units=6):
+    require(max_units in (6,LONG_UNITS), 'unsupported supplement width')
+    entry = ENTRY if max_units==6 else LONG_ENTRY
+    magic = b'CJX1' if max_units==6 else b'CJX2'
     base = decode_pack(base_bytes)
     known = {r[0] for r in base['records']}
     glyphs = {cp for cp,rows in base['glyphs'].items() if any(rows)}
@@ -34,16 +39,16 @@ def encode(base_bytes, records, locale):
     require(1 <= len(rows) <= MAX_WORDS, 'invalid supplement count')
     entries, text = bytearray(), bytearray()
     for tiles, reading, meaning in rows:
-        require(2 <= len(tiles) <= 6 and all(cp in glyphs and tile_ok(locale,cp) for cp in tiles), 'unrenderable tiles')
+        require(2 <= len(tiles) <= max_units and all(cp in glyphs and tile_ok(locale,cp) for cp in tiles), 'unrenderable tiles')
         require(tiles not in known, 'duplicate or published spelling')
         known.add(tiles)
         require(all(ord(c)<128 or ord(c) in glyphs for c in reading), 'unrenderable reading')
         meta = metadata_bytes(reading,meaning)
-        entries.extend(ENTRY.pack(*tiles,*([0]*(6-len(tiles))),len(text),len(meta),0))
+        entries.extend(entry.pack(*tiles,*([0]*(max_units-len(tiles))),len(text),len(meta),0))
         text.extend(meta)
     payload = entries + text
     require(HEADER.size + len(payload) <= MAX_BYTES, 'supplement exceeds 32 MiB')
-    return HEADER.pack(b'CJX1',len(rows),checksum(base_bytes),len(text),checksum(payload)) + payload
+    return HEADER.pack(magic,len(rows),checksum(base_bytes),len(text),checksum(payload)) + payload
 
 
 def fixtures(out):
@@ -82,6 +87,20 @@ def fixtures(out):
                      bytes((i%255)+1 for i in range(950)))
     (game/'5.bin').write_bytes(game_base)
     (game/'5.cjx').write_bytes(encode(game_base,rows,5))
+    # Mixed lengths, including shared prefixes and the maximum width.
+    long_rows = [((97,98),'ab','short fixture'), ((97,98,99,100,101,102,103),'','seven fixture'),
+                 (tuple(range(97,117)),'','twenty fixture')]
+    extended=encode(base,long_rows,5,LONG_UNITS)
+    (out/'long.cjx').write_bytes(extended)
+    for name,offset,replacement in [('long-bad-offset.cjx',HEADER.size+40,struct.pack('<I',1)),
+                                    ('long-gap.cjx',HEADER.size+4,struct.pack('<H',99))]:
+        changed=bytearray(extended)
+        changed[offset:offset+len(replacement)]=replacement
+        struct.pack_into('<I',changed,16,checksum(memoryview(changed)[HEADER.size:]))
+        (out/name).write_bytes(changed)
+    try: encode(base,long_rows,5)
+    except ValueError: pass
+    else: raise AssertionError('CJX1 accepted a longer record')
     print(f'CJX1 QA ONLY: {len(rows)} records, {len(packed)} bytes, base stamp {checksum(base):08x}')
 
 
