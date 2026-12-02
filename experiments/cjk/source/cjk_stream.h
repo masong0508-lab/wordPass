@@ -29,5 +29,7 @@ bool cjStreamOpenMatching(CjStream *s,const char *path,const CjPack *base,const 
 int cjStreamLookup(void *context,const uint16_t *tiles,unsigned len);
 // Sorted supplemental ordinal, or -1 on a miss or I/O error.
 int cjStreamFind(CjStream *s,const uint16_t *tiles,unsigned len);
+// Sample one exact previously validated key for native Word Hunt targets.
+unsigned cjStreamKey(CjStream *s,unsigned index,uint16_t out[CJ_STREAM_MAX]);
 bool cjStreamText(CjStream *s,unsigned index,const char **reading,const char **meaning);
 #endif
