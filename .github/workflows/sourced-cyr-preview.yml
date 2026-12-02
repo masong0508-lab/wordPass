@@ -489,6 +489,9 @@ jobs:
           python3 tools/emu/test_integrated_languages.py wordPass.nds wordPass.elf existing-out
       - name: Eight native-script language gameplay and save regression
         run: python3 tools/emu/test_cjk_integration.py wordPass.nds wordPass.elf extended-out 21
+      - name: Native Word Hunt across all eight native languages
+        timeout-minutes: 15
+        run: python3 tools/emu/test_native_hunt.py wordPass.nds wordPass.elf native-hunt-out
       - name: Damaged native payloads preserve a playable saved selection
         run: python3 tools/emu/test_cjk_damaged_pack.py wordPass.nds wordPass.elf damaged-native-out
       - uses: actions/upload-artifact@v7
