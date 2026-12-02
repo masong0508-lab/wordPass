@@ -3533,7 +3533,7 @@ static void drawCyrHuntTop(void)
     static const char *const titles[2][VS_SIZE_COUNT]={{"МАЛАЯ ПОЛКА","ОБЫЧНАЯ ПОЛКА","БОЛЬШАЯ ПОЛКА"},{"МАЛА ПОЛИЦЯ","ЗВИЧАЙНА ПОЛИЦЯ","ВЕЛИКА ПОЛИЦЯ"}};
     char info[48];fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);rectOutline(5,5,246,182,GOLD_DK);
     drawTextCenter(128,10,titles[uk][v->size],GOLD_LT,1);
-    siprintf(info,"%u X %u / %u",v->cols,v->rows,v->cells);drawTextCenter(128,22,info,ACCENT,1);
+    siprintf(info,"%uX%u  %s %u/%u  %s %u",v->cols,v->rows,uk?"БОНУС":"БОНУС",v->sideCount,VS_SIDE_LIMIT,uk?"СЕРІЯ":"СЕРИЯ",v->streak);drawTextCenter(128,22,info,ACCENT,1);
     drawTextCenter(128,34,uk?"ЦІЛЬ":"ЦЕЛЬ",DIM_TEXT,1);
     cyrHuntWord(h->target,v->targetTiles,cyrHunt.targetMask,44,WHITE);
     siprintf(info,"%s %lu  /  %u",uk?"БАЛИ":"ОЧКИ",(unsigned long)v->score,v->goals);
@@ -3543,7 +3543,7 @@ static void drawCyrHuntTop(void)
         cyrHuntWord(h->last,h->lastLen,cyrHunt.lastMask,102,WHITE);
     }else{
         if(v->hintShown){siprintf(info,"%s -%u%%",uk?"ПІДКАЗКА":"ПОДСКАЗКА",25u*v->hintUses);drawTextCenter(128,91,info,ACCENT,1);}
-        else drawTextCenter(128,91,v->rejected?(uk?"НЕМАЄ В СЛОВНИКУ":"НЕТ В СЛОВАРЕ"):"ВАШЕ СЛОВО",v->rejected?FIRE2:ACCENT,1);
+        else drawTextCenter(128,91,v->sideBlocked==VS_SIDE_REPEAT?(uk?"ВЖЕ ЗАРАХОВАНО":"УЖЕ ЗАСЧИТАНО"):v->sideBlocked==VS_SIDE_FULL?(uk?"ЛІМІТ: ЗНАЙДІТЬ ЦІЛЬ":"ЛИМИТ: НАЙДИТЕ ЦЕЛЬ"):v->rejected?(uk?"НЕМАЄ В СЛОВНИКУ":"НЕТ В СЛОВАРЕ"):"ВАШЕ СЛОВО",v->rejected?FIRE2:ACCENT,1);
         uint16_t key[VS_CELLS];unsigned n=nhSpell(h,key);
         cyrHuntWord(key,n,0,102,WHITE);
     }
@@ -3609,7 +3609,7 @@ static void drawVariantTop(void)
     rectOutline(5,5,246,182,GOLD_DK);
     unsigned language=(unsigned)langCur();
     drawTextCenter(128,12,vhLabel(language,v->size),GOLD_LT,1);
-    siprintf(info,"%u X %u  |  %u %s",v->cols,v->rows,v->cells,vhLabel(language,VH_TILES));
+    siprintf(info,"%uX%u  %s %u/%u  %s %u",v->cols,v->rows,vhLabel(language,VH_SIDE),v->sideCount,VS_SIDE_LIMIT,vhLabel(language,VH_STREAK),v->streak);
     drawTextCenter(128,24,info,ACCENT,1);
     siprintf(info,"%s - %u %s",vhLabel(language,VH_TARGET),v->targetTiles,vhLabel(language,VH_TILES));
     drawTextCenter(128,41,info,DIM_TEXT,1);variantWordRows(v->target,53,WHITE);
@@ -3620,7 +3620,7 @@ static void drawVariantTop(void)
         drawTextCenter(128,96,info,ACCENT,1);variantWordRows(v->last,108,WHITE);
     }else{
         if(v->hintShown){siprintf(info,"%s -%u%%",ui(UI_P_CLUE),25u*v->hintUses);drawTextCenter(128,96,info,ACCENT,1);}
-        else drawTextCenter(128,96,vhLabel(language,v->rejected?VH_INVALID:VH_CHAIN),v->rejected?FIRE2:ACCENT,1);
+        else drawTextCenter(128,96,vhLabel(language,v->sideBlocked==VS_SIDE_REPEAT?VH_REPEAT:v->sideBlocked==VS_SIDE_FULL?VH_SIDE_FULL:v->rejected?VH_INVALID:VH_CHAIN),v->rejected?FIRE2:ACCENT,1);
         vsSpell(v,word);variantWordRows(word,108,WHITE);
     }
     const VhRecord *record=vhGet((unsigned)langCur(),v->size);
