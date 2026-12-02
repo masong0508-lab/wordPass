@@ -19,6 +19,10 @@ typedef struct {
     uint32_t rng,score,points;
     unsigned size,cols,rows,cells,len,targetTiles,goals,epoch;
     bool waiting,matched,rejected;
+    // Transient input only, never part of career or settings files.
+    int16_t touchX,touchY;
+    uint8_t cursor;
+    bool dragActive,cursorActive;
 } VsGame;
 typedef bool (*VsAccept)(const char *word,unsigned len,void *context);
 extern VsGame variantShelf;
@@ -38,6 +42,12 @@ int vsHit(const VsGame *s,int x,int y);
 int vsBoardOffset(bool left);
 int vsPanelX(bool left);
 int vsHitHand(const VsGame *s,int x,int y,bool left);
+// Shared touch/physical-button input for all 21 language paths.
+void vsInputCancel(VsGame *s);
+bool vsTouch(VsGame *s,bool down,bool held,int x,int y,bool left);
+bool vsCursorMove(VsGame *s,int dc,int dr);
+bool vsCursorSelect(VsGame *s);
+void vsMarks(const VsGame *s,uint8_t out[VS_CELLS]);
 int vsOrder(const VsGame *s,unsigned cell);
 bool vsAdd(VsGame *s,unsigned cell);
 bool vsBack(VsGame *s);
