@@ -1004,6 +1004,19 @@ static bool variantPick(void)
     // Any active language also has shorter, verified base headwords.
     unsigned baseLimit=limit>MAX_WORD?MAX_WORD:limit;
     int wanted=(int)baseLimit-(int)((variantRandom()>>8)%3);
+#ifdef WP_LATIN_GROWTH
+    // One in three eligible goals samples the active source-backed supplement
+    // first. Bound I/O; the ordinary base target remains the fallback.
+    if(S.library==LIB_FULL&&variantRandom()%3u==0){
+        for(int len=wanted;len>=3;len--){
+            for(unsigned tries=0;tries<3;tries++){
+                if(dictExtraSampleWord(len,variantRandom()>>8,sample)&&strcmp(sample,previous)&&
+                   vsFit(&variantShelf,sample)&&variantAccept(sample,(unsigned)len,NULL))
+                    return vsDeal(&variantShelf,sample);
+            }
+        }
+    }
+#endif
     for(int len=wanted;len>=3;len--){
         for(int tries=0;tries<16;tries++){
             if(dictSampleWord(len,variantRandom()>>8,sample)&&strcmp(sample,previous)&&
