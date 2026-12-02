@@ -4,12 +4,13 @@
 
 LegendShelf legendShelf;
 unsigned legendAwards,legendSavedAwards;
-static const char *const names[LEG_COUNT]={"THE LEGENDARY WORD","THE 45-LETTER WORD","THE BARD'S SECRET"};
-static const char *const texts[LEG_COUNT]={
+static const char *const names[]={"THE LEGENDARY WORD","THE 45-LETTER WORD","THE BARD'S SECRET","THE IMMORTAL BARD"};
+static const char *const texts[]={
     "osseocarnisanguineoviscericartilaginonervomedullary",
     "pneumonoultramicroscopicsilicovolcanoconiosis",
-    "tobeornottobethatisthequestionwhethertisnoblerinthemindt"
-}; // Hamlet III.i, public-domain text; spaces and punctuation omitted.
+    "tobeornottobethatisthequestionwhethertisnoblerinthemindt",
+    "forcedtoscoldyourjudgmentsmygravelordsmustgivethiscurthe"
+}; // Hamlet III.i and Coriolanus V.vi; public-domain text; spaces and punctuation omitted.
 const char *legendName(unsigned k){return k<LEG_COUNT?names[k]:"";}
 const char *legendText(unsigned k){return k<LEG_COUNT?texts[k]:"";}
 bool legendAdjacent(unsigned a,unsigned b){
@@ -21,6 +22,22 @@ bool legendAdjacent(unsigned a,unsigned b){
     return (dc==1||dc==-1)&&(dr==0||dr==((ac&1)?1:-1));
 }
 static uint32_t nextRandom(uint32_t *s){*s=*s*1664525u+1013904223u;return *s;}
+// Bounded endpoint rewiring preserves every cell and every adjacency.
+// A full-field Hamiltonian snake can thereby become a less obvious route.
+static void reverseRoute(uint8_t *path,unsigned lo,unsigned hi){
+    while(lo<hi){uint8_t t=path[lo];path[lo++]=path[hi];path[hi--]=t;}
+}
+static void mixFullRoute(LegendShelf *s,uint32_t *seed){
+    for(unsigned step=0;step<192;step++){
+        unsigned end=nextRandom(seed)>>31;
+        unsigned i=(nextRandom(seed)>>8)%s->count;
+        if(!end){
+            if(i>1&&legendAdjacent(s->solution[0],s->solution[i]))
+                reverseRoute(s->solution,0,i-1);
+        }else if(i+2<s->count&&legendAdjacent(s->solution[s->count-1],s->solution[i]))
+            reverseRoute(s->solution,i+1,s->count-1);
+    }
+}
 void legendStart(LegendShelf *s,unsigned k,uint32_t seed){
     unsigned epoch=s->epoch+1;
     memset(s,0,sizeof *s);s->epoch=epoch;s->challenge=k%LEG_COUNT;
@@ -41,8 +58,10 @@ void legendStart(LegendShelf *s,unsigned k,uint32_t seed){
         if(variant&1)c=LEG_COLS-1-c;
         if(variant&2)r=LEG_ROWS-1-r;
         unsigned cell=c*LEG_ROWS+r;
-        s->solution[i]=(uint8_t)cell;s->tile[cell]=s->target[i];
+        s->solution[i]=(uint8_t)cell;
     }
+    if(s->challenge==3&&s->count==LEG_CELLS)mixFullRoute(s,&seed);
+    for(unsigned i=0;i<s->count;i++)s->tile[s->solution[i]]=s->target[i];
 }
 int legendOrder(const LegendShelf *s,unsigned cell){
     for(unsigned i=0;i<s->length;i++)if(s->chain[i]==cell)return (int)i;
