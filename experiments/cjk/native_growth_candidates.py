@@ -14,7 +14,7 @@ import shutil
 
 from import_lexicons import Candidate, LOCALES, ROOT, source_rows, units_for, write_rows, sha256
 from pack_format import decode_pack, encode_v2, metadata_bytes
-from stream_pack import MAX_WORDS, encode, tile_ok
+from stream_pack import HEADER, ENTRY, LONG_ENTRY, LONG_UNITS, MAX_BYTES, MAX_WORDS, encode, tile_ok
 
 
 def additional_target(baseline, target, total_target=None):
@@ -28,7 +28,11 @@ def additional_target(baseline, target, total_target=None):
     return target
 
 
-def choose(locale, base, rows, mapping, target):
+def choose(locale, base, rows, mapping, target, max_units=6):
+    if max_units not in (6,LONG_UNITS):
+        raise ValueError('unsupported candidate width')
+    stride = ENTRY.size if max_units==6 else LONG_ENTRY.size
+    budget = MAX_BYTES-HEADER.size
     index = LOCALES.index(locale)
     known = {tiles for tiles, _, _ in base['records']}
     dealt = {cp for tiles in known for cp in tiles}
@@ -38,7 +42,7 @@ def choose(locale, base, rows, mapping, target):
     if target == 0:
         return added, records, rejected
     for row in rows:
-        units = units_for(locale, row.word)
+        units = units_for(locale, row.word, max_units=max_units)
         if not units or not row.source_id or any(c in row.source_id for c in '\t\r\n'):
             rejected['shape_or_source_id'] += 1
             continue
@@ -53,10 +57,15 @@ def choose(locale, base, rows, mapping, target):
             rejected['new_reading_glyph_required'] += 1
             continue
         try:
-            metadata_bytes(row.reading, row.meaning)
+            meta = metadata_bytes(row.reading, row.meaning)
         except ValueError:
             rejected['metadata'] += 1
             continue
+        cost = stride+len(meta)
+        if cost>budget:
+            rejected['supplement_storage_budget'] += 1
+            continue
+        budget -= cost
         used.add(tiles)
         records.append((tiles, row.reading, row.meaning))
         added.append(row)
@@ -65,19 +74,19 @@ def choose(locale, base, rows, mapping, target):
     return added, records, rejected
 
 
-def short_candidates(locale, rows, long_words):
-    """Inventory real longer spellings separately; never pack them as playable."""
+def short_candidates(locale, rows, long_words, max_units=6):
+    """Inventory long spellings, offering only the requested width to the candidate pack."""
     for row in rows:
         units = units_for(locale, row.word, max_units=36)
         if not units or not row.source_id or any(c in row.source_id for c in '\t\r\n'):
             continue
-        if len(units) <= 6:
-            yield row
-        else:
+        if len(units)>6:
             long_words.setdefault(row.word, (len(units), row))
+        if len(units)<=max_units:
+            yield row
 
 
-def build(locale, base_root, snapshot, expected_sha, out, target, total_target=None):
+def build(locale, base_root, snapshot, expected_sha, out, target, total_target=None, max_units=6):
     if out.exists():
         raise ValueError('fresh output required')
     idx = LOCALES.index(locale)
@@ -94,8 +103,8 @@ def build(locale, base_root, snapshot, expected_sha, out, target, total_target=N
         raise ValueError('source snapshot SHA-256 mismatch')
     provenance = next(s for s in json.loads((ROOT/'imported/SOURCES.json').read_text())['sources'] if locale in s['locales'])
     long_words = {}
-    candidates = short_candidates(locale, source_rows(locale, snapshot, max_units=36), long_words)
-    rows, records, rejected = choose(locale, base, candidates, prior.get('tile_map', {}), target)
+    candidates = short_candidates(locale, source_rows(locale, snapshot, max_units=36), long_words, max_units)
+    rows, records, rejected = choose(locale, base, candidates, prior.get('tile_map', {}), target, max_units)
     # Complete the inventory even if the playable candidate quota is met early.
     for _ in candidates:
         pass
@@ -104,7 +113,7 @@ def build(locale, base_root, snapshot, expected_sha, out, target, total_target=N
     write_rows(out/'long-word-inventory.tsv.gz', (row for _, row in long_words.values()))
     long_lengths = Counter(length for length, _ in long_words.values())
     if records:
-        payload = encode(base_bytes, records, idx)
+        payload = encode(base_bytes, records, idx, max_units)
         (out/f'{idx}.cjx').write_bytes(payload)
     else:
         payload = b''
@@ -113,16 +122,18 @@ def build(locale, base_root, snapshot, expected_sha, out, target, total_target=N
                   matches_previous_snapshot=expected_sha==provenance['sha256_gzip'],
                   source_license=provenance['license'], source_license_url=provenance['license_url'],
                   added=len(records), target=target, target_met=len(records)==target,
+                  candidate_format='CJX1' if max_units==6 else 'CJX2',
+                  candidate_max_units=max_units, selected_long_records=sum(len(tiles)>6 for tiles,_,_ in records),
                   projected_total=len(base['records'])+len(records),
                   requested_total=total_target if total_target is not None else len(base['records'])+target,
                   shortfall=target-len(records), rejected=dict(rejected),
                   long_word_inventory_count=len(long_words),
                   long_word_inventory_by_units=dict(sorted(long_lengths.items())),
                   long_word_inventory_sha256=sha256(out/'long-word-inventory.tsv.gz'),
-                  long_word_inventory_status='source-attested 7..36 tile spellings only; not glyph-validated or playable; excluded from target',
+                  long_word_inventory_status='source-attested 7..36 tile spellings; not all glyph-validated; overlaps candidate selection; never add inventory count to projected total',
                   supplement_sha256=hashlib.sha256(payload).hexdigest() if payload else None,
                   supplement_bytes=len(payload), source_rows_sha256=sha256(out/'source-rows.tsv.gz'),
-                  status='candidate only; new glyphs and longer words require a separate engine change')
+                  status='candidate only; no verified ROM; extended glyphs and frontend require integration')
     (out/'REPORT.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
     # Preserve the exact acquired source and the existing attribution notices.
     shutil.copyfile(snapshot,out/'source.gz')
@@ -144,6 +155,10 @@ def selftest():
     inventory = {}
     assert list(short_candidates('id',[rows[0],longer,longer],inventory)) == [rows[0]]
     assert inventory == {'permainan':(9,longer)}
+    long_test=Candidate('abababa','abababa','synthetic QA only','8')
+    selected_long, long_records, _=choose('id',base,[long_test],{},1,LONG_UNITS)
+    assert selected_long==[long_test] and encode(raw,long_records,5,LONG_UNITS).startswith(b'CJX2')
+    assert not choose('id',base,[long_test],{},1)[0]
     assert additional_target(25000, 100000, 200000) == 175000
     assert additional_target(6027, 100000, 200000) == 193973
     assert additional_target(201000, 100000, 200000) == 0
@@ -166,7 +181,8 @@ if __name__=='__main__':
     targets=p.add_mutually_exclusive_group()
     targets.add_argument('--target',type=int,default=100000,help='additional records (legacy mode)')
     targets.add_argument('--total-target',type=int,help='minimum combined base and supplement records')
+    p.add_argument('--max-units',type=int,choices=(6,LONG_UNITS),default=6)
     a=p.parse_args()
     if a.selftest:selftest()
     elif not all((a.locale,a.base,a.snapshot,a.snapshot_sha256,a.out)):p.error('supply locale, base, exact source snapshot/hash and output')
-    else:build(a.locale,a.base,a.snapshot,a.snapshot_sha256,a.out,a.target,a.total_target)
+    else:build(a.locale,a.base,a.snapshot,a.snapshot_sha256,a.out,a.target,a.total_target,a.max_units)
