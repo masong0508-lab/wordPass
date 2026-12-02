@@ -86,3 +86,39 @@ mode restrictions, and Qu buffer limits. These tests and the linked
 memory/ROM audit are configured but their results have not yet been
 verified. This pass integrates the earlier 177 recognition entries;
 it does not claim additional sourced dictionary counts.
+
+
+## Follow-up: persistent extended Classic records (2026-12-02)
+
+The opt-in `WP_LONG_CLASSIC=1` configuration now saves the longest extended
+word and highest-scoring extended word independently for each of the eleven
+Latin-script language IDs. Only successfully submitted, non-practice Classic
+words longer than the legacy 20-letter ceiling can update these records. The
+ledger's top LCD wraps the full spellings and displays the sidecar save status.
+The existing WPS2 file, ordinary career fields, four legendary awards,
+published word lists and default ROM remain unchanged.
+
+Two alternating WLC1 files (`wordPass.cfg.lw0` and `wordPass.cfg.lw1`) have
+fixed little-endian fields, generation numbers, validated zero-padded
+spellings and an FNV checksum. Writes target only the inactive slot, then
+re-read the exact image before marking it current. A damaged or truncated
+latest slot falls back to the older valid slot. A failed write retains
+the in-memory record for a subsequent retry. These are file-level recovery
+measures, not a guarantee against all physical card or power failures.
+
+The standalone module and test were compiled locally with gcc C11, -O2,
+-Wall, -Wextra, -Wshadow, -Werror and address/undefined-behavior sanitizers.
+Tests passed for language isolation, independent longest/best records,
+invalid inputs, two-slot recovery, failed-write retry and unchanged legacy
+settings bytes. The tested final Git blobs are:
+
+- `ce08308d98bfca29c4e061be51b52193478db9dd` (long_career.h)
+- `a055a702bfd28cfc3836551c4f25a35f50dc0275` (long_career.c)
+- `3f0a5ffc1ac19ba3a0c6b8376985c171c3ec7e46` (long_career_test.c)
+
+The test is now included in make check. The main-loop and renderer wiring
+has not yet been tested on the linked Nintendo DS ROM; the extended record
+screen labels are currently English. No new source-backed vocabulary counts
+or ROM artifacts are claimed in this follow-up. The eight CJX2 native
+dictionary candidates still require verified source intake results and a
+separate approved staging/budget profile before release.
