@@ -8,6 +8,7 @@ are eligible. The requested target is not a license to invent short words.
 import argparse
 from collections import Counter
 import hashlib
+from itertools import chain
 import json
 from pathlib import Path
 import shutil
@@ -15,6 +16,7 @@ import shutil
 from import_lexicons import Candidate, LOCALES, ROOT, source_rows, units_for, write_rows, sha256
 from pack_format import decode_pack, encode_v2, metadata_bytes
 from stream_pack import HEADER, ENTRY, LONG_ENTRY, LONG_UNITS, MAX_BYTES, MAX_WORDS, encode, tile_ok
+from growth_attested_forms import FORM_LOCALES, source_forms, selftest as form_selftest
 
 
 def additional_target(baseline, target, total_target=None):
@@ -86,7 +88,7 @@ def short_candidates(locale, rows, long_words, max_units=6):
             yield row
 
 
-def build(locale, base_root, snapshot, expected_sha, out, target, total_target=None, max_units=6):
+def build(locale, base_root, snapshot, expected_sha, out, target, total_target=None, max_units=6, include_forms=False):
     if out.exists():
         raise ValueError('fresh output required')
     idx = LOCALES.index(locale)
@@ -103,7 +105,10 @@ def build(locale, base_root, snapshot, expected_sha, out, target, total_target=N
         raise ValueError('source snapshot SHA-256 mismatch')
     provenance = next(s for s in json.loads((ROOT/'imported/SOURCES.json').read_text())['sources'] if locale in s['locales'])
     long_words = {}
-    candidates = short_candidates(locale, source_rows(locale, snapshot, max_units=36), long_words, max_units)
+    headwords = source_rows(locale, snapshot, max_units=36)
+    use_forms = include_forms and locale in FORM_LOCALES
+    source = chain(headwords, source_forms(locale,snapshot)) if use_forms else headwords
+    candidates = short_candidates(locale, source, long_words, max_units)
     rows, records, rejected = choose(locale, base, candidates, prior.get('tile_map', {}), target, max_units)
     # Complete the inventory even if the playable candidate quota is met early.
     for _ in candidates:
@@ -124,6 +129,8 @@ def build(locale, base_root, snapshot, expected_sha, out, target, total_target=N
                   added=len(records), target=target, target_met=len(records)==target,
                   candidate_format='CJX1' if max_units==6 else 'CJX2',
                   candidate_max_units=max_units, selected_long_records=sum(len(tiles)>6 for tiles,_,_ in records),
+                  attested_forms_enabled=use_forms,
+                  selected_attested_forms=sum(';lemma=' in row.source_id for row in rows),
                   projected_total=len(base['records'])+len(records),
                   requested_total=total_target if total_target is not None else len(base['records'])+target,
                   shortfall=target-len(records), rejected=dict(rejected),
@@ -142,6 +149,7 @@ def build(locale, base_root, snapshot, expected_sha, out, target, total_target=N
 
 
 def selftest():
+    form_selftest()
     raw = encode_v2([((97,98),'ab','base')],{97:(1,)*16,98:(1,)*16,99:(1,)*16},[(97,)],bytes(950))
     base = decode_pack(raw)
     rows = [Candidate(w,w,m,s) for w,m,s in [('ab','base','1'),('ba','new','2'),('ba','duplicate','3'),('bc','not dealt','4'),('aaa','new','5'),('a','short','6')]]
@@ -182,7 +190,8 @@ if __name__=='__main__':
     targets.add_argument('--target',type=int,default=100000,help='additional records (legacy mode)')
     targets.add_argument('--total-target',type=int,help='minimum combined base and supplement records')
     p.add_argument('--max-units',type=int,choices=(6,LONG_UNITS),default=6)
+    p.add_argument('--include-attested-forms',action='store_true',help='append explicit unambiguous grammatical forms in supported Kaikki locales')
     a=p.parse_args()
     if a.selftest:selftest()
     elif not all((a.locale,a.base,a.snapshot,a.snapshot_sha256,a.out)):p.error('supply locale, base, exact source snapshot/hash and output')
-    else:build(a.locale,a.base,a.snapshot,a.snapshot_sha256,a.out,a.target,a.total_target,a.max_units)
+    else:build(a.locale,a.base,a.snapshot,a.snapshot_sha256,a.out,a.target,a.total_target,a.max_units,a.include_attested_forms)
