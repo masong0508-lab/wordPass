@@ -198,18 +198,19 @@ static void spendTurn(CjGame *g,int base,int cleared){
         else g->heat=g->heatLimit-1;
     }
 }
-bool cjAdd(CjGame *g,int cell){
-    if(!g||cjEnded(g)||!tileOK(g,cell))return false;
+bool cjAddWithLimit(CjGame *g,int cell,unsigned limit){
+    if(limit<2||limit>CJ_CHAIN_MAX||!g||g->len>limit||cjEnded(g)||!tileOK(g,cell))return false;
     for(unsigned i=0;i<g->len;i++)if(g->chain[i]==cell){
         if(i+1==g->len)return false;
         g->len=(uint8_t)(i+1);return true;
     }
-    if(g->len==CJ_MAX||(g->len&&!cjAdjacent(g->chain[g->len-1],cell)))return false;
+    if(g->len==limit||(g->len&&!cjAdjacent(g->chain[g->len-1],cell)))return false;
     g->chain[g->len++]=(uint8_t)cell;return true;
 }
+bool cjAdd(CjGame *g,int cell){return cjAddWithLimit(g,cell,CJ_MAX);}
 int cjSelectedWith(const CjGame *g,CjExtraLookup extra,void *context){
-    if(!g||!g->lex||cjEnded(g)||g->len<2||g->len>CJ_MAX)return -1;
-    uint16_t word[CJ_MAX];uint64_t used=0;
+    if(!g||!g->lex||cjEnded(g)||g->len<2||g->len>(extra?CJ_CHAIN_MAX:CJ_MAX))return -1;
+    uint16_t word[CJ_CHAIN_MAX];uint64_t used=0;
     for(unsigned i=0;i<g->len;i++){
         int p=g->chain[i];if(!tileOK(g,p)||(used&(UINT64_C(1)<<p))||(i&&!cjAdjacent(g->chain[i-1],p)))return -1;
         used|=UINT64_C(1)<<p;word[i]=g->tile[p];
