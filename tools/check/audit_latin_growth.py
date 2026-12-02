@@ -8,6 +8,7 @@ from audit_rom_languages import nitro
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'lang'))
 from expand_latin_candidates import CODES, decode, sha
 from stage_latin_growth import EXPECTED
+from compact_latin import expand
 
 
 def audit(rom, baseline, candidates):
@@ -23,6 +24,7 @@ def audit(rom, baseline, candidates):
         report = json.loads((folder/'REPORT.json').read_text())
         prefix = f'lang/{code}/'
         base = files[prefix+'dict.bin']
+        if base[:4]==b'WPC3':base=expand(base)
         extra = files[prefix+'supplement.bin']
         old, new = decode(base), decode(extra)
         if (sha(base) != report['baseline_sha256'] or sha(extra) != EXPECTED[code] or
