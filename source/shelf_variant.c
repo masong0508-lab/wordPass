@@ -10,15 +10,21 @@ static const char *const names[]={"COMPACT SHELF","STANDARD SHELF","GRAND SHELF"
 unsigned vsCapacity(unsigned size){return size<VS_SIZE_COUNT?columns[size]*rows[size]:0;}
 VsLayout vsLayout(unsigned size){return layouts[size<VS_SIZE_COUNT?size:VS_STANDARD];}
 const char *vsName(unsigned size){return names[size<VS_SIZE_COUNT?size:VS_STANDARD];}
-static uint32_t next(VsGame *s){s->rng=s->rng*1664525u+1013904223u;return s->rng;}
+uint32_t vsRandom(VsGame *s){s->rng=s->rng*1664525u+1013904223u;return s->rng;}
+bool vsGridBegin(VsGame *s,unsigned size,uint32_t seed){
+    if(!s||size>=VS_SIZE_COUNT)return false;
+    unsigned epoch=s->epoch+1;
+    memset(s,0,sizeof *s);s->epoch=epoch;s->size=size;s->cols=columns[size];s->rows=rows[size];s->cells=vsCapacity(size);
+    s->rng=seed;return true;
+}
 bool vsBegin(VsGame *s,unsigned size,uint32_t seed,const VsRules *rules){
     if(!s||size>=VS_SIZE_COUNT||!rules)return false;
     unsigned total=0;
     for(unsigned i=0;i<26;i++){total+=rules->weight[i];if(rules->weight[i]&&(!rules->value[i]||rules->value[i]>10))return false;}
     if(!total||total>1024)return false;
-    VsRules copy=*rules;unsigned epoch=s->epoch+1;
-    memset(s,0,sizeof *s);s->epoch=epoch;s->size=size;s->cols=columns[size];s->rows=rows[size];s->cells=vsCapacity(size);
-    s->rng=seed;s->rules=copy;return true;
+    VsRules copy=*rules;
+    if(!vsGridBegin(s,size,seed))return false;
+    s->rules=copy;return true;
 }
 // Project an actual source spelling onto the active tile alphabet; no
 // truncation, fabricated words, or bare Q on a Qu-only shelf.
@@ -44,18 +50,12 @@ bool vsAdjacent(const VsGame *s,unsigned a,unsigned b){
     return (dc==1||dc==-1)&&(dr==0||dr==((ac&1)?1:-1));
 }
 static void reverse(uint8_t *p,unsigned lo,unsigned hi){while(lo<hi){uint8_t t=p[lo];p[lo++]=p[hi];p[hi--]=t;}}
-bool vsDeal(VsGame *s,const char *target){
-    uint8_t keys[VS_CELLS],route[VS_CELLS];
-    unsigned n=tokenize(s,target,keys);if(!n)return false;
-    memmove(s->target,target,strlen(target)+1);
+bool vsPlant(VsGame *s,unsigned n){
+    if(!s||!n||n>s->cells||s->cells>VS_CELLS||s->size>=VS_SIZE_COUNT||
+       s->cols!=columns[s->size]||s->rows!=rows[s->size]||s->cells!=vsCapacity(s->size))return false;
+    uint8_t route[VS_CELLS];
     s->targetTiles=n;s->len=0;s->waiting=s->matched=s->rejected=false;
-    unsigned weight=0;for(unsigned i=0;i<26;i++)weight+=s->rules.weight[i];
-    for(unsigned i=0;i<s->cells;i++){
-        unsigned v=(next(s)>>8)%weight,ch=0;
-        while(v>=s->rules.weight[ch])v-=s->rules.weight[ch++];
-        s->tile[i]=(uint8_t)ch;
-    }
-    unsigned flags=next(s)>>29;
+    unsigned flags=vsRandom(s)>>29;
     for(unsigned i=0;i<s->cells;i++){
         unsigned c,r;
         if(flags&4){c=i/s->rows;r=i%s->rows;if(c&1)r=s->rows-1-r;}
@@ -67,13 +67,26 @@ bool vsDeal(VsGame *s,const char *target){
     // Mix a Hamiltonian route before choosing a contiguous segment.
     // Bounded endpoint reversals retain every unique adjacent cell.
     for(unsigned k=0;k<192;k++){
-        unsigned end=next(s)>>31,i=(next(s)>>8)%s->cells;
+        unsigned end=vsRandom(s)>>31,i=(vsRandom(s)>>8)%s->cells;
         if(!end){if(i>1&&vsAdjacent(s,route[0],route[i]))reverse(route,0,i-1);}
         else if(i+2<s->cells&&vsAdjacent(s,route[s->cells-1],route[i]))reverse(route,i+1,s->cells-1);
     }
-    unsigned start=(next(s)>>8)%(s->cells-n+1);
-    for(unsigned i=0;i<n;i++){s->solution[i]=route[start+i];s->tile[s->solution[i]]=keys[i];}
+    unsigned start=(vsRandom(s)>>8)%(s->cells-n+1);
+    for(unsigned i=0;i<n;i++)s->solution[i]=route[start+i];
     s->epoch++;return true;
+}
+bool vsDeal(VsGame *s,const char *target){
+    uint8_t keys[VS_CELLS];unsigned n=tokenize(s,target,keys);if(!n)return false;
+    memmove(s->target,target,strlen(target)+1);
+    unsigned weight=0;for(unsigned i=0;i<26;i++)weight+=s->rules.weight[i];
+    for(unsigned i=0;i<s->cells;i++){
+        unsigned v=(vsRandom(s)>>8)%weight,ch=0;
+        while(v>=s->rules.weight[ch])v-=s->rules.weight[ch++];
+        s->tile[i]=(uint8_t)ch;
+    }
+    if(!vsPlant(s,n))return false;
+    for(unsigned i=0;i<n;i++)s->tile[s->solution[i]]=keys[i];
+    return true;
 }
 int vsHit(const VsGame *s,int x,int y){
     VsLayout l=vsLayout(s->size);int dx=x-(int)l.x;
