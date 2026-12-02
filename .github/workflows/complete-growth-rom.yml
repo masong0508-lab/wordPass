@@ -1,0 +1,213 @@
+name: WordPass combined vocabulary ROM
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/complete-growth-rom.yml'
+      - 'source/dict.c'
+      - 'source/main.c'
+      - 'source/game.h'
+      - 'source/shelf*'
+      - 'source/native_hunt.*'
+      - 'source/cyr_hunt.*'
+      - 'experiments/cjk/source/**'
+      - 'experiments/cjk/stage_native_growth.py'
+      - 'tools/lang/compact_latin.py'
+      - 'tools/check/audit_rom_languages.py'
+      - 'tools/check/audit_latin_growth.py'
+      - 'tools/check/rom_budget.py'
+      - 'tools/emu/test_native_hunt.py'
+      - 'tools/emu/test_latin_growth.py'
+      - 'tools/emu/fatimg.py'
+      - 'tools/emu/fatrig.py'
+      - 'Makefile'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+
+# Reuse successful, exact source-intake artifacts; no fragile upstream fetches
+# or synthetic data in this release candidate. Fail closed if a pin expires.
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - run: make check
+      - name: Stream reader integrity and large ordinals
+        run: |
+          python3 experiments/cjk/stream_pack.py --fixtures /tmp/cjx-fixtures
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -DWP_NATIVE_LONG_WORDS -Iexperiments/cjk/source experiments/cjk/test_stream.c experiments/cjk/source/cjk_stream.c experiments/cjk/source/cjk_core.c experiments/cjk/source/cjk_pack.c -o /tmp/cjx-check
+          /tmp/cjx-check /tmp/cjx-fixtures
+      - name: Enlarged FAT16 test-card geometry
+        run: |
+          PYTHONPATH=tools/emu python3 - <<'PY'
+          import fatimg
+          assert fatimg.card_geometry([('rom.nds',range(20*1024*1024))])==(64,8)
+          assert fatimg.card_geometry([('rom.nds',range(90*1024*1024))])==(128,8)
+          assert fatimg.card_geometry([('rom.nds',range(256*1024*1024))])==(512,32)
+          PY
+
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46572420837
+          name: wordPass-21-language-assets
+          path: native-packs
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46983110799
+          pattern: wordPass-*-remaining-growth-candidate-cjx2
+          path: native-candidates
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46790882262
+          name: wordPass-ja-remaining-growth-candidate-cjx2
+          path: native-candidates/wordPass-ja-remaining-growth-candidate-cjx2
+      - run: sudo apt-get update && sudo apt-get install -y python3-pil libhunspell-1.7-0
+      - name: Revalidate native vocabulary and exact known counts
+        run: |
+          /usr/bin/python3 experiments/cjk/stage_native_growth.py --base native-packs --candidates native-candidates --out staged-native
+          /usr/bin/python3 experiments/cjk/stage_native_growth.py --base native-packs --out staged-native --verify-only
+          python3 - <<'PY'
+          import json
+          m=json.load(open('staged-native/NATIVE-GROWTH-MANIFEST.json'))
+          expected={'zh-Hans':79244,'zh-Hant':79115,'ja':200000,'ko':26577,'hi':20392,'id':20171,'tr':142135,'el':200000}
+          assert {r['language']:r['total'] for r in m['locales']}==expected
+          assert sum(r['added'] for r in m['locales'])==629962
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: combined-native-staged
+          path: staged-native/
+
+  rom:
+    needs: [host, stage]
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:20240511
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46572420837
+          name: wordPass-ru-uk-sourced-lexicons
+          path: .
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46572420837
+          name: wordPass-21-language-assets
+          path: native-packs
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46572420766
+          pattern: wordPass-*-growth-candidate
+          path: growth-candidates
+      - uses: actions/download-artifact@v7
+        with:
+          name: combined-native-staged
+          path: staged-native
+      - name: Build one ROM with both native and Latin expansions
+        run: |
+          make clean
+          make WP_21_MAIN=1 WP_LONG_CLASSIC=1 CYR_EXTERNAL_DIR=expanded-preview CJK_ASSETS_DIR=native-packs NATIVE_GROWTH_DIR=staged-native LATIN_GROWTH_DIR=growth-candidates
+          python3 tools/check/audit_rom_languages.py wordPass.nds wordPass.elf --nm "$DEVKITARM/bin/arm-none-eabi-nm" --expected 21 --expanded-manifest native-packs/EXPANDED-MANIFEST.json --native-growth-manifest staged-native/NATIVE-GROWTH-MANIFEST.json --output build/language-packed-audit.json
+          python3 tools/check/audit_latin_growth.py wordPass.nds --baseline-audit build/language-packed-audit.json --candidates growth-candidates --output build/combined-language-audit.json
+          python3 - <<'PY'
+          import json
+          r=json.load(open('build/combined-language-audit.json'))
+          assert len(r['languages'])==21
+          assert r['total_words']==4269320
+          assert r['new_supplemental_words']==900000
+          PY
+          python3 tools/check/rom_budget.py --rom wordPass.nds --elf wordPass.elf --mode native-growth --retail-root nitrofiles/lang --preview-root nitrofiles/cyrpreview --native-root nitrofiles/cjk --nm "$DEVKITARM/bin/arm-none-eabi-nm" --forbid-float-printf --output build/rom-budget-combined.json
+          sha256sum wordPass.nds > wordPass.nds.sha256
+          printf '%s\n' "$GITHUB_SHA" > SOURCE-REVISION.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wordPass-combined-growth-candidate
+          path: |
+            wordPass.nds
+            wordPass.elf
+            wordPass.nds.sha256
+            SOURCE-REVISION.txt
+            build/language-packed-audit.json
+            build/combined-language-audit.json
+            build/rom-budget-combined.json
+            native-packs/EXPANDED-MANIFEST.json
+            native-packs/*NOTICE.txt
+            native-packs/source-notices/
+            expanded-preview/*/LICENSE-SOURCE.txt
+            expanded-preview/*/SOURCE-MANIFEST.json
+            expanded-preview/*/EXPANSION-REPORT.json
+            growth-candidates/**/REPORT.json
+            growth-candidates/**/source/license
+            growth-candidates/**/surface-forms.tsv.gz
+            staged-native/NATIVE-GROWTH-MANIFEST.json
+            staged-native/provenance/
+
+  emulator:
+    needs: rom
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [latin, native-hunt, classic, legacy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: wordPass-combined-growth-candidate
+          path: .
+      - run: python3 -m pip install py-desmume pillow numpy pyelftools
+      - name: Verify exact candidate and exercise real game input
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          sha256sum -c wordPass.nds.sha256
+          test "$(cat SOURCE-REVISION.txt)" = "$GITHUB_SHA"
+          case "$SUITE" in
+            latin) python3 tools/emu/test_latin_growth.py wordPass.nds wordPass.elf screenshots ;;
+            native-hunt) python3 tools/emu/test_native_hunt.py wordPass.nds wordPass.elf screenshots growth ;;
+            classic) python3 tools/emu/test_long_classic.py wordPass.nds wordPass.elf screenshots/long
+                     python3 tools/emu/test_shelf_variants.py wordPass.nds wordPass.elf screenshots/hunt ;;
+            legacy) python3 tools/emu/test_integrated_languages.py wordPass.nds wordPass.elf screenshots/integrated
+                    python3 tools/emu/test_cjk_integration.py wordPass.nds wordPass.elf screenshots/cjk 21 ;;
+          esac
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: combined-${{ matrix.suite }}-screens
+          path: screenshots/**/*.png
+
+  verified-package:
+    needs: [rom, emulator]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: wordPass-combined-growth-candidate
+          path: verified
+      - run: |
+          cd verified
+          sha256sum -c wordPass.nds.sha256
+          test "$(cat SOURCE-REVISION.txt)" = "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wordPass-full-21-language-verified-ROM
+          path: verified/
