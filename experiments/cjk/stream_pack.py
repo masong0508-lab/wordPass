@@ -92,6 +92,10 @@ def fixtures(out):
                  (tuple(range(97,117)),'','twenty fixture')]
     extended=encode(base,long_rows,5,LONG_UNITS)
     (out/'long.cjx').write_bytes(extended)
+    capacity_rows = [(p+(122,)*16,'','Synthetic capacity fixture')
+                     for p in itertools.islice(itertools.product(range(97,123),repeat=4),200000)]
+    (out/'long-capacity.cjx').write_bytes(encode(base,capacity_rows,5,LONG_UNITS))
+    del capacity_rows
     for name,offset,replacement in [('long-bad-offset.cjx',HEADER.size+40,struct.pack('<I',1)),
                                     ('long-gap.cjx',HEADER.size+4,struct.pack('<H',99))]:
         changed=bytearray(extended)
