@@ -19,7 +19,7 @@ static void place(const char *w)
     }
     g.chainLen=0;g.fail=FAIL_NONE;
 }
-static void select(unsigned count)
+static void selectRoute(unsigned count)
 {
     for(unsigned i=0;i<count;i++){
         unsigned c=i/ROWS,r=i%ROWS;if(c&1)r=ROWS-1-r;
@@ -48,7 +48,7 @@ int main(void)
     assert(dictLookup("bed",3)==1&&dictLookup(word,51)==2);
     init();place(word);
     assert(boardHasWords(&g));
-    select(51);assert(g.chainLen==51);
+    selectRoute(51);assert(g.chainLen==51);
     char spelled[WORD_BUF];boardChainWord(&g,spelled);assert(!strcmp(spelled,word));
     int preview=boardChainScore(&g);assert(preview>0);
     S.longestLen=4;strcpy(S.longestWord,"book");
@@ -57,14 +57,14 @@ int main(void)
     assert(g.lastWordLen==51&&!strcmp(g.lastWord,word)&&!strcmp(g.bestWord,word));
     assert(g.ledgerN==1&&!strcmp(g.ledger[0],word)&&g.turn==1&&!g.chainLen);
     assert(S.longestLen==4&&!strcmp(S.longestWord,"book")&&S.bestWordPts==100);
-    place(word);select(51);assert(boardSubmit(&g)>0&&g.lastWordRepeat);
-    init();place(word);g.mode=MODE_DAILY;select(51);assert(g.chainLen==20);
-    init();place(word);g.training=true;select(51);assert(g.chainLen==20);
-    init();place(word);S.library=LIB_COMMON;select(51);assert(g.chainLen==20);
-    init();place(word);S.spelling=SPELL_US;select(51);assert(g.chainLen==20);
-    init();place(word);select(51);S.library=LIB_COMMON;
+    place(word);selectRoute(51);assert(boardSubmit(&g)>0&&g.lastWordRepeat);
+    init();place(word);g.mode=MODE_DAILY;selectRoute(51);assert(g.chainLen==20);
+    init();place(word);g.training=true;selectRoute(51);assert(g.chainLen==20);
+    init();place(word);S.library=LIB_COMMON;selectRoute(51);assert(g.chainLen==20);
+    init();place(word);S.spelling=SPELL_US;selectRoute(51);assert(g.chainLen==20);
+    init();place(word);selectRoute(51);S.library=LIB_COMMON;
     Game before=g;assert(!boardSubmit(&g)&&!memcmp(&g,&before,sizeof g));
-    init();char qs[57];memset(qs,'q',56);qs[56]=0;place(qs);select(56);
+    init();char qs[57];memset(qs,'q',56);qs[56]=0;place(qs);selectRoute(56);
     assert(g.chainLen==56);boardChainWord(&g,spelled);
     assert(strlen(spelled)==112&&!boardSubmit(&g));
     init();place("");assert(!boardHasWords(&g));
