@@ -24,6 +24,10 @@ static bool tileOK(unsigned locale,unsigned cp){
     default:return false;
     }
 }
+static int keyCompare(const uint16_t *a,const uint16_t *b,unsigned width){
+    for(unsigned i=0;i<width;i++)if(a[i]!=b[i])return a[i]<b[i]?-1:1;
+    return 0;
+}
 static int compare(const unsigned char *a,const uint16_t *b,unsigned width){
     for(unsigned i=0;i<width;i++){
         unsigned c=r16(a+2*i);if(c!=b[i])return c<b[i]?-1:1;
@@ -35,7 +39,7 @@ bool cjStreamOpen(CjStream *s,const char *path,const CjPack *base,uint32_t stamp
     cjStreamClose(s);
     if(!base||!base->lex.words||!base->glyphs||locale>7)return false;
     FILE *f=s->file=fopen(path,"rb");if(!f)return false;
-    unsigned char raw[ENTRY_MAX],chunk[512];
+    unsigned char raw[ENTRY_MAX],chunk[960];
     if(fseek(f,0,SEEK_END))goto fail;
     long size=ftell(f);
     if(size<HEAD||size>MAX_SIZE||fseek(f,0,SEEK_SET)||!readAll(f,raw,HEAD))goto fail;
@@ -49,17 +53,39 @@ bool cjStreamOpen(CjStream *s,const char *path,const CjPack *base,uint32_t stamp
     if(!width||r32(raw+8)!=stamp||!n||n>MAX_COUNT||!text||
        text>MAX_SIZE||HEAD+stride*n+text!=(uint32_t)size)goto fail;
     uint32_t h=2166136261u,at=0;
-    uint16_t prev[CJ_STREAM_MAX]={0};
+    uint16_t prev[CJ_STREAM_MAX]={0},validated[128]={0};
+    unsigned step=(n+CJ_STREAM_FENCES-1)/CJ_STREAM_FENCES,nextFence=step;
+    s->fenceStep=step;
+    unsigned batch=0,offset=0;
     for(uint32_t i=0;i<n;i++){
-        if(!readAll(f,raw,stride))goto fail;
-        h=hash(h,raw,stride);
+        if(!batch){
+            batch=(unsigned)(n-i);
+            if(batch>sizeof chunk/stride)batch=sizeof chunk/stride;
+            unsigned bytes=batch*stride;
+            if(!readAll(f,chunk,bytes))goto fail;
+            h=hash(h,chunk,bytes);offset=0;
+        }
+        memcpy(raw,chunk+offset,stride);offset+=stride;batch--;
         if(i&&compare(raw,prev,width)<=0)goto fail;
         unsigned len=0;
         for(unsigned j=0;j<width;j++){
             unsigned cp=r16(raw+2*j);prev[j]=(uint16_t)cp;
-            if(cp){if(j!=len||!tileOK(locale,cp)||!glyph(base,cp))goto fail;len++;}
+            if(cp){
+                if(j!=len)goto fail;
+                unsigned slot=cp&127u;
+                if(validated[slot]!=cp){
+                    if(!tileOK(locale,cp)||!glyph(base,cp))goto fail;
+                    validated[slot]=(uint16_t)cp;
+                }
+                len++;
+            }
         }
         if(len<2||(len<=CJ_MAX&&cjLookup(&base->lex,prev,(int)len)>=0))goto fail;
+        if(i==nextFence){
+            if(s->fenceCount>=CJ_STREAM_FENCES)goto fail;
+            memcpy(s->fences[s->fenceCount++],prev,sizeof prev);
+            nextFence+=step;
+        }
         unsigned bytes=r16(raw+fields+4);
         if(r32(raw+fields)!=at||r16(raw+fields+6)||bytes<3||bytes>sizeof s->cache||bytes>text-at)goto fail;
         at+=bytes;
@@ -93,8 +119,18 @@ int cjStreamFind(CjStream *s,const uint16_t *tiles,unsigned len){
     for(unsigned i=0;i<len;i++){if(!tiles[i])return -1;key[i]=tiles[i];}
     if(s->queryValid&&!memcmp(s->query,key,sizeof key))return s->queryResult;
     s->queryValid=false;
-    unsigned lo=0,hi=s->count;unsigned char raw[ENTRY_MAX];int result=-1;
-    while(lo<hi){
+    // Locate the one possible interval using the validated RAM checkpoints.
+    // Equality at a fence is already an exact match and needs no disk read.
+    unsigned fl=0,fh=s->fenceCount;
+    int result=-1;
+    while(fl<fh){
+        unsigned m=fl+(fh-fl)/2;int cmp=keyCompare(s->fences[m],key,s->width);
+        if(!cmp){result=(int)((m+1)*s->fenceStep);break;}
+        if(cmp<0)fl=m+1;else fh=m;
+    }
+    unsigned lo=fl?fl*s->fenceStep+1:0,hi=fl<s->fenceCount?(fl+1)*s->fenceStep:s->count;
+    unsigned char raw[ENTRY_MAX];
+    while(result<0&&lo<hi){
         unsigned m=lo+(hi-lo)/2;if(!entry(s,m,raw))return -1;
         int cmp=compare(raw,key,s->width);if(!cmp){result=(int)m;break;}
         if(cmp<0)lo=m+1;else hi=m;
