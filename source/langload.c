@@ -232,7 +232,7 @@ static bool hasLanguageFiles(int idx)
         }
         // Existence alone is not enough: detect corrupted magic and pool
         // headers before presenting a broken pack as a selectable language.
-        if (memcmp(head, magic[k], 4) != 0) return false;
+        if (memcmp(head, magic[k], 4) != 0 && (k != 0 || memcmp(head,"WPC3",4))) return false;
         if (k == 1 && !(head[4] == 40 && head[5] == 0 && head[6] == 0 && head[7] == 0)) return false;
         if (k == 2 && (head[4] > 1 || head[5])) return false;
     }
