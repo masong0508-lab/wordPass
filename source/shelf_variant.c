@@ -134,7 +134,8 @@ static bool markerPath(const char *cfg,char out[128],bool temp){
 static bool markerValid(const char *path){
     FILE *f=fopen(path,"rb");if(!f)return false;
     char b[5];bool ok=fread(b,1,sizeof b,f)==sizeof b&&!memcmp(b,"WPVB1",5)&&fgetc(f)==EOF&&!ferror(f);
-    if(fclose(f)!=0)ok=false;return ok;
+    if(fclose(f)!=0)ok=false;
+    return ok;
 }
 bool vsUnlockRead(const char *cfg){char path[128];return markerPath(cfg,path,false)&&markerValid(path);}
 bool vsUnlockWrite(const char *cfg){
