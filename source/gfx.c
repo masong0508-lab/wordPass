@@ -2,6 +2,9 @@
 // particles, floating popups, hardware fades and screen shake.
 #include "game.h"
 #include "legendary.h"
+#ifdef WP_LONG_CLASSIC
+#include "long_career.h"
+#endif
 #include "script_preview.h"
 #ifdef WP_CJK_MAIN
 #include "cjk_integrated.h"
@@ -1648,6 +1651,37 @@ static void drawOptionsHelp(void)
     if (G.optRow == 0 && S.theme == THEME_CLEAR) drawTextCenter(128, 141, menuLabel(UI_H_CLEAR), ACCENT, 1);
 }
 
+#ifdef WP_LONG_CLASSIC
+// Two 32-letter rows retain the full extended word without truncating the
+// old touch-screen ledger or drawing outside the top-screen frame.
+static void drawLongCareerWord(int y,const char *word,u16 color)
+{
+    if(!*word){drawTextCenter(128,y,"-",color,1);return;}
+    char line[33];
+    for(unsigned start=0;word[start];){
+        unsigned n=0;
+        while(n<32&&word[start+n]){line[n]=(char)(word[start+n]-'a'+'A');n++;}
+        line[n]=0;
+        drawTextCenter(128,y,line,color,1);
+        start+=n;y+=12;
+    }
+}
+static void drawLongCareerTop(void)
+{
+    const LongCareerRecord *r=longCareerGet((unsigned)langCur());
+    if(!r)return;
+    char info[40];
+    drawTextCenter(128,46,"EXTENDED CLASSIC RECORDS",GOLD_LT,1);
+    siprintf(info,"LONGEST: %u LETTERS",(unsigned)strlen(r->longest));
+    drawTextCenter(128,62,info,ACCENT,1);
+    drawLongCareerWord(76,r->longest,WHITE);
+    siprintf(info,"BEST LONG WORD: +%lu",(unsigned long)r->bestScore);
+    drawTextCenter(128,105,info,GOLD_LT,1);
+    drawLongCareerWord(119,r->bestWord,WHITE);
+    drawTextCenter(128,151,longCareerSaveError()?"SAVE FAILED":longCareerPersistent()?"RECORDS SAVED SEPARATELY":"SESSION ONLY",longCareerSaveError()?FIRE2:DIM_TEXT,1);
+    drawTextCenter(128,168,"B / TAP: BACK",ACCENT,1);
+}
+#endif
 static void drawTopTitle(void)
 {
     rectOutline(8, 8, 240, 176, GOLD_DK);
@@ -1724,6 +1758,9 @@ static void drawTopTitle(void)
             drawTextCenter(128,160,uk?"B / ДОТИК: НАЗАД":"B / КАСАНИЕ: НАЗАД",ACCENT,1);
             return;
         }
+#endif
+#ifdef WP_LONG_CLASSIC
+        if(S.language<LANG_COUNT){drawLongCareerTop();return;}
 #endif
         drawTextCenter(128, 84, ui(UI_S_CAREER), GOLD_LT, 1);
         drawTextCenter(128, 100, ui(UI_S_WORDSPEEKS), INK, 1);
