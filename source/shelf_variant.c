@@ -1,0 +1,153 @@
+#include "shelf_variant.h"
+#include <stdio.h>
+#include <string.h>
+
+VsGame variantShelf;
+bool variantLargeAvailable,variantLargeSaved;
+static const uint8_t columns[]={5,7,10},rows[]={5,8,10};
+static const VsLayout layouts[]={{9,7,38,33,35,29,10},{10,9,27,22,24,19,5},{5,4,20,17,18,15,8}};
+static const char *const names[]={"COMPACT SHELF","STANDARD SHELF","GRAND SHELF"};
+unsigned vsCapacity(unsigned size){return size<VS_SIZE_COUNT?columns[size]*rows[size]:0;}
+VsLayout vsLayout(unsigned size){return layouts[size<VS_SIZE_COUNT?size:VS_STANDARD];}
+const char *vsName(unsigned size){return names[size<VS_SIZE_COUNT?size:VS_STANDARD];}
+static uint32_t next(VsGame *s){s->rng=s->rng*1664525u+1013904223u;return s->rng;}
+bool vsBegin(VsGame *s,unsigned size,uint32_t seed,const VsRules *rules){
+    if(!s||size>=VS_SIZE_COUNT||!rules)return false;
+    unsigned total=0;
+    for(unsigned i=0;i<26;i++){total+=rules->weight[i];if(rules->weight[i]&&(!rules->value[i]||rules->value[i]>10))return false;}
+    if(!total||total>1024)return false;
+    VsRules copy=*rules;unsigned epoch=s->epoch+1;
+    memset(s,0,sizeof *s);s->epoch=epoch;s->size=size;s->cols=columns[size];s->rows=rows[size];s->cells=vsCapacity(size);
+    s->rng=seed;s->rules=copy;return true;
+}
+// Project an actual source spelling onto the active tile alphabet; no
+// truncation, fabricated words, or bare Q on a Qu-only shelf.
+static unsigned tokenize(const VsGame *s,const char *word,uint8_t *tiles){
+    if(!s||!word||!s->cells)return 0;
+    unsigned n=0,i=0;
+    while(word[i]){
+        if(i>=VS_WORD_MAX||word[i]<'a'||word[i]>'z'||n>=s->cells)return 0;
+        unsigned ch=(unsigned)(word[i++]-'a');
+        if(!s->rules.weight[ch])return 0;
+        if(ch=='q'-'a'&&s->rules.qu){if(word[i]!='u'||i>=VS_WORD_MAX)return 0;i++;}
+        if(tiles)tiles[n]=(uint8_t)ch;
+        n++;
+    }
+    return i>=3&&n>=3?n:0;
+}
+unsigned vsFit(const VsGame *s,const char *word){return tokenize(s,word,NULL);}
+bool vsAdjacent(const VsGame *s,unsigned a,unsigned b){
+    if(a>=s->cells||b>=s->cells||a==b)return false;
+    int ac=(int)(a/s->rows),ar=(int)(a%s->rows),bc=(int)(b/s->rows),br=(int)(b%s->rows);
+    int dc=bc-ac,dr=br-ar;
+    if(!dc)return dr==1||dr==-1;
+    return (dc==1||dc==-1)&&(dr==0||dr==((ac&1)?1:-1));
+}
+static void reverse(uint8_t *p,unsigned lo,unsigned hi){while(lo<hi){uint8_t t=p[lo];p[lo++]=p[hi];p[hi--]=t;}}
+bool vsDeal(VsGame *s,const char *target){
+    uint8_t keys[VS_CELLS],route[VS_CELLS];
+    unsigned n=tokenize(s,target,keys);if(!n)return false;
+    memmove(s->target,target,strlen(target)+1);
+    s->targetTiles=n;s->len=0;s->waiting=s->matched=s->rejected=false;
+    unsigned weight=0;for(unsigned i=0;i<26;i++)weight+=s->rules.weight[i];
+    for(unsigned i=0;i<s->cells;i++){
+        unsigned v=(next(s)>>8)%weight,ch=0;
+        while(v>=s->rules.weight[ch])v-=s->rules.weight[ch++];
+        s->tile[i]=(uint8_t)ch;
+    }
+    unsigned flags=next(s)>>29;
+    for(unsigned i=0;i<s->cells;i++){
+        unsigned c,r;
+        if(flags&4){c=i/s->rows;r=i%s->rows;if(c&1)r=s->rows-1-r;}
+        else{r=i/s->cols;c=i%s->cols;if(r&1)c=s->cols-1-c;}
+        if(flags&1)c=s->cols-1-c;
+        if(flags&2)r=s->rows-1-r;
+        route[i]=(uint8_t)(c*s->rows+r);
+    }
+    // Mix a Hamiltonian route before choosing a contiguous segment.
+    // Bounded endpoint reversals retain every unique adjacent cell.
+    for(unsigned k=0;k<192;k++){
+        unsigned end=next(s)>>31,i=(next(s)>>8)%s->cells;
+        if(!end){if(i>1&&vsAdjacent(s,route[0],route[i]))reverse(route,0,i-1);}
+        else if(i+2<s->cells&&vsAdjacent(s,route[s->cells-1],route[i]))reverse(route,i+1,s->cells-1);
+    }
+    unsigned start=(next(s)>>8)%(s->cells-n+1);
+    for(unsigned i=0;i<n;i++){s->solution[i]=route[start+i];s->tile[s->solution[i]]=keys[i];}
+    s->epoch++;return true;
+}
+int vsHit(const VsGame *s,int x,int y){
+    VsLayout l=vsLayout(s->size);int dx=x-(int)l.x;
+    if(dx<0)return -1;
+    unsigned c=(unsigned)dx/l.dx;if(c>=s->cols||(unsigned)dx%l.dx>=l.w)return -1;
+    int dy=y-(int)l.y-(int)((c&1)*l.odd);
+    if(dy<0)return -1;
+    unsigned r=(unsigned)dy/l.dy;
+    if(r>=s->rows||(unsigned)dy%l.dy>=l.h)return -1;
+    return (int)(c*s->rows+r);
+}
+int vsOrder(const VsGame *s,unsigned cell){for(unsigned i=0;i<s->len;i++)if(s->chain[i]==cell)return (int)i;return -1;}
+bool vsAdd(VsGame *s,unsigned cell){
+    if(s->waiting||cell>=s->cells)return false;
+    int old=vsOrder(s,cell);
+    if(old>=0){if((unsigned)old+1==s->len)return false;s->len=(unsigned)old+1;}
+    else{if(s->len>=s->cells||(s->len&&!vsAdjacent(s,s->chain[s->len-1],cell)))return false;s->chain[s->len++]=(uint8_t)cell;}
+    s->rejected=false;s->epoch++;return true;
+}
+bool vsBack(VsGame *s){if(s->waiting||!s->len)return false;s->len--;s->rejected=false;s->epoch++;return true;}
+void vsClear(VsGame *s){if(!s->waiting&&(s->len||s->rejected)){s->len=0;s->rejected=false;s->epoch++;}}
+unsigned vsSpell(const VsGame *s,char out[VS_SPELL_BUF]){
+    unsigned n=0;out[0]=0;
+    if(s->len>s->cells||s->cells>VS_CELLS)return 0;
+    for(unsigned i=0;i<s->len;i++){
+        unsigned cell=s->chain[i];if(cell>=s->cells||s->tile[cell]>=26){out[0]=0;return 0;}
+        unsigned ch=s->tile[cell];out[n++]=(char)('a'+ch);if(ch=='q'-'a'&&s->rules.qu)out[n++]='u';
+    }
+    out[n]=0;return n;
+}
+int vsSubmit(VsGame *s,VsAccept accept,void *context){
+    if(s->waiting)return VS_REJECTED;
+    char word[VS_SPELL_BUF];unsigned n=vsSpell(s,word);
+    if(s->len<3||n<3||n>VS_WORD_MAX||!accept)goto reject;
+    bool used[VS_CELLS]={false};unsigned base=0;
+    for(unsigned i=0;i<s->len;i++){
+        unsigned cell=s->chain[i];if(cell>=s->cells||used[cell]||(i&&!vsAdjacent(s,s->chain[i-1],cell)))goto reject;
+        used[cell]=true;base+=s->rules.value[s->tile[cell]];
+    }
+    if(!accept(word,n,context))goto reject;
+    unsigned mult=n<=4?1:n<=6?2:n<=8?3:4;
+    s->matched=!strcmp(word,s->target);
+    s->points=base*mult*10+(s->matched?500+20*n:0);
+    s->score=s->score>999999999u-s->points?999999999u:s->score+s->points;
+    memcpy(s->last,word,n+1);s->len=0;s->waiting=true;s->rejected=false;
+    if(s->matched&&s->goals<9999)s->goals++;
+    s->epoch++;return s->matched?VS_TARGET:VS_SCORED;
+reject:
+    if(!s->rejected){s->rejected=true;s->epoch++;}
+    return VS_REJECTED;
+}
+static bool markerPath(const char *cfg,char out[128],bool temp){
+    if(!cfg||!*cfg)return false;
+    const char *suffix=temp?".wide.tmp":".wide";size_t n=strlen(cfg),m=strlen(suffix);
+    if(n>=128||m>=128-n)return false;
+    memcpy(out,cfg,n);memcpy(out+n,suffix,m+1);return true;
+}
+static bool markerValid(const char *path){
+    FILE *f=fopen(path,"rb");if(!f)return false;
+    char b[5];bool ok=fread(b,1,sizeof b,f)==sizeof b&&!memcmp(b,"WPVB1",5)&&fgetc(f)==EOF&&!ferror(f);
+    if(fclose(f)!=0)ok=false;return ok;
+}
+bool vsUnlockRead(const char *cfg){char path[128];return markerPath(cfg,path,false)&&markerValid(path);}
+bool vsUnlockWrite(const char *cfg){
+    char path[128],temp[128];
+    if(!markerPath(cfg,path,false)||!markerPath(cfg,temp,true))return false;
+    if(markerValid(path))return true;
+    FILE *f=fopen(temp,"wb");if(!f)return false;
+    bool ok=fwrite("WPVB1",1,5,f)==5;if(fclose(f)!=0)ok=false;
+    if(ok&&markerValid(temp)){
+        // A malformed marker cannot revoke a valid one; a complete temp
+        // is checked before replacing a damaged primary.
+        if(rename(temp,path)==0)return markerValid(path);
+        if(!markerValid(path)&&remove(path)==0&&rename(temp,path)==0)return markerValid(path);
+    }
+    remove(temp);return false;
+}
