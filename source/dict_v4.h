@@ -22,6 +22,8 @@ typedef struct {
 } V4Dict;
 bool v4DictOpen(V4Dict *view, const uint8_t *data, size_t bytes);
 int v4DictLookupIds(const V4Dict *view, const uint8_t *ids, int symbols);
+// Decode one existing record by length/ordinal, preserving Ukrainian punctuation.
+bool v4DictSampleIds(const V4Dict *view,int length,uint32_t ordinal,uint8_t out[WPD4_MAX_WORD],uint32_t *mask);
 // A tile path has no apostrophe tile. Return the stored, unambiguous
 // spelling alongside the tier; bit i inserts U+02BC BEFORE letter i.
 // Exact UTF-8 lookup separately requires that punctuation be present.
