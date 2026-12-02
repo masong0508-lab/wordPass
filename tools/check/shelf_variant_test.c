@@ -36,6 +36,11 @@ int main(void){
         for(unsigned c=0;c<g.cols;c++)for(unsigned row=0;row<g.rows;row++){
             int x=(int)(l.x+c*l.dx+l.w/2),y=(int)(l.y+row*l.dy+(c&1)*l.odd+l.h/2);
             assert(x<206&&y<192&&vsHit(&g,x,y)==(int)(c*g.rows+row));
+            int mx=x+vsBoardOffset(true);
+            assert(mx>=52&&mx<256&&vsHitHand(&g,mx,y,true)==(int)(c*g.rows+row));
+            assert(vsHitHand(&g,x,y,false)==(int)(c*g.rows+row));
+            assert(vsHitHand(&g,vsPanelX(true)+23,y,true)<0);
+            assert(vsHitHand(&g,vsPanelX(false)+23,y,false)<0);
         }
         assert(vsHit(&g,-1,0)<0&&vsHit(&g,206,94)<0&&vsHit(&g,255,191)<0);
         assert(vsSubmit(&g,known,NULL)==VS_REJECTED&&g.rejected);
