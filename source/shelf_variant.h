@@ -3,7 +3,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 enum { VS_SMALL,VS_STANDARD,VS_LARGE,VS_SIZE_COUNT };
-enum { VS_CELLS=100,VS_WORD_MAX=64,VS_SPELL_BUF=2*VS_CELLS+1,VS_UNLOCK_GOALS=3, VS_HINT_MAX=3 };
+enum { VS_CELLS=100,VS_WORD_MAX=64,VS_SPELL_BUF=2*VS_CELLS+1,VS_UNLOCK_GOALS=3, VS_HINT_MAX=3, VS_SIDE_LIMIT=8, VS_STREAK_MAX=5 };
+enum { VS_SIDE_OK,VS_SIDE_REPEAT,VS_SIDE_FULL };
 enum { VS_REJECTED,VS_SCORED,VS_TARGET };
 typedef struct {
     uint8_t weight[26],value[26];
@@ -25,6 +26,9 @@ typedef struct {
     bool dragActive,cursorActive;
     uint8_t hintUses,hintCell;
     bool hintShown;
+    // Exact side-word history, scoped to the current target. Never persisted.
+    uint8_t sideCount,sideBlocked,streak;
+    uint8_t sideLengths[VS_SIDE_LIMIT],sideWords[VS_SIDE_LIMIT][VS_WORD_MAX];
 } VsGame;
 typedef bool (*VsAccept)(const char *word,unsigned len,void *context);
 extern VsGame variantShelf;
@@ -53,6 +57,9 @@ void vsMarks(const VsGame *s,uint8_t out[VS_CELLS]);
 // Explicit help reveals the next planted route tile; it never selects it.
 bool vsHint(VsGame *s);
 unsigned vsTargetBonus(const VsGame *s,unsigned letters);
+// A byte key is ASCII spelling or a native uint16_t path (up to 40 bytes).
+bool vsClaimSide(VsGame *s,const void *word,unsigned bytes);
+void vsFinishScore(VsGame *s,unsigned base,unsigned letters,bool matched);
 unsigned vsGoalLimit(const VsGame *s,bool native);
 int vsOrder(const VsGame *s,unsigned cell);
 bool vsAdd(VsGame *s,unsigned cell);
