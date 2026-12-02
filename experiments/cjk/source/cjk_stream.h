@@ -3,6 +3,7 @@
 #include "cjk_pack.h"
 
 #define CJ_STREAM_MAX 20
+#define CJ_STREAM_FENCES 64  // bounded in-RAM index; never scales with vocabulary count
 // Experimental read-only supplement: no per-word resident allocation.
 // Enabled in Classic manual play only by the optional native growth build.
 typedef struct {
@@ -15,6 +16,8 @@ typedef struct {
     int queryResult;
     bool queryValid;
     unsigned textIndex, meaningOffset;
+    unsigned fenceStep, fenceCount;
+    uint16_t fences[CJ_STREAM_FENCES][CJ_STREAM_MAX];
 } CjStream;
 
 // Start zero-initialized. The base pack must outlive the stream.
