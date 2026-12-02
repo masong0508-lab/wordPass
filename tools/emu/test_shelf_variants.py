@@ -19,7 +19,7 @@ def main(rom,elf,out):
     assert e.state()['state']==ST_TITLE,'training gate bypassed'
     e.set_tutor(1);enter()
     assert e.state()['state']==ST_VARIANT
-    members=('size','cols','rows','cells','targetTiles','goals','len','score','solution','waiting','matched','target','last')
+    members=('size','cols','rows','cells','targetTiles','goals','len','score','solution','waiting','matched','hintUses','hintCell','hintShown','target','last')
     offsets=member_offsets(elf,'variantShelf',members)
     addr=symbol(elf,'variantShelf')
     def raw(name,n):
@@ -41,6 +41,11 @@ def main(rom,elf,out):
         e.press('UP',settle=5);e.press('SELECT',settle=5)
         assert num('len')==1,'controller selection failed'
         e.press('B',settle=5);assert num('len')==0
+        e.tap(229,85,settle=5)
+        assert raw('hintUses',1)[0]==1 and raw('hintShown',1)[0]==1 and raw('hintCell',1)[0]==raw('solution',1)[0]
+        assert num('len')==0,'hint must not add a tile'
+        e.tap(229,85,settle=5);assert raw('hintUses',1)[0]==1
+        e.press('X',settle=10);assert raw('hintUses',1)[0]==1 and raw('hintShown',1)[0]==0
     def solve():
         size=num('size');cols=num('cols');rows=num('rows')
         x,y,dx,dy,w,h,odd=LAYOUTS[size]
