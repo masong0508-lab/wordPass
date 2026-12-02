@@ -82,7 +82,7 @@ bool langApply(int idx, const u8 *dict, size_t dictBytes, const u8 *pools, size_
     LangTables t = ENGLISH;
     bool ok = true;
     if (idx > 0 && idx < LANG_COUNT && dict && pools && langParseLetters(letters, lettersBytes, &t)) {
-        if (!dictSet(dict, dictBytes)) ok = false;
+        if (!dictSetForLanguage(dict, dictBytes, idx)) ok = false;
         if (!poolsSet(pools, poolBytes)) ok = false;
     } else ok = idx == 0;
     if (!ok) { t = ENGLISH; idx = 0; }
