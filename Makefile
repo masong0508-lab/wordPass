@@ -86,6 +86,9 @@ CFLAGS += -DWP_BUILD_REV=\"$(WP_BUILD_REV)\"
 ifeq ($(WP_EXPERIMENTAL_LOCKDOWN_RAMP),1)
 CFLAGS += -DWP_EXPERIMENTAL_LOCKDOWN_RAMP=1
 endif
+ifeq ($(WP_LONG_CLASSIC),1)
+CFLAGS += -DWP_LONG_CLASSIC
+endif
 CXXFLAGS := $(CFLAGS) -fno-rtti -fno-exceptions
 ASFLAGS  := -g $(ARCH)
 LDFLAGS   = -specs=ds_arm9.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
@@ -270,6 +273,8 @@ check: check-lockdown-ramp
 	$(BUILD)/script_daily_check
 	gcc -std=gnu11 -Wall -Wextra -Wshadow -I tools/check/stub -I source $(CHECK_SRC) -o $(BUILD)/check
 	$(BUILD)/check
+	gcc -std=gnu11 -O2 -Wall -Wextra -Wshadow -DWP_LONG_CLASSIC -Itools/check/stub -Isource tools/check/long_classic_test.c $(filter-out tools/check/board_test.c,$(CHECK_SRC)) -o $(BUILD)/long_classic_check
+	$(BUILD)/long_classic_check
 	gcc -std=gnu11 -O1 -Wall -Wextra -Wshadow -I tools/check/stub -I source $(BOT_SRC) -lm -o $(BUILD)/bot_check
 	$(BUILD)/bot_check --selftest
 	python3 tools/music/build_songs.py --check || (echo 'source/songs.c is not what tools/music/songs_src.py generates: run make songs'; exit 1)
