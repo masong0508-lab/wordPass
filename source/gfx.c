@@ -3659,7 +3659,7 @@ static void drawLegendBoard(void)
     drawTextCenter(227,106,"SUBMIT",WHITE,1);
     fillRect(204,131,46,29,C(8,9,14));rectOutline(204,131,46,29,GOLD_DK);
     drawTextCenter(227,142,"CLEAR",WHITE,1);
-    char progress[16];snprintf(progress,sizeof progress,"%u/%u",legendShelf.length,legendShelf.count);
+    char progress[16];sniprintf(progress,sizeof progress,"%u/%u",legendShelf.length,legendShelf.count);
     drawTextCenter(227,30,progress,GOLD_LT,1);
     drawTextCenter(227,50,"L/R",ACCENT,1);
     drawTextCenter(227,62,"CHANGE",DIM_TEXT,1);
