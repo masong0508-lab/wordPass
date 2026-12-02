@@ -6,7 +6,12 @@
 #define CJ_COLS 6
 #define CJ_ROWS 6
 #define CJ_CELLS (CJ_COLS*CJ_ROWS)
-#define CJ_MAX 6
+#define CJ_MAX 6 /* published word/password and CJK1/2 record width */
+#ifdef WP_NATIVE_LONG_WORDS
+#define CJ_CHAIN_MAX 20
+#else
+#define CJ_CHAIN_MAX CJ_MAX
+#endif
 enum { CJ_FIRE_OFF=-1,CJ_FIRE_RELAXED=0,CJ_FIRE_NORMAL=1,CJ_FIRE_FAST=2 };
 enum { CJ_LOSS_NONE=0,CJ_LOSS_FIRE=1 };
 typedef struct {
@@ -25,7 +30,7 @@ typedef struct {
     uint16_t tile[CJ_CELLS];
     uint16_t pass[CJ_MAX];
     uint8_t back[CJ_CELLS], opened[CJ_CELLS], surveyed[CJ_CELLS];
-    uint8_t chain[CJ_MAX], len, passLen, foundMask;
+    uint8_t chain[CJ_CHAIN_MAX], len, passLen, foundMask;
     int8_t focus;
     uint16_t lastWord;
     uint32_t rng, score, turns;
@@ -58,6 +63,8 @@ typedef int (*CjExtraLookup)(void *context,const uint16_t *tiles,unsigned len);
 int cjSelectedWith(const CjGame *g,CjExtraLookup extra,void *context);
 int cjSubmitWith(CjGame *g,CjExtraLookup extra,void *context);
 bool cjAdd(CjGame *g,int cell);
+// A supplemental frontend may opt into longer chains; base modes stay at six.
+bool cjAddWithLimit(CjGame *g,int cell,unsigned limit);
 bool cjSubmit(CjGame *g);
 int cjClue(const CjGame *g,int cell);
 // Read only an already-public clue; do not count uncovered diamonds twice.
