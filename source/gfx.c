@@ -1710,6 +1710,11 @@ static void drawTopTitle(void)
         drawTextCenter(128,85,"CONNECT TWO OR MORE CHARACTERS",WHITE,1);
         drawTextCenter(128,108,"WORDS REVEAL PASSWORD CLUES",ACCENT,1);
         drawTextCenter(128,130,"ONE SCORED DAILY PER DATE",INK,1);
+#ifdef WP_NATIVE_HUNT
+        if(S.tutorDone||S.shelvesCleared||scriptCareer[S.language-LANG_COUNT].cleared)
+            drawTextCenter(128,153,"L+R+SEL: WORD HUNT",ACCENT,1);
+        else
+#endif
         drawTextCenter(128,153,"TRAINING HAS NO FIRE",DIM_TEXT,1);
         drawText(16,175,WP_BUILD_LABEL,DIM_TEXT,1);
         drawText(192,175,WP_BUILD_FLAVOR,DIM_TEXT,1);
@@ -3614,7 +3619,7 @@ static void drawTop(const Game *g)
     if(g->state==ST_VARIANT){drawVariantTop();return;}
     if(g->state==ST_LEGEND){drawLegendTop();return;}
 #ifdef WP_CJK_MAIN
-    if(g->state==ST_CJK_PLAY){cjkDraw(cur,true,clipY0,clipY1);return;}
+    if(g->state==ST_CJK_PLAY||g->state==ST_NATIVE_HUNT){cjkDraw(cur,true,clipY0,clipY1);return;}
 #endif
 #ifdef WP_CYR_PREVIEW
     if (g->state == ST_SCRIPT_PREVIEW) { drawScriptPreviewTop(); return; }
@@ -4756,7 +4761,7 @@ static void topSigs(const Game *g, u32 sig[4])
         return;
     }
 #ifdef WP_CJK_MAIN
-    if(g->state==ST_CJK_PLAY){
+    if(g->state==ST_CJK_PLAY||g->state==ST_NATIVE_HUNT){
         for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=0xc4a00000u+cjkEpoch;
         return;
     }
@@ -5050,8 +5055,8 @@ void gfxFrame(const Game *g)
     // Static CJK boards change only on input. Each of the two physical
     // VRAM banks must receive the new epoch once, then can flip untouched.
     static unsigned cjkBankEpoch[2],cjkBankValid;
-    if(g->state!=ST_CJK_PLAY)cjkBankValid=0;
-    if(g->state==ST_CJK_PLAY){
+    if(g->state!=ST_CJK_PLAY&&g->state!=ST_NATIVE_HUNT)cjkBankValid=0;
+    if(g->state==ST_CJK_PLAY||g->state==ST_NATIVE_HUNT){
         unsigned bank=(unsigned)backBank&1u,bit=1u<<bank;
         if(!(cjkBankValid&bit)||cjkBankEpoch[bank]!=cjkEpoch){
             cjkDraw(cur,false,0,SCREEN_H);
@@ -5148,7 +5153,7 @@ void gfxFrame(const Game *g)
     cur = vramSub;
     int kind = menuState(g->state) ? (g->state == ST_GUIDE ? 2 : 1) : 0;   // title/options/ledger, the guide, in-game
 #ifdef WP_CJK_MAIN
-    if(g->state==ST_CJK_PLAY)kind=3;
+    if(g->state==ST_CJK_PLAY||g->state==ST_NATIVE_HUNT)kind=3;
 #endif
     if(g->state==ST_LEGEND)kind=4;
     if(g->state==ST_VARIANT)kind=5;
@@ -5162,7 +5167,7 @@ void gfxFrame(const Game *g)
     for (int sl = 0; sl < 4 && n < 2; sl++) if ((topNeed & (1 << sl)) && sliceFits(sl)) list[n++] = sl;
     // CJK has no frame-driven HUD animation; only dirty slices are needed.
 #ifdef WP_CJK_MAIN
-    if(g->state!=ST_CJK_PLAY)
+    if(g->state!=ST_CJK_PLAY&&g->state!=ST_NATIVE_HUNT)
 #endif
     if (n < 2 && (n || topNeed == 0) && sliceFits(frame & 3) && !(n && list[0] == (frame & 3))) list[n++] = frame & 3;
     for (int i = 0; i < n; i++) {
