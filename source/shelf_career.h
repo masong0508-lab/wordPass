@@ -1,7 +1,7 @@
 #ifndef WORDPASS_SHELF_CAREER_H
 #define WORDPASS_SHELF_CAREER_H
 #include "shelf_variant.h"
-enum { VH_LANGS=11, VH_LIMIT=999999999 };
+enum { VH_LEGACY_LANGS=11, VH_LANGS=21, VH_LIMIT=999999999 };
 typedef struct {
     uint32_t words,targets,bestRun,longest;
 } VhRecord;
