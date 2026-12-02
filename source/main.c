@@ -2,6 +2,10 @@
 // and fire that punishes lazy words and careless peeling.
 #include "game.h"
 #include "legendary.h"
+#ifdef WP_LONG_CLASSIC
+#include "long_career.h"
+_Static_assert((int)LC_LANGUAGES==(int)LANG_COUNT && (int)LC_WORD_MAX==LIVE_WORD_MAX,"extended career layout");
+#endif
 #include "script_preview.h"
 #ifdef WP_CJK_MAIN
 #include "cjk_integrated.h"
@@ -568,6 +572,12 @@ static void submitChain(void)
     bool newClue = cn >= 3 && !G.wordClue[cc[cn - 1]][cr[cn - 1]];
     int gained = boardSubmit(&G);
     if (gained > 0) {
+#ifdef WP_LONG_CLASSIC
+        if(G.mode==MODE_CLASSIC&&!G.practice&&!G.training&&G.lastWordLen>MAX_WORD){
+            bool record=longCareerNote((unsigned)langCur(),G.lastWord,(uint32_t)gained);
+            if(record||longCareerSaveError())(void)longCareerFlush();
+        }
+#endif
         for (int i = 0; i < cn; i++) gfxBurst(cc[i], cr[i], BURST_SHATTER, cl[i]);
         char ps[12]; siprintf(ps, "+%d", gained);
         gfxPopup(cc[cn / 2], cr[cn / 2], ps, 1);
@@ -963,6 +973,9 @@ static int trainingCardQueued;
 int main(void)
 {
     settingsInit();
+#ifdef WP_LONG_CLASSIC
+    longCareerLoad(settingsPersistent()?settingsCfgPath():NULL);
+#endif
     legendAwards=legendSavedAwards=legendReadAwards(settingsPersistent()?settingsCfgPath():NULL);
 #ifdef WP_CYR_MAIN
     scriptCareerLoad(settingsPersistent()?settingsCfgPath():NULL);
