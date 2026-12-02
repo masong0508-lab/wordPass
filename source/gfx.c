@@ -5,6 +5,9 @@
 #include "shelf_variant.h"
 #include "shelf_career.h"
 #include "shelf_labels.h"
+#ifdef WP_NATIVE_HUNT
+#include "cyr_hunt.h"
+#endif
 #ifdef WP_LONG_CLASSIC
 #include "long_career.h"
 #endif
@@ -1790,6 +1793,10 @@ static void drawTopTitle(void)
     drawText(16, 175, WP_BUILD_LABEL, DIM_TEXT, 1);
     drawText(192, 175, WP_BUILD_FLAVOR, DIM_TEXT, 1);
     if (G.msg[0]) drawTextCenter(128, 158, G.msg, GOLD_LT, 1);   // e.g. SET THE DS CLOCK FOR DAILY
+#ifdef WP_NATIVE_HUNT
+    else if(scriptMenu()&&(S.tutorDone||S.shelvesCleared||scriptCareer[S.language-LANG_COUNT].cleared))
+        drawTextCenter(128,158,S.language==LANG_UK?"L+R+SEL: ПОШУК СЛІВ":"L+R+SEL: ПОИСК СЛОВ",ACCENT,1);
+#endif
     else if(S.language<LANG_COUNT&&(S.tutorDone||S.shelvesCleared))
         {
         char hunt[48];siprintf(hunt,"L+R+SEL: %s",vhLabel((unsigned)langCur(),VH_HUNT));
@@ -3468,6 +3475,73 @@ static void variantButton(int x,int y,const char *label,u16 color)
     fillRect(x,y,46,29,C(7,10,14));rectOutline(x,y,46,29,color);
     drawTextCenter(x+23,y+11,label,WHITE,1);
 }
+#ifdef WP_NATIVE_HUNT
+static void cyrHuntWord(const uint16_t *key,unsigned n,uint32_t mask,int y,u16 color)
+{
+    if(n>NH_MAX)n=NH_MAX;
+    if(!n){drawTextCenter(128,y,"-",DIM_TEXT,1);return;}
+    for(unsigned offset=0;offset<n;offset+=10){
+        unsigned count=n-offset;if(count>10)count=10;
+        int x=128-(int)count*10;
+        for(unsigned i=0;i<count;i++){
+            unsigned index=offset+i;
+            if(mask&(1u<<index))drawGlyph(x+(int)i*20-2,y,fontGlyphCodepoint(0x02bc),GOLD_LT,1);
+            drawGlyph(x+(int)i*20+5,y,fontGlyphCodepoint(key[index]),color,2);
+        }
+        y+=17;
+    }
+}
+static void drawCyrHuntBoard(void)
+{
+    const NhGame *h=&cyrHunt.game;const VsGame *v=&h->grid;
+    VsLayout l=vsLayout(v->size);bool left=S.hand==HAND_LEFT,uk=S.language==LANG_UK;
+    int bx=vsBoardOffset(left),panel=vsPanelX(left);
+    fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);
+    bool marked[VS_CELLS]={false};
+    for(unsigned i=0;i<v->len;i++)if(v->chain[i]<v->cells)marked[v->chain[i]]=true;
+    for(unsigned c=0;c<v->cols;c++)for(unsigned r=0;r<v->rows;r++){
+        unsigned cell=c*v->rows+r;int x=bx+(int)(l.x+c*l.dx),y=(int)(l.y+r*l.dy+(c&1)*l.odd);
+        bool selected=marked[cell];
+        fillRect(x,y,(int)l.w,(int)l.h,selected?C(9,21,18):C(6,9,15));
+        rectOutline(x,y,(int)l.w,(int)l.h,selected?GOLD_LT:GOLD_DK);
+        int scale=v->size==VS_LARGE?1:2;
+        drawGlyph(x+((int)l.w-5*scale)/2,y+((int)l.h-7*scale)/2,fontGlyphCodepoint(h->tiles[cell]),selected?GOLD_LT:WHITE,scale);
+    }
+    char info[18];siprintf(info,"%u/%u",v->len,v->cells);
+    drawTextCenter(panel+23,20,info,GOLD_LT,1);
+    drawTextCenter(panel+23,36,uk?"КЛІТКИ":"КЛЕТКИ",DIM_TEXT,1);
+    variantButton(panel,48,uk?"РОЗМІР":"РАЗМЕР",ACCENT);
+    variantButton(panel,94,v->waiting?(uk?"ДАЛІ":"ДАЛЕЕ"):"OK",ACCENT);
+    variantButton(panel,131,uk?"ОЧИСТ.":"СБРОС",GOLD_DK);
+    drawTextCenter(panel+23,174,"START",DIM_TEXT,1);
+}
+static void drawCyrHuntTop(void)
+{
+    const NhGame *h=&cyrHunt.game;const VsGame *v=&h->grid;bool uk=S.language==LANG_UK;
+    static const char *const titles[2][VS_SIZE_COUNT]={{"МАЛАЯ ПОЛКА","ОБЫЧНАЯ ПОЛКА","БОЛЬШАЯ ПОЛКА"},{"МАЛА ПОЛИЦЯ","ЗВИЧАЙНА ПОЛИЦЯ","ВЕЛИКА ПОЛИЦЯ"}};
+    char info[48];fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);rectOutline(5,5,246,182,GOLD_DK);
+    drawTextCenter(128,10,titles[uk][v->size],GOLD_LT,1);
+    siprintf(info,"%u X %u / %u",v->cols,v->rows,v->cells);drawTextCenter(128,22,info,ACCENT,1);
+    drawTextCenter(128,34,uk?"ЦІЛЬ":"ЦЕЛЬ",DIM_TEXT,1);
+    cyrHuntWord(h->target,v->targetTiles,cyrHunt.targetMask,44,WHITE);
+    siprintf(info,"%s %lu  /  %u",uk?"БАЛИ":"ОЧКИ",(unsigned long)v->score,v->goals);
+    drawTextCenter(128,79,info,GOLD_LT,1);
+    if(v->waiting){
+        drawTextCenter(128,91,v->matched?(uk?"ЦІЛЬ ЗНАЙДЕНО":"ЦЕЛЬ НАЙДЕНА"):(uk?"СЛОВО ПРИЙНЯТО":"СЛОВО ПРИНЯТО"),ACCENT,1);
+        cyrHuntWord(h->last,h->lastLen,cyrHunt.lastMask,102,WHITE);
+    }else{
+        drawTextCenter(128,91,v->rejected?(uk?"НЕМАЄ В СЛОВНИКУ":"НЕТ В СЛОВАРЕ"):(uk?"ВАШЕ СЛОВО":"ВАШЕ СЛОВО"),v->rejected?FIRE2:ACCENT,1);
+        uint16_t key[VS_CELLS];unsigned n=nhSpell(h,key);
+        cyrHuntWord(key,n,0,102,WHITE);
+    }
+    const VhRecord *r=vhGet((unsigned)S.language,v->size);
+    if(r){siprintf(info,"%s %lu",uk?"РЕКОРД":"РЕКОРД",(unsigned long)r->bestRun);drawTextCenter(128,138,info,GOLD_LT,1);}
+    if(variantLargeAvailable)drawTextCenter(128,149,uk?"ВЕЛИКА ПОЛИЦЯ ВІДКРИТА":"БОЛЬШАЯ ПОЛКА ОТКРЫТА",ACCENT,1);
+    else{siprintf(info,"%s %u/%u",uk?"ВЕЛИКА":"БОЛЬШАЯ",vhCompactProgress(),VS_UNLOCK_GOALS);drawTextCenter(128,149,info,DIM_TEXT,1);}
+    drawTextCenter(128,161,vhSaveError()?(uk?"ПОМИЛКА ЗБЕРЕЖЕННЯ":"ОШИБКА СОХРАНЕНИЯ"):vhPersistent()?(uk?"ЗБЕРЕЖЕНО":"СОХРАНЕНО"):(uk?"ЛИШЕ СЕСІЯ":"ТОЛЬКО СЕАНС"),vhSaveError()?FIRE2:DIM_TEXT,1);
+    drawTextCenter(128,173,"L/R  X  START",WHITE,1);
+}
+#endif
 static void drawVariantBoard(void)
 {
     const VsGame *v=&variantShelf;VsLayout l=vsLayout(v->size);
@@ -3616,6 +3690,9 @@ static void drawLongLiveWord(const char *word,u16 color)
 
 static void drawTop(const Game *g)
 {
+#ifdef WP_NATIVE_HUNT
+    if(g->state==ST_CYR_HUNT){drawCyrHuntTop();return;}
+#endif
     if(g->state==ST_VARIANT){drawVariantTop();return;}
     if(g->state==ST_LEGEND){drawLegendTop();return;}
 #ifdef WP_CJK_MAIN
@@ -4752,6 +4829,12 @@ static inline u32 hmix(u32 h, u32 v) { return (h ^ v) * 16777619u; }
 static u32 hstr(u32 h, const char *t) { while (*t) h = hmix(h, (u8)*t++); return h; }
 static void topSigs(const Game *g, u32 sig[4])
 {
+#ifdef WP_NATIVE_HUNT
+    if(g->state==ST_CYR_HUNT){
+        for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=0xc1700000u+cyrHunt.game.grid.epoch;
+        return;
+    }
+#endif
     if(g->state==ST_VARIANT){
         for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=0x5e170000u+variantShelf.epoch;
         return;
@@ -5038,6 +5121,17 @@ void gfxFrame(const Game *g)
     if(g->state!=ST_VARIANT)variantBankValid=0;
     static unsigned legendBankEpoch[2],legendBankValid;
     if(g->state!=ST_LEGEND)legendBankValid=0;
+#ifdef WP_NATIVE_HUNT
+    static unsigned cyrHuntBankEpoch[2],cyrHuntBankValid;
+    if(g->state!=ST_CYR_HUNT)cyrHuntBankValid=0;
+    if(g->state==ST_CYR_HUNT){
+        unsigned bank=(unsigned)backBank&1u,bit=1u<<bank;
+        if(!(cyrHuntBankValid&bit)||cyrHuntBankEpoch[bank]!=cyrHunt.game.grid.epoch){
+            drawCyrHuntBoard();cyrHuntBankEpoch[bank]=cyrHunt.game.grid.epoch;cyrHuntBankValid|=bit;
+        }
+        PROF(0); PROF(1); PROF(2); PROF(3); PROF(4);
+    } else
+#endif
     if(g->state==ST_VARIANT){
         unsigned bank=(unsigned)backBank&1u,bit=1u<<bank;
         if(!(variantBankValid&bit)||variantBankEpoch[bank]!=variantShelf.epoch){
@@ -5157,6 +5251,7 @@ void gfxFrame(const Game *g)
 #endif
     if(g->state==ST_LEGEND)kind=4;
     if(g->state==ST_VARIANT)kind=5;
+    if(g->state==ST_CYR_HUNT)kind=6;
     if (kind != lastTopKind) { lastTopKind = kind; topNeed = 0xF; }
     // Slices whose content changed (the chain word, the score, a callout, the plaque) are drawn this very vblank,
     // before the 15 Hz rotation: the top screen then shows an event on the same frame as the touch screen. At most
