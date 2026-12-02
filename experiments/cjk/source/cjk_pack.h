@@ -23,6 +23,7 @@ typedef struct {
     const uint8_t (*ascii)[10];
     size_t allocatedBytes;
     unsigned format;
+    uint32_t sourceStamp; // FNV-1a of exact validated file, including header
     CjPackError error;
 
     // Internal CJK2 streaming and cache state.
