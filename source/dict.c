@@ -20,33 +20,23 @@ static const u8 recLen[MAX_LEN + 1] = { 0, 0, 0, 4, 4, 4, 4, 5, 6, 7, 7, 8, 8, 9
 // One sorted table per file: the dictionary (WPD3) and the spelling variants (WPV1) share a layout.
 typedef struct { const u8 *base[MAX_LEN + 1]; u32 count[MAX_LEN + 1]; } Table;
 static Table dict, variants;
-static bool englishActive;
+static int longLanguage = -1;
+#include "long_words.h"
 
-// Separate exact-match recognition for exceptionally long English words.
-// Do not widen WPD3 headers, board chains, hint searches or save fields.
-// This table may accept new attested ASCII headwords through 64 letters.
-#define ENGLISH_LONG_MAX 64
-static const char *const englishLongWords[] = {
-    "antidisestablishmentarianism",
-    "floccinaucinihilipilification",
-    "pneumonoultramicroscopicsilicovolcanoconiosis",
-};
-// Headword spellings checked against Cambridge English Dictionary:
-// https://dictionary.cambridge.org/dictionary/english/antidisestablishmentarianism
-// https://dictionary.cambridge.org/dictionary/english/floccinaucinihilipilification
-// https://dictionary.cambridge.org/dictionary/english/pneumonoultramicroscopicsilicovolcanoconiosis
-static int englishLongLookup(const char *word, int len)
+// Recognition only: leave the historical WPD3, board and save limits intact.
+#define LONG_MAX 64
+static int longLookup(const char *word, int len)
 {
-    if (!englishActive || !word || len <= MAX_LEN || len > ENGLISH_LONG_MAX) return 0;
-    char normalized[ENGLISH_LONG_MAX + 1];
+    if (longLanguage < 0 || !word || len <= MAX_LEN || len > LONG_MAX) return 0;
+    char normalized[LONG_MAX + 1];
     for (int i = 0; i < len; i++) {
         unsigned ch = (unsigned char)word[i] | 32u;
         if (ch < 'a' || ch > 'z') return 0;
         normalized[i] = (char)ch;
     }
     normalized[len] = 0;
-    for (size_t i = 0; i < sizeof englishLongWords / sizeof *englishLongWords; i++)
-        if (!strcmp(normalized, englishLongWords[i])) return 2; // rare tier
+    for (size_t i = 0; i < sizeof longWords / sizeof *longWords; i++)
+        if (longWords[i].language == longLanguage && !strcmp(normalized, longWords[i].word)) return 2;
     return 0;
 }
 
@@ -82,20 +72,24 @@ void dictInit(void)
 #ifdef WP_LATIN_GROWTH
     dictExtraClose();
 #endif
-    englishActive = tableInit(&dict, dict_bin, IMAGE_TRUSTED, "WPD3");
+    longLanguage = tableInit(&dict, dict_bin, IMAGE_TRUSTED, "WPD3") ? LANG_EN : -1;
     tableInit(&variants, variants_bin, IMAGE_TRUSTED, "WPV1");
 }
 
 // Point the validation table at another WPD3 image of `bytes` bytes (a language loaded from the filesystem); the
 // spelling variants stay as dictInit left them (they only apply to English). False (and an empty table) when the
 // image is not what it says it is.
-bool dictSet(const u8 *p, size_t bytes) {
+bool dictSetForLanguage(const u8 *p, size_t bytes, int language) {
 #ifdef WP_LATIN_GROWTH
     dictExtraClose();
 #endif
     bool ok = tableInit(&dict, p, bytes, "WPD3");
-    englishActive = ok && p == dict_bin && bytes == IMAGE_TRUSTED;
+    longLanguage = ok && language >= 0 && language < LANG_COUNT ? language : -1;
     return ok;
+}
+
+bool dictSet(const u8 *p, size_t bytes) {
+    return dictSetForLanguage(p, bytes, p == dict_bin && bytes == IMAGE_TRUSTED ? LANG_EN : -1);
 }
 
 // 5 bits per letter, big-endian, left aligned in rec bytes, tier bit clear. A letter at bit
@@ -147,7 +141,7 @@ static int tableLookup(const Table *t, const char *word, int len)
 
 // 0 = not a word, 1 = common, 2 = rare
 int dictLookup(const char *word, int len) {
-    if (len > MAX_LEN) return englishLongLookup(word, len);
+    if (len > MAX_LEN) return longLookup(word, len);
     return tableLookup(&dict, word, len);
 }
 
