@@ -191,6 +191,7 @@ $(BUILD):
 	@if [ -n "$(strip $(NITRO))" ]; then rm -rf $(NITRO)/lang && mkdir -p $(NITRO)/lang && cp -r data/lang/. $(NITRO)/lang/ && rm -f $(NITRO)/lang/manifest.txt $(NITRO)/lang/NOTICE; fi
 	@if [ -n "$(strip $(NITRO))" ]; then python3 tools/lang/sanitize_retail.py $(NITRO)/lang; fi
 	@if [ "$(WP_21_MAIN)" = "1" ] && [ -n "$(strip $(LATIN_GROWTH_DIR))" ]; then python3 tools/lang/stage_latin_growth.py --candidates "$(LATIN_GROWTH_DIR)" --lang-root "$(NITRO)/lang"; fi
+	python3 tools/lang/compact_latin.py --builtin data/dict.bin --output $(BUILD)/dict.bin --lang-root $(NITRO)/lang
 	@if [ "$(WP_CYR_PREVIEW)" = "1" ]; then \
 	    if [ -n "$(strip $(CYR_EXTERNAL_DIR))" ]; then \
 	        python3 tools/lang/install_cyr_preview.py --input-root "$(CYR_EXTERNAL_DIR)" --output-root "$(NITRO)/cyrpreview"; \
@@ -220,6 +221,7 @@ variants:
 CHECK_SRC := tools/check/board_test.c tools/check/stubs.c source/board.c source/dict.c source/pools.c source/lang.c source/langload.c source/music.c source/songs.c source/guide.c source/font.c source/ui.c source/ui_strings.c
 LANG_SRC  := tools/check/lang_test.c tools/check/stubs.c source/dict.c source/pools.c
 check: check-lockdown-ramp
+	python3 tools/lang/compact_latin.py --selftest
 	python3 tools/check/cjk_staging_test.py
 	mkdir -p $(BUILD)
 	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/legendary_test.c source/legendary.c -o $(BUILD)/legendary_check
