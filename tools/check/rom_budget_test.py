@@ -242,6 +242,16 @@ class PackTests(unittest.TestCase):
         self.assertEqual(result[0]['payload_bytes'], payload)
         self.assertEqual(result[0]['allocation_bytes'], payload + 12)
 
+    def test_compact_packs_charge_actual_resident_bytes(self):
+        sys.path.insert(0,str(budget.ROOT/'tools'/'lang'))
+        from compact_latin import compact
+        smaller=compact(self.dictionary)
+        for code in budget.RETAIL_CODES:
+            (self.root/code/'dict.bin').write_bytes(smaller)
+        packs=budget.scan_packs(self.root,'retail')
+        self.assertLess(len(smaller),len(self.dictionary))
+        self.assertTrue(all(p['allocation_bytes']==len(smaller)+len(self.pools)+len(self.letters)+12 for p in packs))
+
     def test_missing_directory_or_resource_is_an_error(self):
         with self.assertRaisesRegex(budget.BudgetInputError, 'missing retail pack directory'):
             budget.scan_packs(self.root / 'absent', 'retail')
