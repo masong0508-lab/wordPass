@@ -3465,6 +3465,23 @@ static void drawLegendTop(void)
     drawTextCenter(128,169,"L/R: SHELF   START: TITLE",DIM_TEXT,1);
 }
 
+#ifdef WP_LONG_CLASSIC
+// Keep the full accepted spelling visible without squeezing overlapping
+// glyphs or drawing over the fire meter. Over-limit selections show a
+// visibly abbreviated second line; such selections cannot score.
+static void drawLongLiveWord(const char *word,u16 color)
+{
+    char line[33];size_t len=strlen(word);
+    size_t n=len>32?32:len;
+    memcpy(line,word,n);line[n]=0;drawTextCenter(116,98,line,color,1);
+    if(len>32){
+        if(len<=64){n=len-32;memcpy(line,word+32,n);line[n]=0;}
+        else {memcpy(line,"...",3);memcpy(line+3,word+len-29,29);line[32]=0;}
+        drawTextCenter(116,109,line,color,1);
+    }
+}
+#endif
+
 static void drawTop(const Game *g)
 {
     if(g->state==ST_LEGEND){drawLegendTop();return;}
@@ -3560,6 +3577,10 @@ static void drawTop(const Game *g)
         // The word lives left of the fire meter (x 222..): 3x letters 18 px apart up to eleven across,
         // then 2x letters at up to 12 px (twenty letters squeeze to 10 px). It is centred on the screen
         // and slides left only as far as it must to stay inside x 12..220.
+#ifdef WP_LONG_CLASSIC
+        if(wl>20)drawLongLiveWord(w,wc);
+        else
+#endif
         if (wl <= 11) {
             int wd = wl * 18 - 3, cx3 = SCREEN_W / 2 - wd / 2;
             if (cx3 + wd > 220) cx3 = 220 - wd;
@@ -3573,11 +3594,17 @@ static void drawTop(const Game *g)
             for (const char *p = w; *p; p++, cx2 += pitch) drawChar2Shadow(cx2, 104, *p, wc, DIM2);
         }
     } else if (g->lastWord[0] && !lessonEvidence) {
-        char lw[MAX_WORD + 1]; strcpy(lw, g->lastWord);
+        char lw[LIVE_WORD_MAX + 1]; strcpy(lw, g->lastWord);
         for (char *p = lw; *p; p++) *p -= 32;
-        int lsc = textWidth(lw, 2) <= 200 ? 2 : 1, lx = SCREEN_W / 2 - textWidth(lw, lsc) / 2;   // 17 letters at 2x; the fire meter starts at x 222
-        if (lx + textWidth(lw, lsc) > 220) lx = 220 - textWidth(lw, lsc);
-        drawText(lx, 100, lw, INK, lsc);
+#ifdef WP_LONG_CLASSIC
+        if(strlen(lw)>20)drawLongLiveWord(lw,INK);
+        else
+#endif
+        {
+            int lsc = textWidth(lw, 2) <= 200 ? 2 : 1, lx = SCREEN_W / 2 - textWidth(lw, lsc) / 2;
+            if (lx + textWidth(lw, lsc) > 220) lx = 220 - textWidth(lw, lsc);
+            drawText(lx, 100, lw, INK, lsc);
+        }
         s[0] = '+'; fmtInt(s + 1, g->lastWordScore);
         drawTextCenter(SCREEN_W / 2, 118, s, GOLD, 1);
     }
@@ -3616,12 +3643,18 @@ static void drawTop(const Game *g)
         int shown = g->ledgerN < 5 ? g->ledgerN : 5;
         for (int age = 0; age < shown; age++) {
             int k = ledgerIndex(g, age);
-            char lw[MAX_WORD + 1]; strcpy(lw, g->ledger[k]);
+            char lw[LIVE_WORD_MAX + 1]; strcpy(lw, g->ledger[k]);
             for (char *p = lw; *p; p++) if (*p >= 'a') *p -= 32;
             if (age == 0) {
                 s[0] = '+'; fmtInt(s + 1, g->ledgerPts[k]);
                 x -= textWidth(s, 1); drawText(x, 137, s, GOLD, 1); x -= 4;
             }
+#ifdef WP_LONG_CLASSIC
+            if(age==0&&x-textWidth(lw,1)<8&&strlen(lw)>20){
+                int cols=(x-8)/6;
+                if(cols>3&&cols<(int)strlen(lw)){lw[cols-3]='.';lw[cols-2]='.';lw[cols-1]='.';lw[cols]=0;}
+            }
+#endif
             int tw = textWidth(lw, 1);
             if (x - tw < 8) break;
             x -= tw;
@@ -4193,11 +4226,14 @@ static void drawPassDiamonds(const Game *g, int y, bool fail)
 // The best word of the shelf: its label and points on one row, the word itself centred on the next.
 static void drawBestWord(const Game *g, int y)
 {
-    char s[24], lw[MAX_WORD + 1];
+    char s[24], lw[LIVE_WORD_MAX + 1];
     strcpy(lw, g->bestWord[0] ? g->bestWord : "-");
     for (char *p = lw; *p; p++) if (*p >= 'a') *p -= 32;
     if (g->bestWordScore) siprintf(s, "+%d", g->bestWordScore); else strcpy(s, "-");
     drawStatRow(CARD_ROW_L, CARD_ROW_R, y, ui(UI_R_BESTWORD), DIM_TEXT, s, g->bestWordScore ? GOLD : DIM_TEXT);
+#ifdef WP_LONG_CLASSIC
+    if(strlen(lw)>23){memcpy(lw+20,"...",4);}
+#endif
     if (g->bestWord[0]) drawTextCenter(BX(CARD_CX), y + 9, lw, WHITE, 1);
 }
 
