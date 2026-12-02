@@ -379,7 +379,7 @@ clean:
 
 else
 
-$(OUTPUT).nds: $(OUTPUT).elf $(GAME_ICON) $(wildcard $(NITRO_FILES)/lang/*/*.bin) $(wildcard $(NITRO_FILES)/cjk/*.bin)
+$(OUTPUT).nds: $(OUTPUT).elf $(GAME_ICON) $(wildcard $(NITRO_FILES)/lang/*/*.bin) $(wildcard $(NITRO_FILES)/cjk/*.bin) $(wildcard $(NITRO_FILES)/cjk/*.cjx) $(wildcard $(NITRO_FILES)/cyrpreview/*/*)
 $(OUTPUT).elf: $(OFILES)
 ifeq ($(WP_CJK_MAIN),1)
 # Cold control paths use Thumb size optimization; keep frame renderer,
