@@ -130,6 +130,9 @@ jobs:
           name: wordPass-cyr-preview
       - name: Smoke test
         run: python3 tools/emu/smoke.py wordPass.nds smoke-out
+      - name: Unlockable Word Hunt boards and real touch input
+        timeout-minutes: 12
+        run: python3 tools/emu/test_shelf_variants.py wordPass.nds wordPass.elf word-hunt-out
       - name: Early title and handedness regression
         timeout-minutes: 5
         env:
