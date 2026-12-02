@@ -13,6 +13,7 @@ from audit_rom_languages import nitro
 def main(rom,elf,output):
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'lang'))
     from expand_latin_candidates import decode, CODES
+    from compact_latin import expand
     packed=nitro(Path(rom).read_bytes())
     out=Path(output);out.mkdir(parents=True,exist_ok=True)
     dldi=patch_dldi(rom,str(out/'growth.nds'));card=str(out/'growth.img')
@@ -37,7 +38,8 @@ def main(rom,elf,output):
         assert e.state()['language']==idx
         library(0)
         e.tap(52,147,settle=18);wait(ST_PLAY);e.set_tutor(1)
-        base=decode(packed[f'lang/{code}/dict.bin'])
+        raw_base=packed[f'lang/{code}/dict.bin']
+        base=decode(expand(raw_base) if raw_base[:4]==b'WPC3' else raw_base)
         extra=decode(packed[f'lang/{code}/supplement.bin'])
         word=next(w for w in extra if 5<=len(w)<=8 and 'q' not in w and w not in base)
         path=[(0,r) for r in range(len(word))]
