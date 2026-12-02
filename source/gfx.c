@@ -3497,13 +3497,14 @@ static void drawCyrHuntBoard(void)
     VsLayout l=vsLayout(v->size);bool left=S.hand==HAND_LEFT,uk=S.language==LANG_UK;
     int bx=vsBoardOffset(left),panel=vsPanelX(left);
     fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);
-    bool marked[VS_CELLS]={false};
-    for(unsigned i=0;i<v->len;i++)if(v->chain[i]<v->cells)marked[v->chain[i]]=true;
+    uint8_t marks[VS_CELLS];vsMarks(v,marks);
     for(unsigned c=0;c<v->cols;c++)for(unsigned r=0;r<v->rows;r++){
         unsigned cell=c*v->rows+r;int x=bx+(int)(l.x+c*l.dx),y=(int)(l.y+r*l.dy+(c&1)*l.odd);
-        bool selected=marked[cell];
-        fillRect(x,y,(int)l.w,(int)l.h,selected?C(9,21,18):C(6,9,15));
-        rectOutline(x,y,(int)l.w,(int)l.h,selected?GOLD_LT:GOLD_DK);
+        bool selected=marks[cell]!=0;
+        bool tail=selected&&marks[cell]==v->len;
+        bool cursor=v->cursorActive&&v->cursor==cell&&!v->waiting;
+        fillRect(x,y,(int)l.w,(int)l.h,tail?C(16,16,5):selected?C(9,21,18):C(6,9,15));
+        rectOutline(x,y,(int)l.w,(int)l.h,cursor?WHITE:selected?GOLD_LT:GOLD_DK);
         int scale=v->size==VS_LARGE?1:2;
         drawGlyph(x+((int)l.w-5*scale)/2,y+((int)l.h-7*scale)/2,fontGlyphCodepoint(h->tiles[cell]),selected?GOLD_LT:WHITE,scale);
     }
@@ -3513,7 +3514,9 @@ static void drawCyrHuntBoard(void)
     variantButton(panel,48,uk?"РОЗМІР":"РАЗМЕР",ACCENT);
     variantButton(panel,94,v->waiting?(uk?"ДАЛІ":"ДАЛЕЕ"):"OK",ACCENT);
     variantButton(panel,131,uk?"ОЧИСТ.":"СБРОС",GOLD_DK);
-    drawTextCenter(panel+23,174,"START",DIM_TEXT,1);
+    drawTextCenter(panel+23,162,"D-PAD",DIM_TEXT,1);
+    drawTextCenter(panel+23,172,"SELECT",ACCENT,1);
+    drawTextCenter(panel+23,182,"START",DIM_TEXT,1);
 }
 static void drawCyrHuntTop(void)
 {
@@ -3549,11 +3552,14 @@ static void drawVariantBoard(void)
     int bx=vsBoardOffset(left),panel=vsPanelX(left);
     unsigned language=(unsigned)langCur();
     fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);
+    uint8_t marks[VS_CELLS];vsMarks(v,marks);
     for(unsigned c=0;c<v->cols;c++)for(unsigned r=0;r<v->rows;r++){
         unsigned cell=c*v->rows+r;int x=bx+(int)(l.x+c*l.dx),y=(int)(l.y+r*l.dy+(c&1)*l.odd);
-        bool selected=vsOrder(v,cell)>=0;
-        fillRect(x,y,(int)l.w,(int)l.h,selected?C(9,21,18):C(6,9,15));
-        rectOutline(x,y,(int)l.w,(int)l.h,selected?GOLD_LT:GOLD_DK);
+        bool selected=marks[cell]!=0;
+        bool tail=selected&&marks[cell]==v->len;
+        bool cursor=v->cursorActive&&v->cursor==cell&&!v->waiting;
+        fillRect(x,y,(int)l.w,(int)l.h,tail?C(16,16,5):selected?C(9,21,18):C(6,9,15));
+        rectOutline(x,y,(int)l.w,(int)l.h,cursor?WHITE:selected?GOLD_LT:GOLD_DK);
         char label[3]={(char)('A'+v->tile[cell]),0,0};
         if(v->rules.qu&&v->tile[cell]=='q'-'a')label[1]='U';
         int scale=v->size==VS_SMALL?2:1;
@@ -3565,7 +3571,9 @@ static void drawVariantBoard(void)
     variantButton(panel,48,vhLabel(language,VH_SIZE),ACCENT);
     variantButton(panel,94,vhLabel(language,v->waiting?VH_NEXT:VH_SUBMIT),ACCENT);
     variantButton(panel,131,vhLabel(language,VH_CLEAR),GOLD_DK);
-    drawTextCenter(panel+23,174,"START",DIM_TEXT,1);
+    drawTextCenter(panel+23,162,"D-PAD",DIM_TEXT,1);
+    drawTextCenter(panel+23,172,"SELECT",ACCENT,1);
+    drawTextCenter(panel+23,182,"START",DIM_TEXT,1);
 }
 static void variantWordRows(const char *word,int y,u16 color)
 {
