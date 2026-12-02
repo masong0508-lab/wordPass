@@ -128,8 +128,24 @@ static int tableLookup(const Table *t, const char *word, int len)
     packWord(word, len, key, rec);
     const u8 *base = t->base[len];
     int lo = 0, hi = (int)t->count[len] - 1;
+    if (rec == 2 || rec == 3) {
+        // Compact 3/4-letter keys retain the short-word integer fast path.
+        // Byte loads also work for unaligned packed records on ARM9.
+        u32 k=((u32)key[0]<<8)|key[1];
+        if(rec==3)k=(k<<8)|key[2];
+        while(lo<=hi){
+            int mid=lo+((hi-lo)>>1);
+            const u8 *r=base+(size_t)mid*rec;
+            u32 v=((u32)r[0]<<8)|r[1];
+            if(rec==3)v=(v<<8)|r[2];
+            u32 exact=v&~1u;
+            if(exact==k)return 1+(int)(v&1);
+            if(exact<k)lo=mid+1;else hi=mid-1;
+        }
+        return 0;
+    }
     if (rec == 4) {
-        // lengths 3..6: one big-endian word per record, compared as integers
+        // Four-byte keys retain the original hot search path.
         u32 k = ((u32)key[0] << 24) | ((u32)key[1] << 16) | ((u32)key[2] << 8) | key[3];
         while (lo <= hi) {
             int mid = (lo + hi) >> 1;
