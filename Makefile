@@ -52,7 +52,7 @@ CFLAGS += -DWP_NATIVE_GROWTH -DWP_NATIVE_LONG_WORDS
 endif
 ifeq ($(WP_21_MAIN),1)
 override WP_20_MAIN := 1
-CFLAGS += -DWP_21_MAIN
+CFLAGS += -DWP_21_MAIN -DWP_NATIVE_HUNT
 ifneq ($(strip $(LATIN_GROWTH_DIR)),)
 CFLAGS += -DWP_LATIN_GROWTH
 endif
@@ -111,6 +111,9 @@ export VPATH := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir))\
 export DEPSDIR := $(CURDIR)/$(BUILD)
 
 CFILES   := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+ifneq ($(WP_21_MAIN),1)
+CFILES := $(filter-out native_hunt.c,$(CFILES))
+endif
 ifneq ($(WP_LONG_CLASSIC),1)
 CFILES := $(filter-out long_career.c,$(CFILES))
 endif
