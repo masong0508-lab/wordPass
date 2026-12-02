@@ -6,6 +6,9 @@ on:
       - 'tools/lang/expand_latin_candidates.py'
       - 'tools/lang/hunspell.py'
       - 'experiments/cjk/stream_pack.py'
+      - 'experiments/cjk/native_growth_candidates.py'
+      - 'experiments/cjk/import_lexicons.py'
+      - 'tools/lang/long_inventory.py'
       - 'experiments/cjk/source/cjk_stream.*'
       - 'experiments/cjk/test_stream.c'
       - 'experiments/cjk/test_stream_game.c'
@@ -26,6 +29,9 @@ jobs:
           python3 experiments/cjk/stream_pack.py --fixtures /tmp/cjx-fixtures
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iexperiments/cjk/source experiments/cjk/test_stream.c experiments/cjk/source/cjk_stream.c experiments/cjk/source/cjk_core.c experiments/cjk/source/cjk_pack.c -o /tmp/cjx-check
           /tmp/cjx-check /tmp/cjx-fixtures
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -DWP_NATIVE_LONG_WORDS -Iexperiments/cjk/source experiments/cjk/test_stream.c experiments/cjk/source/cjk_stream.c experiments/cjk/source/cjk_core.c experiments/cjk/source/cjk_pack.c -o /tmp/cjx2-check
+          /tmp/cjx2-check /tmp/cjx-fixtures
+          python3 experiments/cjk/native_growth_candidates.py --selftest
           gcc -std=gnu11 -O2 -Wall -Wextra -Wshadow -Werror -DWP_CJK_MAIN -DWP_20_MAIN -DWP_21_MAIN -DWP_NATIVE_GROWTH -Itools/check/stub/cjk_input -Iexperiments/cjk/source experiments/cjk/test_stream_game.c experiments/cjk/source/cjk_integrated.c experiments/cjk/source/cjk_core.c experiments/cjk/source/cjk_pack.c experiments/cjk/source/cjk_text.c experiments/cjk/source/cjk_stream.c source/script_career.c source/script_daily.c -o /tmp/cjx-game-check
           /tmp/cjx-game-check /tmp/cjx-fixtures
           gcc -std=c11 -O2 -Wall -Wextra -Werror -DWP_NATIVE_LONG_WORDS -Iexperiments/cjk/source experiments/cjk/test_long_chain.c experiments/cjk/source/cjk_core.c -o /tmp/cjx-long-chain-check
