@@ -68,7 +68,8 @@ enum {
     ST_LANGPICK,      // 8: the LANGUAGE chooser (first boot, the title tag, the options row)
     ST_SCRIPT_PREVIEW, // 9: existing script-ID gameplay
     ST_CJK_PLAY,       // 10: opt-in CJK practice in the main ROM
-    ST_LEGEND          // 11: isolated full-field legendary challenges
+    ST_LEGEND,         // 11: isolated full-field legendary challenges
+    ST_VARIANT         // 12: independent unlockable board-size Word Hunt
 };
 
 enum {
@@ -432,6 +433,7 @@ const char *poolNameEn(int theme);                            // the English nam
 bool poolsSet(const u8 *p, size_t bytes);                         // activate a WPP1 image of `bytes` bytes (NULL = the compiled-in English); false = damaged, English stays
 int  poolCount(int theme, int len);                           // words of that length in the theme
 void poolWord(int theme, int len, int idx, char *out);        // out holds len + 1 bytes
+bool dictSampleWord(int len,u32 seed,char out[MAX_WORD+1]); // exact base word, not generated spelling
 const char *dictLongEntry(unsigned index);       // NULL at end; other locales return empty string
 int  dictLookup(const char *word, int len);   // 0 none, 1 common, 2 rare
 #ifdef WP_LATIN_GROWTH
