@@ -412,6 +412,7 @@ int  letterValue(int letter);        // of the active language
 void dictInit(void);
 #define IMAGE_TRUSTED ((size_t)-1)               // dictSet/poolsSet size of the compiled-in tables: no bounds to check
 bool dictSet(const u8 *p, size_t bytes);      // activate another WPD3 image of `bytes` bytes (a loaded language); false = damaged, table empty
+bool dictSetForLanguage(const u8 *p, size_t bytes, int language); // validated base plus locale-specific long-word recognition
 
 // pools.c: themed pass-word library (data/pools.bin)
 void poolsInit(void);
