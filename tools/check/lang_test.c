@@ -357,6 +357,14 @@ int main(void)
                   strlen(longWord) == 45 && dictLookup(longWord, 45) == 2);
             CHECK("long-word lookup is case insensitive",
                   dictLookup("PNEUMONOULTRAMICROSCOPICSILICOVOLCANOCONIOSIS", 45) == 2);
+            static const char *const enableLong[] = {
+                "acetylcholinesterases", "deinstitutionalization",
+                "ethylenediaminetetraacetate", "electroencephalographers",
+                "microelectrophoretically", "unrepresentativenesses"
+            };
+            for(size_t j=0;j<sizeof enableLong/sizeof *enableLong;j++)
+                CHECK("public-domain ENABLE long entry recognized as rare",
+                      dictLookup(enableLong[j], (int)strlen(enableLong[j])) == 2);
             CHECK("other verified long headwords recognized",
                   dictLookup("antidisestablishmentarianism", 28) == 2 &&
                   dictLookup("floccinaucinihilipilification", 29) == 2);
