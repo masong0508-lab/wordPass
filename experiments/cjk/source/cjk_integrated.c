@@ -373,7 +373,8 @@ static void drawHunt(bool upper){
             if(cjkHunt.lastId>=0)displayWord((unsigned)cjkHunt.lastId,-1,138,1);
         }else{
             sniprintf(msg,sizeof msg,"CHAIN %u/%u",v->len,(unsigned)NH_MAX);
-            if(v->rejected)nativeCenter(87,UI_UNKNOWN,RED);else centered(88,msg,TEAL);
+            if(v->hintShown){sniprintf(msg,sizeof msg,"HINT: BONUS -%u%%",25u*v->hintUses);centered(88,msg,TEAL);}
+            else if(v->rejected)nativeCenter(87,UI_UNKNOWN,RED);else centered(88,msg,TEAL);
             uint16_t keys[VS_CELLS];unsigned n=nhSpell(&cjkHunt,keys);
             huntRows(keys,n,105,v->rejected?RED:WHITE);
         }
