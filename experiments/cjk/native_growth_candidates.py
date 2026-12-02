@@ -201,7 +201,7 @@ if __name__=='__main__':
     targets.add_argument('--total-target',type=int,help='minimum combined base and supplement records')
     p.add_argument('--max-units',type=int,choices=(6,LONG_UNITS),default=6)
     p.add_argument('--include-attested-forms',action='store_true',help='append explicit unambiguous grammatical forms in supported Kaikki locales')
-    p.add_argument('--include-spelling-sources',action='store_true',help='add pinned Greek/Turkish corpus-corroborated spellings after primary definitions')
+    p.add_argument('--include-spelling-sources',action='store_true',help='add pinned Greek/Turkish/Hindi corpus-corroborated spellings after primary definitions')
     a=p.parse_args()
     if a.selftest:selftest()
     elif not all((a.locale,a.base,a.snapshot,a.snapshot_sha256,a.out)):p.error('supply locale, base, exact source snapshot/hash and output')
