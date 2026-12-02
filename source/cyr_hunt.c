@@ -61,7 +61,8 @@ bool chNext(CyrHunt *h){
     return previous&&chRedeal(h);
 }
 bool chBegin(CyrHunt *h,unsigned size,uint32_t seed,const V4Dict *dict,const V4Tiles *tiles){
-    if(!h||!dict||!dict->image||!tiles||!tiles->valid||dict->symbols!=tiles->symbols)return false;
+    if(!h||!dict||!dict->image||!tiles||!tiles->valid||dict->symbols!=tiles->symbols||
+       dict->symbols<2||dict->symbols>WPD4_MAX_SYMBOLS)return false;
     unsigned total=0;
     for(unsigned i=0;i<dict->symbols;i++){
         if(!dict->alphabet[i]||dict->alphabet[i]>0xffff||dict->alphabet[i]!=tiles->alphabet[i])return false;
