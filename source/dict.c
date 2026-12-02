@@ -18,7 +18,8 @@
 static const u8 recLen[MAX_LEN + 1] = { 0, 0, 0, 4, 4, 4, 4, 5, 6, 7, 7, 8, 8, 9, 9, 10, 11, 11, 12, 13, 13 };
 
 // One sorted table per file: the dictionary (WPD3) and the spelling variants (WPV1) share a layout.
-typedef struct { const u8 *base[MAX_LEN + 1]; u32 count[MAX_LEN + 1]; } Table;
+static const u8 tightLen[MAX_LEN+1]={0,0,0,2,3,4,4,5,6,6,7,7,8,9,9,10,11,11,12,12,13};
+typedef struct { const u8 *base[MAX_LEN + 1]; u32 count[MAX_LEN + 1]; const u8 *width; } Table;
 static Table dict, variants;
 static int longLanguage = -1;
 #include "long_words.h"
@@ -57,21 +58,25 @@ static bool tableInit(Table *t, const u8 *p, size_t bytes, const char *magic)
     memset(t, 0, sizeof(*t));
     const size_t hdr = 4 + 4 * (size_t)(MAX_LEN - MIN_LEN + 1);
     // A two-byte truncated file must never be compared as four-byte magic.
-    if (!p || (bytes != IMAGE_TRUSTED && bytes < hdr) || memcmp(p, magic, 4) != 0) return false;
+    if (!p || (bytes != IMAGE_TRUSTED && bytes < hdr)) return false;
+    bool compact=!memcmp(magic,"WPD3",4)&&!memcmp(p,"WPC3",4);
+    if(!compact&&memcmp(p,magic,4))return false;
+    const u8 *width=compact?tightLen:recLen;
     const u8 *q = p + 4;
     u32 counts[MAX_LEN + 1];
     unsigned long long total = hdr, words = 0;
     for (int n = MIN_LEN; n <= MAX_LEN; n++) {
         counts[n] = q[0] | (q[1] << 8) | (q[2] << 16) | ((u32)q[3] << 24);
         q += 4;
-        total += (unsigned long long)counts[n] * recLen[n];
+        total += (unsigned long long)counts[n] * width[n];
         words += counts[n];
     }
     if (bytes != IMAGE_TRUSTED && (total != bytes || words == 0)) return false;
+    t->width=width;
     for (int n = MIN_LEN; n <= MAX_LEN; n++) {
         t->base[n] = q;
         t->count[n] = counts[n];
-        q += (size_t)counts[n] * recLen[n];
+        q += (size_t)counts[n] * width[n];
     }
     return true;
 }
@@ -118,7 +123,7 @@ static void packWord(const char *w, int len, u8 *out, int rec)
 static int tableLookup(const Table *t, const char *word, int len)
 {
     if (len < MIN_LEN || len > MAX_LEN || !t->base[len]) return 0;
-    const int rec = recLen[len];
+    const int rec = t->width[len];
     u8 key[REC_MAX];
     packWord(word, len, key, rec);
     const u8 *base = t->base[len];
@@ -154,11 +159,12 @@ bool dictSampleWord(int len,u32 seed,char out[MAX_WORD+1])
 {
     out[0]=0;
     if(len<MIN_LEN||len>MAX_LEN||!dict.base[len]||!dict.count[len])return false;
-    const u8 *p=dict.base[len]+(size_t)(seed%dict.count[len])*recLen[len];
+    unsigned stride=dict.width[len];
+    const u8 *p=dict.base[len]+(size_t)(seed%dict.count[len])*stride;
     for(int i=0;i<len;i++){
         unsigned at=(unsigned)(5*i)>>3,shift=(unsigned)(5*i)&7u;
         unsigned window=(unsigned)p[at]<<8;
-        if(at+1<recLen[len])window|=p[at+1];
+        if(at+1<stride)window|=p[at+1];
         unsigned ch=(window>>(11-shift))&31u;
         if(ch>=26){out[0]=0;return false;}
         out[i]=(char)('a'+ch);
@@ -273,7 +279,7 @@ bool dictHasPrefix(const char *prefix, int len, int minLen, int maxLen)
     unsigned mask = partial ? 0xffu << (8 - partial) : 0;
     for (int length = minLen; length <= maxLen; length++) {
         int lo = 0, hi = (int)dict.count[length] - 1;
-        const int stride = recLen[length];
+        const int stride = dict.width?dict.width[length]:recLen[length];
         while (lo <= hi) {
             int mid = lo + ((hi - lo) >> 1);
             const u8 *record = dict.base[length] + (size_t)mid * stride;
