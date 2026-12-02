@@ -92,6 +92,7 @@ def fixtures(out):
                  (tuple(range(97,117)),'','twenty fixture')]
     extended=encode(base,long_rows,5,LONG_UNITS)
     (out/'long.cjx').write_bytes(extended)
+    (out/'long-game.cjx').write_bytes(encode(game_base,long_rows,5,LONG_UNITS))
     capacity_rows = [(p+(122,)*16,'','Synthetic capacity fixture')
                      for p in itertools.islice(itertools.product(range(97,123),repeat=4),200000)]
     (out/'long-capacity.cjx').write_bytes(encode(base,capacity_rows,5,LONG_UNITS))
