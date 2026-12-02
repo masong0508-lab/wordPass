@@ -14,6 +14,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'experiments'/'cjk'))
 from pack_format import HEADER,TILE_RECORD,decode_pack,checksum,metadata_bytes
 from stream_pack import HEADER as GROWTH_HEADER,LONG_ENTRY,LONG_UNITS,MAX_WORDS,MAX_BYTES,tile_ok
 from sanitize_retail import WIDTHS,unpack_word,unreachable,passwords
+from compact_latin import expand
 
 LANGS=('en','es','fr','de','it','pt','nl','sv','pl','da','fi')
 EXT=('zh-Hans','zh-Hant','ja','ko','hi','id','tr','el')
@@ -55,6 +56,7 @@ def english(rom,elf,nm):
     return get('dict_bin'),get('pools_bin')
 
 def latin(code,d,p,letters):
+    if d[:4]==b'WPC3':d=expand(d)
     assert d[:4]==b'WPD3' and p[:4]==b'WPP1'
     weights=bytes([1]*26) if code=='en' else letters[16:42]
     qu=True if code=='en' else bool(letters[4])
