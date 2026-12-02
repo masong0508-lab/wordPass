@@ -199,6 +199,9 @@ CHECK_SRC := tools/check/board_test.c tools/check/stubs.c source/board.c source/
 LANG_SRC  := tools/check/lang_test.c tools/check/stubs.c source/dict.c source/pools.c
 check: check-lockdown-ramp
 	python3 tools/check/cjk_staging_test.py
+	mkdir -p $(BUILD)
+	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/legendary_test.c source/legendary.c -o $(BUILD)/legendary_check
+	cd $(BUILD) && ./legendary_check
 	@mkdir -p $(BUILD)
 	gcc -std=gnu11 -Wall -Wextra -Wshadow -I tools/check/stub -I source -DCFG_PATH='"$(BUILD)/settings_test.cfg"' \
 	    tools/check/settings_test.c source/settings.c -Wl,--wrap=rename,--wrap=fwrite,--wrap=remove -o $(BUILD)/settings_check
