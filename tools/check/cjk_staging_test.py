@@ -6,6 +6,7 @@ from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import struct
 import tempfile
 import unittest
 
@@ -33,9 +34,11 @@ class CjkStagingTest(unittest.TestCase):
             encoding="utf-8",
         )
         (self.root / "data/lang").mkdir(parents=True)
+        (self.root / 'data/dict.bin').write_bytes(b'WPD3'+struct.pack('<18I',1,*([0]*17))+bytes(4))
         (self.root / "tools/lang").mkdir(parents=True)
         shutil.copyfile(ROOT / "tools/lang/sanitize_retail.py",
                         self.root / "tools/lang/sanitize_retail.py")
+        shutil.copyfile(ROOT / 'tools/lang/compact_latin.py',self.root / 'tools/lang/compact_latin.py')
         (self.root / "tools/lang/install_cyr_preview.py").touch()
 
         self.source = self.root / "generated"
