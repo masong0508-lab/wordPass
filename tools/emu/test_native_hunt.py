@@ -38,7 +38,7 @@ def main(rom,elf,output):
     native=symbol(elf,'cjkHunt')
     fields=member_offsets(elf,'cjkHunt',('grid','target','last','lastLen','lastId'))
     grid=native+fields['grid']
-    gf=member_offsets(elf,'variantShelf',('size','cols','rows','cells','targetTiles','goals','len','score','solution','waiting','matched'))
+    gf=member_offsets(elf,'variantShelf',('size','cols','rows','cells','targetTiles','goals','len','score','solution','waiting','matched','hintUses','hintCell','hintShown'))
     def raw(addr,n):
         return bytes(e.mem.unsigned[addr:addr+n])
     def num(name,n=4):
@@ -56,6 +56,11 @@ def main(rom,elf,output):
         e.press('UP',settle=5);e.press('SELECT',settle=5)
         assert num('len')==1,'controller selection failed'
         e.press('B',settle=5);assert num('len')==0
+        e.tap(229,85,settle=5)
+        assert num('hintUses',1)==1 and num('hintShown',1)==1 and num('hintCell',1)==raw(grid+gf['solution'],1)[0]
+        assert num('len')==0,'hint must not add a tile'
+        e.tap(229,85,settle=5);assert num('hintUses',1)==1
+        e.press('X',settle=10);assert num('hintUses',1)==1 and num('hintShown',1)==0
     def solve():
         size=num('size');cols=num('cols');rows=num('rows')
         x,y,dx,dy,w,h,odd=LAYOUTS[size]
