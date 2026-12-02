@@ -22,6 +22,38 @@ int main(int argc,char **argv){
     assert(!cjStreamOpen(&stream,file,&base,sig^1,5)&&!stream.file);
     const char *bad[]={"wrong-base.cjx","truncated.cjx","bad-checksum.cjx","duplicate.cjx","bad-offset.cjx"};
     for(unsigned i=0;i<sizeof bad/sizeof *bad;i++){path(file,argv[1],bad[i]);assert(!cjStreamOpen(&stream,file,&base,sig,5)&&!stream.file);}
+    path(file,argv[1],"long.cjx");
+#ifdef WP_NATIVE_LONG_WORDS
+    assert(cjStreamOpen(&stream,file,&base,sig,5)&&stream.width==20&&stream.count==3);
+    uint16_t key20[21];
+    for(unsigned i=0;i<20;i++)key20[i]=(uint16_t)(97+i);
+    key20[20]=122;
+    assert(cjStreamFind(&stream,key20,2)==0);
+    assert(cjStreamFind(&stream,key20,6)==-1);
+    assert(cjStreamFind(&stream,key20,7)==1);
+    assert(cjStreamFind(&stream,key20,20)==2);
+    assert(cjStreamFind(&stream,key20,21)==-1);
+    assert(cjStreamText(&stream,2,&r,&m)&&!*r&&!strcmp(m,"twenty fixture"));
+    const char *badLong[]={"long-bad-offset.cjx","long-gap.cjx"};
+    for(unsigned i=0;i<sizeof badLong/sizeof *badLong;i++){
+        path(file,argv[1],badLong[i]);assert(!cjStreamOpen(&stream,file,&base,sig,5)&&!stream.file);
+    }
+    path(file,argv[1],"long-capacity.cjx");
+    assert(cjStreamOpen(&stream,file,&base,sig,5)&&stream.count==200000);
+    const unsigned ids[]={0,65535,65536,131071,199999};
+    for(unsigned i=0;i<sizeof ids/sizeof *ids;i++){
+        unsigned v=ids[i];
+        for(int j=3;j>=0;j--){key20[j]=(uint16_t)('a'+v%26);v/=26;}
+        for(unsigned j=4;j<20;j++)key20[j]=122;
+        assert(cjStreamFind(&stream,key20,20)==(int)ids[i]);
+        assert(cjStreamFind(&stream,key20,19)==-1);
+        assert(cjStreamText(&stream,ids[i],&r,&m)&&!*r&&!strcmp(m,"Synthetic capacity fixture"));
+    }
+    assert(!cjStreamText(&stream,200000,&r,&m)&&!r&&!m);
+    puts("CJX2 QA: mixed lengths, 200000-record capacity, large ordinals and malformed offsets/padding");
+#else
+    assert(!cjStreamOpen(&stream,file,&base,sig,5)&&!stream.file);
+#endif
     cjStreamClose(&stream);cjPackClose(&base);
     printf("CJX1 QA OK: 100000 exact disk lookups, >65535 indices, text and corruption checks; %zu-byte reader state (host ABI, excludes stdio)\n",sizeof stream);
     return 0;
