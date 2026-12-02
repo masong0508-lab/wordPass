@@ -93,19 +93,21 @@ def _resource(path, magic, minimum, maximum):
         data = path.read_bytes()
     except OSError as exc:
         raise BudgetInputError(f'missing/unreadable pack resource {path}: {exc}') from exc
-    if len(data) != size or data[:4] != magic:
-        raise BudgetInputError(f'{path}: invalid {magic.decode()} resource or changed during read')
+    magics=magic if isinstance(magic,tuple) else (magic,)
+    if len(data) != size or data[:4] not in magics:
+        raise BudgetInputError(f'{path}: invalid resource magic or changed during read')
     return data
 
 
 def _retail_pack(folder):
-    dictionary = _resource(folder / 'dict.bin', b'WPD3', 76, 2 << 20)
+    dictionary = _resource(folder / 'dict.bin', (b'WPD3',b'WPC3'), 76, 2 << 20)
     pools = _resource(folder / 'pools.bin', b'WPP1', 808, 256 << 10)
     letters = _resource(folder / 'letters.bin', b'WPL1', 68, 68)
     counts = struct.unpack_from('<18I', dictionary, 4)
     # Use the format's declared widths, including legacy padding, matching
     # source/dict.c and tools/gen_dict.py rather than recomputing tight packing.
-    expected = 76 + sum(count * width for count, width in zip(counts, WPD3_WIDTHS))
+    widths=tuple((5*n+8)//8 for n in range(3,21)) if dictionary[:4]==b'WPC3' else WPD3_WIDTHS
+    expected = 76 + sum(count * width for count, width in zip(counts, widths))
     if not sum(counts) or expected != len(dictionary):
         raise BudgetInputError(f'{folder}/dict.bin: invalid WPD3 record lengths')
     themes, = struct.unpack_from('<I', pools, 4)
@@ -270,7 +272,8 @@ def main(argv=None):
     parser.add_argument('--rom', required=True, type=Path)
     parser.add_argument('--elf', required=True, type=Path)
     parser.add_argument('--mode', required=True, choices=('retail', 'preview','expanded','native-growth'))
-    parser.add_argument('--retail-root', type=Path, default=ROOT / 'data' / 'lang')
+    parser.add_argument('--retail-root', type=Path, default=ROOT / 'nitrofiles' / 'lang',
+                        help='exact staged Latin packs used by this ROM, not the larger canonical source files')
     parser.add_argument('--preview-root', type=Path)
     parser.add_argument('--native-root',type=Path)
     parser.add_argument('--native-count',type=int,choices=(3,7,8),default=8)
