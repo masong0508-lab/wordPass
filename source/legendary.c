@@ -72,29 +72,33 @@ bool legendAdd(LegendShelf *s,unsigned cell){
     int old=legendOrder(s,cell);
     if(old>=0){
         if((unsigned)old+1==s->length)return false;
-        s->length=(unsigned)old+1;s->epoch++;return true;
+        s->length=(unsigned)old+1;s->rejected=false;s->epoch++;return true;
     }
     if(s->length>=s->count||
        (s->length&&!legendAdjacent(s->chain[s->length-1],cell)))return false;
-    s->chain[s->length++]=(uint8_t)cell;s->epoch++;return true;
+    s->chain[s->length++]=(uint8_t)cell;s->rejected=false;s->epoch++;return true;
 }
 bool legendBack(LegendShelf *s){
     if(s->won||!s->length)return false;
-    s->length--;s->epoch++;return true;
+    s->length--;s->rejected=false;s->epoch++;return true;
 }
 void legendClear(LegendShelf *s){
-    if(!s->won&&s->length){s->length=0;s->epoch++;}
+    if(!s->won&&(s->length||s->rejected)){s->length=0;s->rejected=false;s->epoch++;}
 }
 bool legendSubmit(LegendShelf *s){
-    if(s->won||!s->count||s->length!=s->count)return false;
+    if(s->won)return false;
+    if(!s->count||s->length!=s->count)goto reject;
     uint64_t used=0;
     for(unsigned i=0;i<s->length;i++){
         unsigned cell=s->chain[i];
         if(cell>=LEG_CELLS||(used&(UINT64_C(1)<<cell))||s->tile[cell]!=s->target[i]||
-           (i&&!legendAdjacent(s->chain[i-1],cell)))return false;
+           (i&&!legendAdjacent(s->chain[i-1],cell)))goto reject;
         used|=UINT64_C(1)<<cell;
     }
-    s->won=true;s->epoch++;return true;
+    s->won=true;s->rejected=false;s->epoch++;return true;
+reject:
+    if(!s->rejected){s->rejected=true;s->epoch++;}
+    return false;
 }
 // Immutable per-challenge markers, separate from WPS2 and Daily records.
 static bool awardPath(const char *cfg,unsigned k,char *path,size_t cap,const char *suffix){
