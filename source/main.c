@@ -1047,6 +1047,15 @@ static bool variantEnter(unsigned size,uint32_t seed)
     G.chainLen=0;G.state=ST_VARIANT;G.msg[0]=0;G.msgTimer=0;gfxFadeIn();musicMenu();
     return true;
 }
+static void variantTraceInput(VsGame *v,u32 down,u32 held,const touchPosition *t,bool left)
+{
+    if(down&KEY_UP)(void)vsCursorMove(v,0,-1);
+    else if(down&KEY_DOWN)(void)vsCursorMove(v,0,1);
+    else if(down&KEY_LEFT)(void)vsCursorMove(v,-1,0);
+    else if(down&KEY_RIGHT)(void)vsCursorMove(v,1,0);
+    else if(down&KEY_SELECT)(void)vsCursorSelect(v);
+    else (void)vsTouch(v,(down&KEY_TOUCH)!=0,(held&KEY_TOUCH)!=0,t->px,t->py,left);
+}
 static void variantAction(void)
 {
     if(variantShelf.waiting){
@@ -1229,10 +1238,11 @@ int main(void)
                     }
                     break;
                 }
-                if(down&KEY_X){(void)chRedeal(&cyrHunt);break;}
-                if(down&KEY_B)(void)vsBack(v);
-                if((down&KEY_Y)||(tap&&t.py>=131&&t.py<160))vsClear(v);
+                if(down&KEY_X){vsInputCancel(v);if(!v->waiting)(void)chRedeal(&cyrHunt);break;}
+                if(down&KEY_B){vsInputCancel(v);(void)vsBack(v);}
+                else if((down&KEY_Y)||(tap&&t.py>=131&&t.py<160)){vsInputCancel(v);vsClear(v);}
                 else if((down&KEY_A)||(tap&&t.py>=94&&t.py<123)){
+                    vsInputCancel(v);
                     if(v->waiting){
                         if(v->matched)(void)chNext(&cyrHunt);
                         else (void)chRedeal(&cyrHunt);
@@ -1248,9 +1258,7 @@ int main(void)
                             musicWord((int)cyrHunt.game.lastLen,(int)v->points,false);gfxFlash();
                         }else musicSfx(SFX_INVALID,0);
                     }
-                }else if(held&KEY_TOUCH){
-                    int cell=vsHitHand(v,t.px,t.py,left);if(cell>=0)(void)vsAdd(v,(unsigned)cell);
-                }
+                }else variantTraceInput(v,down,held,&t,left);
                 break;
             }
 #endif
@@ -1265,14 +1273,13 @@ int main(void)
                     unsigned size=(variantShelf.size+((down&KEY_L)?count-1:1))%count;
                     (void)variantEnter(size,seedCounter);break;
                 }
-                if(down&KEY_X){vsDeal(&variantShelf,variantShelf.target);break;}
-                if(down&KEY_Y)vsClear(&variantShelf);
-                if(down&KEY_B)vsBack(&variantShelf);
-                if(held&KEY_TOUCH){int cell=vsHitHand(&variantShelf,t.px,t.py,left);if(cell>=0)vsAdd(&variantShelf,(unsigned)cell);}
-                if((down&KEY_A)||(panelTap&&t.py>=94&&t.py<123))
-                    variantAction();
-                else if(panelTap&&t.py>=131&&t.py<160)
-                    vsClear(&variantShelf);
+                VsGame *v=&variantShelf;
+                if(down&KEY_X){vsInputCancel(v);if(!v->waiting)(void)vsDeal(v,v->target);break;}
+                if(down&KEY_B){vsInputCancel(v);(void)vsBack(v);}
+                else if((down&KEY_Y)||(panelTap&&t.py>=131&&t.py<160)){vsInputCancel(v);vsClear(v);}
+                else if((down&KEY_A)||(panelTap&&t.py>=94&&t.py<123)){
+                    vsInputCancel(v);variantAction();
+                }else variantTraceInput(v,down,held,&t,left);
                 break;
             }
             case ST_GUIDE: {     // eight pages: LEFT/RIGHT or L/R or the buttons or a page dot flip them; B, START or BACK leaves
