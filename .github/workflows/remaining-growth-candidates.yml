@@ -5,6 +5,9 @@ on:
     paths:
       - 'tools/lang/expand_en_fi_candidates.py'
       - 'experiments/cjk/native_growth_candidates.py'
+      - 'experiments/cjk/stream_pack.py'
+      - 'experiments/cjk/import_lexicons.py'
+      - 'tools/lang/long_inventory.py'
       - '.github/workflows/remaining-growth-candidates.yml'
   workflow_dispatch:
 permissions:
@@ -57,9 +60,9 @@ jobs:
           curl --fail --location --retry 2 --max-time 300 --max-filesize 167772160 --user-agent 'WordPass open-dictionary candidate intake' "$url" -o source.gz
           gzip -t source.gz
           hash=$(sha256sum source.gz | cut -d' ' -f1)
-          /usr/bin/python3 experiments/cjk/native_growth_candidates.py --locale "$LOCALE" --base native-packs --snapshot source.gz --snapshot-sha256 "$hash" --out candidate --total-target 200000
+          /usr/bin/python3 experiments/cjk/native_growth_candidates.py --locale "$LOCALE" --base native-packs --snapshot source.gz --snapshot-sha256 "$hash" --out candidate --total-target 200000 --max-units 20
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: wordPass-${{ matrix.locale }}-remaining-growth-candidate
+          name: wordPass-${{ matrix.locale }}-remaining-growth-candidate-cjx2
           path: candidate/
