@@ -1,7 +1,7 @@
 #include "cjk_stream.h"
 #include <string.h>
 
-enum { HEAD=20, ENTRY=20, MAX_COUNT=250000, MAX_SIZE=32*1024*1024 };
+enum { HEAD=20, ENTRY_MAX=2*CJ_STREAM_MAX+8, MAX_COUNT=250000, MAX_SIZE=32*1024*1024 };
 static unsigned r16(const unsigned char *p){return p[0]|((unsigned)p[1]<<8);}
 static uint32_t r32(const unsigned char *p){return r16(p)|((uint32_t)r16(p+2)<<16);}
 static uint32_t hash(uint32_t h,const unsigned char *p,size_t n){while(n--)h=(h^*p++)*16777619u;return h;}
@@ -24,8 +24,8 @@ static bool tileOK(unsigned locale,unsigned cp){
     default:return false;
     }
 }
-static int compare(const unsigned char *a,const uint16_t *b){
-    for(unsigned i=0;i<CJ_MAX;i++){
+static int compare(const unsigned char *a,const uint16_t *b,unsigned width){
+    for(unsigned i=0;i<width;i++){
         unsigned c=r16(a+2*i);if(c!=b[i])return c<b[i]?-1:1;
     }
     return 0;
@@ -35,33 +35,39 @@ bool cjStreamOpen(CjStream *s,const char *path,const CjPack *base,uint32_t stamp
     cjStreamClose(s);
     if(!base||!base->lex.words||!base->glyphs||locale>7)return false;
     FILE *f=s->file=fopen(path,"rb");if(!f)return false;
-    unsigned char raw[ENTRY],chunk[512];
+    unsigned char raw[ENTRY_MAX],chunk[512];
     if(fseek(f,0,SEEK_END))goto fail;
     long size=ftell(f);
     if(size<HEAD||size>MAX_SIZE||fseek(f,0,SEEK_SET)||!readAll(f,raw,HEAD))goto fail;
     uint32_t n=r32(raw+4),text=r32(raw+12),expected=r32(raw+16);
-    if(memcmp(raw,"CJX1",4)||r32(raw+8)!=stamp||!n||n>MAX_COUNT||!text||
-       text>MAX_SIZE||HEAD+ENTRY*n+text!=(uint32_t)size)goto fail;
+    unsigned width=0;
+    if(!memcmp(raw,"CJX1",4))width=CJ_MAX;
+#ifdef WP_NATIVE_LONG_WORDS
+    else if(!memcmp(raw,"CJX2",4))width=CJ_STREAM_MAX;
+#endif
+    unsigned fields=2*width,stride=fields+8;
+    if(!width||r32(raw+8)!=stamp||!n||n>MAX_COUNT||!text||
+       text>MAX_SIZE||HEAD+stride*n+text!=(uint32_t)size)goto fail;
     uint32_t h=2166136261u,at=0;
-    uint16_t prev[CJ_MAX]={0};
+    uint16_t prev[CJ_STREAM_MAX]={0};
     for(uint32_t i=0;i<n;i++){
-        if(!readAll(f,raw,ENTRY))goto fail;
-        h=hash(h,raw,ENTRY);
-        if(i&&compare(raw,prev)<=0)goto fail;
+        if(!readAll(f,raw,stride))goto fail;
+        h=hash(h,raw,stride);
+        if(i&&compare(raw,prev,width)<=0)goto fail;
         unsigned len=0;
-        for(unsigned j=0;j<CJ_MAX;j++){
+        for(unsigned j=0;j<width;j++){
             unsigned cp=r16(raw+2*j);prev[j]=(uint16_t)cp;
             if(cp){if(j!=len||!tileOK(locale,cp)||!glyph(base,cp))goto fail;len++;}
         }
-        if(len<2||cjLookup(&base->lex,prev,(int)len)>=0)goto fail;
-        unsigned bytes=r16(raw+16);
-        if(r32(raw+12)!=at||r16(raw+18)||bytes<3||bytes>sizeof s->cache||bytes>text-at)goto fail;
+        if(len<2||(len<=CJ_MAX&&cjLookup(&base->lex,prev,(int)len)>=0))goto fail;
+        unsigned bytes=r16(raw+fields+4);
+        if(r32(raw+fields)!=at||r16(raw+fields+6)||bytes<3||bytes>sizeof s->cache||bytes>text-at)goto fail;
         at+=bytes;
     }
     if(at!=text)goto fail;
     while(at){size_t bytes=at<sizeof chunk?at:sizeof chunk;if(!readAll(f,chunk,bytes))goto fail;h=hash(h,chunk,bytes);at-=bytes;}
     if(h!=expected||fgetc(f)!=EOF||ferror(f))goto fail;
-    s->base=base;s->count=n;s->textStart=HEAD+ENTRY*n;s->textBytes=text;s->textIndex=n;return true;
+    s->base=base;s->count=n;s->width=width;s->textStart=HEAD+stride*n;s->textBytes=text;s->textIndex=n;return true;
 fail:
     cjStreamClose(s);return false;
 }
@@ -78,18 +84,19 @@ bool cjStreamOpenMatching(CjStream *s,const char *path,const CjPack *base,const 
     return ok&&cjStreamOpen(s,path,base,h,locale);
 }
 static bool entry(CjStream *s,unsigned index,unsigned char *raw){
-    return s->file&&index<s->count&&!fseek(s->file,(long)(HEAD+ENTRY*index),SEEK_SET)&&readAll(s->file,raw,ENTRY);
+    unsigned stride=2*s->width+8;
+    return s->file&&index<s->count&&!fseek(s->file,(long)(HEAD+stride*index),SEEK_SET)&&readAll(s->file,raw,stride);
 }
 int cjStreamFind(CjStream *s,const uint16_t *tiles,unsigned len){
-    if(!s->file||!tiles||len<2||len>CJ_MAX)return -1;
-    uint16_t key[CJ_MAX]={0};
+    if(!s->file||!tiles||len<2||len>s->width)return -1;
+    uint16_t key[CJ_STREAM_MAX]={0};
     for(unsigned i=0;i<len;i++){if(!tiles[i])return -1;key[i]=tiles[i];}
     if(s->queryValid&&!memcmp(s->query,key,sizeof key))return s->queryResult;
     s->queryValid=false;
-    unsigned lo=0,hi=s->count;unsigned char raw[ENTRY];int result=-1;
+    unsigned lo=0,hi=s->count;unsigned char raw[ENTRY_MAX];int result=-1;
     while(lo<hi){
         unsigned m=lo+(hi-lo)/2;if(!entry(s,m,raw))return -1;
-        int cmp=compare(raw,key);if(!cmp){result=(int)m;break;}
+        int cmp=compare(raw,key,s->width);if(!cmp){result=(int)m;break;}
         if(cmp<0)lo=m+1;else hi=m;
     }
     memcpy(s->query,key,sizeof key);s->queryResult=result;s->queryValid=true;
@@ -118,8 +125,9 @@ bool cjStreamText(CjStream *s,unsigned index,const char **reading,const char **m
         *reading=(const char *)s->cache;*meaning=(const char *)s->cache+s->meaningOffset;return true;
     }
     s->textIndex=index;s->meaningOffset=0;
-    unsigned char raw[ENTRY];if(!entry(s,index,raw))return false;
-    uint32_t off=r32(raw+12);unsigned n=r16(raw+16);
+    unsigned char raw[ENTRY_MAX];if(!entry(s,index,raw))return false;
+    unsigned fields=2*s->width;
+    uint32_t off=r32(raw+fields);unsigned n=r16(raw+fields+4);
     if(n<3||n>sizeof s->cache||off>s->textBytes||n>s->textBytes-off||
        fseek(s->file,(long)(s->textStart+off),SEEK_SET)||!readAll(s->file,s->cache,n))return false;
     unsigned char *p=s->cache,*sep=memchr(p,0,n),*end=p+n-1;
