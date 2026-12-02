@@ -1173,9 +1173,10 @@ int main(void)
             }
             case ST_VARIANT: {
                 if(down&KEY_START){G.state=ST_TITLE;gfxFadeIn();break;}
-                if(down&(KEY_L|KEY_R)){
-                    unsigned size=(variantShelf.size+((down&KEY_R)?1:VS_SIZE_COUNT-1))%VS_SIZE_COUNT;
-                    if(size==VS_LARGE&&!variantLargeAvailable){musicSfx(SFX_INVALID,0);break;}
+                bool sizeTap=(down&KEY_TOUCH)&&t.px>=206&&t.py>=48&&t.py<77;
+                if((down&(KEY_L|KEY_R))||sizeTap){
+                    unsigned count=variantLargeAvailable?VS_SIZE_COUNT:VS_LARGE;
+                    unsigned size=(variantShelf.size+((down&KEY_L)?count-1:1))%count;
                     (void)variantEnter(size,seedCounter);break;
                 }
                 if(down&KEY_X){vsDeal(&variantShelf,variantShelf.target);break;}
