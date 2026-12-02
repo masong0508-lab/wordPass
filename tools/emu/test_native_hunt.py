@@ -2,6 +2,7 @@
 """Exercise native Word Hunt through the real integrated DS title and stylus."""
 from pathlib import Path
 import sys
+import struct
 from fatrig import FatEmu, patch_dldi, make_card
 from wp import symbol
 from elf_abi import member_offsets
@@ -9,7 +10,12 @@ from elf_abi import member_offsets
 LAYOUTS=((9,7,38,33,35,29,10),(10,9,27,22,24,19,5),(5,4,20,17,18,15,8))
 ST_TITLE,ST_PICK,ST_HUNT,ST_CYR_HUNT=0,8,13,14
 
-def main(rom,elf,output):
+def main(rom,elf,output,flavor='base'):
+    packed=None
+    if flavor=='growth':
+        sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'check'))
+        from audit_rom_languages import nitro
+        packed=nitro(Path(rom).read_bytes())
     out=Path(output);out.mkdir(parents=True,exist_ok=True)
     dldi=patch_dldi(rom,str(out/'hunt.nds'))
     card=str(out/'hunt-card.img')
@@ -36,7 +42,7 @@ def main(rom,elf,output):
         e.hold('L');e.hold('R');e.press('SELECT',settle=12)
         e.hold('R',False);e.hold('L',False);wait(state)
     native=symbol(elf,'cjkHunt')
-    fields=member_offsets(elf,'cjkHunt',('grid','target','last','lastLen','lastId'))
+    fields=member_offsets(elf,'cjkHunt',('grid','tiles','target','last','lastLen','lastId'))
     grid=native+fields['grid']
     gf=member_offsets(elf,'variantShelf',('size','cols','rows','cells','targetTiles','goals','len','score','solution','waiting','matched','hintUses','hintCell','hintShown'))
     def raw(addr,n):
@@ -81,6 +87,37 @@ def main(rom,elf,output):
         before=(num('score'),num('goals'))
         e.press('X',settle=10)
         assert num('waiting',1)==1 and before==(num('score'),num('goals'))
+    def solve_supplement(locale):
+        assert packed is not None and num('cells')==100
+        e.press('A',settle=20);assert not num('waiting',1)
+        data=packed[f'cjk/{locale}.cjx']
+        magic,count,stamp,textsize,checksum=struct.unpack_from('<4sIIII',data)
+        assert magic==b'CJX2' and count>0
+        base_count=struct.unpack_from('<H',packed[f'cjk/{locale}.bin'],4)[0]
+        active_target=raw(native+fields['target'],2*num('targetTiles'))
+        # Fixture uses a genuine embedded long key, not generated text.
+        for ordinal in range(count):
+            keys=tuple(cp for cp in struct.unpack_from('<20H',data,20+ordinal*48) if cp)
+            if len(keys)>6 and struct.pack('<'+'H'*len(keys),*keys)!=active_target:
+                break
+        else:raise AssertionError((locale,'no distinct expanded long key'))
+        rows=num('rows');x,y,dx,dy,w,h,odd=LAYOUTS[2]
+        path=[c*rows+r for c in range(num('cols')) for r in (range(rows) if c%2==0 else range(rows-1,-1,-1))][:len(keys)]
+        for cell,cp in zip(path,keys):
+            addr=native+fields['tiles']+2*cell
+            e.mem.unsigned[addr]=cp&255;e.mem.unsigned[addr+1]=cp>>8
+        e.run(10)
+        for cell in path:
+            c,r=divmod(cell,rows);e.tap(x+c*dx+w//2,y+r*dy+(c&1)*odd+h//2,hold=4,settle=2)
+        assert num('len')==len(keys)
+        before=num('score')
+        e.press('A',settle=20)
+        assert num('waiting',1)==1 and num('score')>before
+        assert int.from_bytes(raw(native+fields['lastId'],4),'little',signed=True)==base_count+ordinal
+        assert int.from_bytes(raw(native+fields['lastLen'],4),'little')==len(keys)
+        assert raw(native+fields['last'],2*len(keys))==struct.pack('<'+'H'*len(keys),*keys)
+        e.shot(str(out/f'growth-{locale}-accepted.png'))
+        print('Native supplement accepted',locale,ordinal,len(keys),flush=True)
     cyr_addr=symbol(elf,'cyrHunt')
     cyr_offsets=member_offsets(elf,'cyrHunt',('game','targetMask','lastMask'))
     wait(ST_PICK)
@@ -92,6 +129,7 @@ def main(rom,elf,output):
         e.press('R',settle=20);assert num('cells')==56;solve()
         if i>=13:
             e.press('R',settle=20);assert num('cells')==100;solve()
+            if packed is not None:solve_supplement(i-13)
         e.shot(str(out/f'native-hunt-{i}.png'))
         e.press('START',settle=20);wait(ST_TITLE)
         # Native Word Hunt never changes the active language.
