@@ -1055,6 +1055,20 @@ int main(int argc, char **argv)
         CHECK("international and counterrevolutionary are words", dictLookup("international", 13) != 0 && dictLookup("counterrevolutionary", 20) != 0);
     }
 
+    // Word Hunt goals must be exact decoded entries from every available
+    // packed length, never randomly generated letter strings.
+    {
+        bool ok=true;
+        for(int len=3;len<=MAX_WORD;len++)for(unsigned seed=0;seed<64;seed++){
+            char sample[MAX_WORD+1];
+            if(!dictSampleWord(len,seed*2654435761u,sample)||
+               (int)strlen(sample)!=len||!dictLookup(sample,len))ok=false;
+        }
+        char sample[MAX_WORD+1];
+        CHECK("Word Hunt samples genuine dictionary entries at all base lengths",
+              ok&&!dictSampleWord(2,0,sample)&&!dictSampleWord(MAX_WORD+1,0,sample));
+    }
+
     // ---- a 20-gem chain: a snake up and down three columns spells counterrevolutionary
     {
         boardOf('e');
