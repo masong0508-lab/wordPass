@@ -17,6 +17,7 @@ from import_lexicons import Candidate, LOCALES, ROOT, source_rows, units_for, wr
 from pack_format import decode_pack, encode_v2, metadata_bytes
 from stream_pack import HEADER, ENTRY, LONG_ENTRY, LONG_UNITS, MAX_BYTES, MAX_WORDS, encode, tile_ok
 from growth_attested_forms import FORM_LOCALES, source_forms, selftest as form_selftest
+import growth_spell_candidates as spelling
 
 
 def additional_target(baseline, target, total_target=None):
@@ -88,7 +89,7 @@ def short_candidates(locale, rows, long_words, max_units=6):
             yield row
 
 
-def build(locale, base_root, snapshot, expected_sha, out, target, total_target=None, max_units=6, include_forms=False):
+def build(locale, base_root, snapshot, expected_sha, out, target, total_target=None, max_units=6, include_forms=False, include_spelling=False):
     if out.exists():
         raise ValueError('fresh output required')
     idx = LOCALES.index(locale)
@@ -104,16 +105,21 @@ def build(locale, base_root, snapshot, expected_sha, out, target, total_target=N
     if sha256(snapshot) != expected_sha:
         raise ValueError('source snapshot SHA-256 mismatch')
     provenance = next(s for s in json.loads((ROOT/'imported/SOURCES.json').read_text())['sources'] if locale in s['locales'])
+    out.mkdir(parents=True)
+    extra_sources={}
     long_words = {}
     headwords = source_rows(locale, snapshot, max_units=36)
     use_forms = include_forms and locale in FORM_LOCALES
     source = chain(headwords, source_forms(locale,snapshot)) if use_forms else headwords
+    if include_spelling and locale in spelling.PINS:
+        extra_sources=spelling.fetch(locale,out/'spelling-sources')
+        # Prefer every real definition from the primary source before spelling-only entries.
+        source=chain(source,spelling.source_rows(locale,out/'spelling-sources'))
     candidates = short_candidates(locale, source, long_words, max_units)
     rows, records, rejected = choose(locale, base, candidates, prior.get('tile_map', {}), target, max_units)
     # Complete the inventory even if the playable candidate quota is met early.
     for _ in candidates:
         pass
-    out.mkdir(parents=True)
     write_rows(out/'source-rows.tsv.gz', rows)
     write_rows(out/'long-word-inventory.tsv.gz', (row for _, row in long_words.values()))
     long_lengths = Counter(length for length, _ in long_words.values())
@@ -131,6 +137,9 @@ def build(locale, base_root, snapshot, expected_sha, out, target, total_target=N
                   candidate_max_units=max_units, selected_long_records=sum(len(tiles)>6 for tiles,_,_ in records),
                   attested_forms_enabled=use_forms,
                   selected_attested_forms=sum(';lemma=' in row.source_id for row in rows),
+                  spelling_sources=extra_sources,
+                  selected_crosschecked_spellings=sum(row.source_id.startswith('hunspell-') for row in rows),
+                  spelling_only_entries_note='Exact source spelling and corpus evidence; no invented definition',
                   projected_total=len(base['records'])+len(records),
                   requested_total=total_target if total_target is not None else len(base['records'])+target,
                   shortfall=target-len(records), rejected=dict(rejected),
@@ -150,6 +159,7 @@ def build(locale, base_root, snapshot, expected_sha, out, target, total_target=N
 
 def selftest():
     form_selftest()
+    spelling.selftest()
     raw = encode_v2([((97,98),'ab','base')],{97:(1,)*16,98:(1,)*16,99:(1,)*16},[(97,)],bytes(950))
     base = decode_pack(raw)
     rows = [Candidate(w,w,m,s) for w,m,s in [('ab','base','1'),('ba','new','2'),('ba','duplicate','3'),('bc','not dealt','4'),('aaa','new','5'),('a','short','6')]]
@@ -191,7 +201,8 @@ if __name__=='__main__':
     targets.add_argument('--total-target',type=int,help='minimum combined base and supplement records')
     p.add_argument('--max-units',type=int,choices=(6,LONG_UNITS),default=6)
     p.add_argument('--include-attested-forms',action='store_true',help='append explicit unambiguous grammatical forms in supported Kaikki locales')
+    p.add_argument('--include-spelling-sources',action='store_true',help='add pinned Greek/Turkish corpus-corroborated spellings after primary definitions')
     a=p.parse_args()
     if a.selftest:selftest()
     elif not all((a.locale,a.base,a.snapshot,a.snapshot_sha256,a.out)):p.error('supply locale, base, exact source snapshot/hash and output')
-    else:build(a.locale,a.base,a.snapshot,a.snapshot_sha256,a.out,a.target,a.total_target,a.max_units,a.include_attested_forms)
+    else:build(a.locale,a.base,a.snapshot,a.snapshot_sha256,a.out,a.target,a.total_target,a.max_units,a.include_attested_forms,a.include_spelling_sources)
