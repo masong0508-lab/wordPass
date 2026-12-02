@@ -302,6 +302,23 @@ def build(code, dic, aff, notice, origin, out,
                               ("pools.bin", pools)):
         (out / filename).write_bytes(payload)
     (out / "LICENSE-SOURCE.txt").write_bytes(notice_bytes)
+    # Preserve longer source spellings separately from the fixed-width WPD4.
+    # The raw surface forms have already passed the existing Hunspell expander.
+    # Do not silently strip Ukrainian apostrophes or count these as playable.
+    long_inventory = set()
+    for form in forms:
+        spelling = unicodedata.normalize("NFC", form.strip()).upper()
+        if code == "uk":
+            spelling = canonical_uk_apostrophe(spelling)
+            path = spelling.replace("ʼ", "")
+            if "ʼ" in spelling and any(not part for part in spelling.split("ʼ")):
+                continue
+        else:
+            path = spelling
+        if 21 <= len(path) <= 56 and all(ord(ch) in index for ch in path):
+            long_inventory.add(spelling)
+    long_path = out / "long-word-inventory.txt"
+    long_path.write_text("".join(word + "\n" for word in sorted(long_inventory)), encoding="utf-8")
     extras_copy = out / "THEME-EXTRAS.json"
     if extra_themes is not None:
         extras_copy.write_bytes(Path(extra_themes).read_bytes())
@@ -315,6 +332,9 @@ def build(code, dic, aff, notice, origin, out,
         "affix_source_sha256": sha(aff),
         "license_notice_sha256": hashlib.sha256(notice_bytes).hexdigest(),
         "source_valid_word_count": len(forms),
+        "long_word_inventory_count": len(long_inventory),
+        "long_word_inventory_sha256": sha(long_path),
+        "long_word_inventory_status": "21..56 letters, source candidates only; not packed or playable",
         "source_tile_eligible_word_count": eligible_count,
         "ukrainian_apostrophe_source_forms": len(apostrophized),
         "ukrainian_apostrophe_forms_retained": len(retained_spellings),
