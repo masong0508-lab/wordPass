@@ -105,6 +105,9 @@ export VPATH := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir))\
 export DEPSDIR := $(CURDIR)/$(BUILD)
 
 CFILES   := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+ifneq ($(WP_LONG_CLASSIC),1)
+CFILES := $(filter-out long_career.c,$(CFILES))
+endif
 ifeq ($(WP_CJK_MAIN),1)
 export VPATH := $(VPATH) $(CURDIR)/experiments/cjk/source
 CFILES += cjk_core.c cjk_pack.c cjk_text.c cjk_integrated.c
@@ -275,6 +278,8 @@ check: check-lockdown-ramp
 	$(BUILD)/check
 	gcc -std=gnu11 -O2 -Wall -Wextra -Wshadow -DWP_LONG_CLASSIC -Itools/check/stub -Isource tools/check/long_classic_test.c $(filter-out tools/check/board_test.c,$(CHECK_SRC)) -o $(BUILD)/long_classic_check
 	$(BUILD)/long_classic_check
+	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/long_career_test.c source/long_career.c -o $(BUILD)/long_career_check
+	cd $(BUILD) && ./long_career_check
 	gcc -std=gnu11 -O1 -Wall -Wextra -Wshadow -I tools/check/stub -I source $(BOT_SRC) -lm -o $(BUILD)/bot_check
 	$(BUILD)/bot_check --selftest
 	python3 tools/music/build_songs.py --check || (echo 'source/songs.c is not what tools/music/songs_src.py generates: run make songs'; exit 1)
