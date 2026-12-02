@@ -43,6 +43,19 @@ def main(rom,elf,output):
         return bytes(e.mem.unsigned[addr:addr+n])
     def num(name,n=4):
         return int.from_bytes(raw(grid+gf[name],n),'little')
+    def probe_input():
+        size=num('size');rows=num('rows')
+        x,y,dx,dy,w,h,odd=LAYOUTS[size]
+        e.emu.input.touch_set_pos(x+w//2,y+h//2);e.run(5)
+        e.emu.input.touch_set_pos(x+w//2,y+(rows-1)*dy+h//2);e.run(5)
+        assert num('len')==rows,'fast stylus stroke skipped cells'
+        e.emu.input.touch_set_pos(x+w//2,y+h//2);e.run(5)
+        assert num('len')==1,'fast backtrack failed'
+        e.emu.input.touch_release();e.run(5)
+        e.press('Y',settle=5);assert num('len')==0
+        e.press('UP',settle=5);e.press('SELECT',settle=5)
+        assert num('len')==1,'controller selection failed'
+        e.press('B',settle=5);assert num('len')==0
     def solve():
         size=num('size');cols=num('cols');rows=num('rows')
         x,y,dx,dy,w,h,odd=LAYOUTS[size]
@@ -60,6 +73,9 @@ def main(rom,elf,output):
         assert num('score')>before and num('len')==0
         assert raw(native+fields['last'],len(target))==target
         if expected_mask is not None:assert raw(cyr_addr+cyr_offsets['lastMask'],4)==expected_mask
+        before=(num('score'),num('goals'))
+        e.press('X',settle=10)
+        assert num('waiting',1)==1 and before==(num('score'),num('goals'))
     cyr_addr=symbol(elf,'cyrHunt')
     cyr_offsets=member_offsets(elf,'cyrHunt',('game','targetMask','lastMask'))
     wait(ST_PICK)
@@ -67,7 +83,7 @@ def main(rom,elf,output):
         native=(cyr_addr+cyr_offsets['game']) if i<13 else symbol(elf,'cjkHunt')
         grid=native+fields['grid']
         select(i);e.set_tutor(1);enter(ST_CYR_HUNT if i<13 else ST_HUNT)
-        assert num('cells')==25;solve()
+        assert num('cells')==25;probe_input();solve()
         e.press('R',settle=20);assert num('cells')==56;solve()
         if i>=13:
             e.press('R',settle=20);assert num('cells')==100;solve()
