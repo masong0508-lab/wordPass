@@ -130,3 +130,45 @@ emulator tests additionally exercise fast strokes, D-pad selection and
 result-screen redeal protection. Those emulator tests have not been run
 in this pass. No actual hardware frame-rate measurement, new compiled
 ROM, or increased dictionary total is claimed.
+
+
+## Follow-up: progressive targets and optional hints
+
+Word Hunt now offers up to three explicit hints per target. The ? panel
+button (or SELECT without an active controller cursor) reveals the next
+tile on a known solvable route in blue. If the current selection does not
+follow that route, it truncates to the matching prefix; it never selects
+the hinted tile automatically. Re-requesting the same visible hint is
+free. Each distinct hint reduces the target-completion bonus by 25
+percentage points, without reducing the base word score or completed
+target count. Hint use survives a same-target redeal, including one
+after scoring a non-target word. Completing a goal or choosing a
+different target starts a new hint allowance.
+
+The target sampler now gradually raises its desired length ceiling
+with completed goals in the current run. Latin Compact starts at 8
+and progresses toward 25 tiles; Standard starts at 20 and progresses
+toward 56; Grand starts at 40 and progresses toward 64 (the current
+dictionary letter limit still applies). The Unicode paths start at
+4/6/12 and progress toward 8/14/20. A sparse dictionary can force a
+shorter target or a verified fallback. These are target-selection
+preferences, not restrictions on the player's other valid submissions,
+nor claims that real words exist at every length. The Latin sampler
+prefers eligible curated long entries when they fit. Native and
+Cyrillic samplers retain exact dictionary records and orthography.
+
+Local strict GCC C11, address and undefined-behavior sanitizer runs
+passed 768 seeded Latin/native hint rounds and reran all 1,874 input
+cases successfully. Exact Git blob IDs of tested files:
+
+- shelf_variant.h: 8c0fc588b1267b77a8577362ecfb153b9b2c0815
+- shelf_variant.c: bb26f1abfcdbb510eefb5a8b71b8292764b95e86
+- shelf_input.c: afa7aad9df04202fa82ee006d1d37fe80cafd82d
+- native_hunt.h: 7abedd4fecffad040d1dad53d922a7ef7e06ea58
+- native_hunt.c: c279bb89e36e4c1984c62d33bb4c8769e240ce2b
+- shelf_hint_test.c: 18af089ae9db883902c936b98870f386aa473f91
+
+The host regression and DS input regressions are committed. This pass
+does not verify full DS compilation, native UI rendering, hardware
+performance, or the new vocabulary totals. The old Classic, Daily,
+legendary and save formats are unchanged.
