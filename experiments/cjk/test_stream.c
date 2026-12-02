@@ -7,6 +7,7 @@ static uint32_t stamp(const char *p){FILE *f=fopen(p,"rb");assert(f);uint32_t h=
 int main(int argc,char **argv){
     assert(argc==2);char file[512];CjPack base={0};CjStream stream={0};
     path(file,argv[1],"base.bin");assert(cjPackOpen(&base,file,5,1));uint32_t sig=stamp(file);
+    assert(base.sourceStamp==sig);
     path(file,argv[1],"extra.cjx");assert(cjStreamOpen(&stream,file,&base,sig,5));assert(stream.count==100000);
     const char *r,*m;
     assert(stream.fenceStep==(100000+63)/64&&stream.fenceCount==63);
