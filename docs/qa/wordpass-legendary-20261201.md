@@ -1,0 +1,19 @@
+# Legendary shelves — December 1, 2026
+
+After completing the original tutorial or clearing a Classic shelf, hold L+R and press X on the title. Select one of the three shelves with L/R, trace or tap adjacent tiles, submit with A or SUBMIT, backtrack with B or clear with Y/CLEAR, and return with START.
+
+The three special challenges use 51, 45 and 55 tiles respectively: Peacock's literary coinage, pneumonoultramicroscopicsilicovolcanoconiosis, and the first 56 letters of Hamlet's Act III, Scene I soliloquy (spaces/punctuation removed and QU combined). They have guaranteed adjacent routes with eight orientation variants, and use independent achievement markers alongside the existing settings file. A valid full chain is required; partial and duplicate-cell chains cannot earn an award. No FAT means session-only awards. These shelves are not ordinary vocabulary entries or ranked Classic/Daily runs. The original settings, WPD3/WPD4 formats and 20-tile standard limits are unchanged.
+
+Host verification: gcc C11 with -O2 -Wall -Wextra -Wshadow -Werror passed 768 boards, exact spelling, adjacency, backtracking and marker corruption checks. Local copies of legendary.h, legendary.c and legendary_test.c matched Git blob hashes 3b5468023e088dac134fbfe85f1e33f8cc2c26d9, 3c77bad1feb9005f7c56d900ac87436ec87d8e63 and 19b9396c24ce835fb3f21bced2696908d760ab42. The test is now in make check. ARM9 linked build, input/render emulator testing and physical-hardware validation are still required.
+
+## Probability
+
+Source text: https://www.folger.edu/explore/shakespeares-works/hamlet/read/3/1/
+
+The first 56 letters are tobeornottobethatisthequestionwhethertisnoblerinthemindt. This is 55 physical tiles because of QU. A fresh ordinary 56-tile shelf draws from a single 100-tile English bag without replacement; the sequence needs 11 T, 5 H and 3 B against maxima 6, 3 and 2. Its chance is therefore exactly zero for that opening deal, even before adjacency. Later refills and specially planted shelves are different models.
+
+For a hypothetical independent with-replacement model, condition on QU being enabled in the rare rotation (probability one half); use weight/100 for each tile including the two active rare tiles. A particular directed 55-cell path has probability 4.257613313394639e-69 averaged across the rotation. At most 56*6*5^53 directed non-revisiting paths exist by the degree bound, so the union bound is 1.588238511041727e-29, at most one in 6.2962835433583535e28. Actual probability would be smaller and is not an exact game RNG result.
+
+## Long-word vocabulary
+
+Ten new curated recognition entries append to the earlier Latin long-word table. The 11 Latin intake jobs can now independently spell-check source candidates up to 64 letters and 56 physical tiles; the two Cyrillic imports preserve source-attested 21–56-letter forms with original orthography; eight native imports preserve 7–36-tile words. Generated inventories carry source provenance and hashes via the existing manifests. They remain outside playable vocabulary totals until their engine integration and source review are complete. The 200,000 playable-words-per-native-language target remains unchanged. No new source inventory totals or new ROM are claimed by this report.
