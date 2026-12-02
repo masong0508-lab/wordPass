@@ -221,6 +221,8 @@ check: check-lockdown-ramp
 	mkdir -p $(BUILD)
 	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/legendary_test.c source/legendary.c -o $(BUILD)/legendary_check
 	cd $(BUILD) && ./legendary_check
+	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/shelf_variant_test.c source/shelf_variant.c -o $(BUILD)/shelf_variant_check
+	cd $(BUILD) && ./shelf_variant_check
 	@mkdir -p $(BUILD)
 	gcc -std=gnu11 -Wall -Wextra -Wshadow -I tools/check/stub -I source -DCFG_PATH='"$(BUILD)/settings_test.cfg"' \
 	    tools/check/settings_test.c source/settings.c -Wl,--wrap=rename,--wrap=fwrite,--wrap=remove -o $(BUILD)/settings_check
