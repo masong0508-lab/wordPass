@@ -59,7 +59,8 @@ enum {
     ST_GUIDE,         // 7: HOW TO PLAY, the in-game guide (from the title or the pause menu)
     ST_LANGPICK,      // 8: the LANGUAGE chooser (first boot, the title tag, the options row)
     ST_SCRIPT_PREVIEW, // 9: existing script-ID gameplay
-    ST_CJK_PLAY        // 10: opt-in CJK practice in the main ROM
+    ST_CJK_PLAY,       // 10: opt-in CJK practice in the main ROM
+    ST_LEGEND          // 11: isolated full-field legendary challenges
 };
 
 enum {
