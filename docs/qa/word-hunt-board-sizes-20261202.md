@@ -56,3 +56,41 @@ emulator behavior, visual rendering and hardware FPS remain unverified.
 No new ROM artifact or increased dictionary-entry total is claimed here.
 The recent source-backed native expansion and sparse stream-reader commits
 remain present on Main.
+
+
+## Follow-up: all 21 language paths
+
+The integrated 21-language configuration now routes Russian and Ukrainian
+to a separate ST_CYR_HUNT state. It reuses the validated WPD4/WPL2/WPP2
+resources and the Unicode Word Hunt core, without entering a password shelf
+or claiming a Daily date. The selected locale, original Classic records,
+WVH1/WVH2 careers and earlier unlock markers remain unchanged.
+
+Compact, Standard and Grand use 25, 56 and 100 physical tiles respectively.
+Targets are sampled from actual dictionary records, preferring lengths near
+8, 14 and 20 symbols as the field grows. Source alphabets and weights are
+preserved. Ukrainian apostrophes are stored as orthography masks and rendered
+before their correct letter in target and accepted-word displays; they do
+not consume an extra tile. Russian/Ukrainian labels and both handed layouts
+are included. Mode entry and size changes share the existing cumulative
+unlock policy; Cyrillic submissions update their existing reserved WVH2
+language rows. No extra word count is claimed merely from a bigger board.
+
+The WPD4 decoder exposes bounded ordinal sampling without another dictionary
+allocation. The renderer also fixes a prior CJK branch declaration placed
+after an else, moving cache declarations and invalidation before dispatch.
+
+New host regressions exercise 1,536 seeded Cyrillic fixture boards (two
+languages, three sizes, 256 seeds), exact packed-word sampling at every
+supported width, Ukrainian mask preservation, scoring, redeal and rejected
+submission. These tests are included in make check. The existing native
+emulator regression now also covers Russian and Ukrainian and reads the
+selected language from Settings rather than the fallback Latin dictionary
+debug field.
+
+The source changes and tests are committed. Their execution, full DS linking,
+emulator/FAT behavior, and actual enlarged ROM delivery remain unverified.
+A local git clone attempt failed because github.com could not be resolved;
+the GitHub contents connector was used for source changes. The preceding
+host test counts in this document refer to their earlier implementation
+passes, not to a newly completed run of the full integrated suite.
