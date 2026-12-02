@@ -3421,8 +3421,9 @@ static void drawLegendBoard(void)
         int order=legendOrder(&legendShelf,cell);
         bool selected=order>=0;
         bool correct=selected&&legendShelf.tile[cell]==legendShelf.target[order];
-        fillRect(x,y,24,19,selected?(correct?C(8,19,15):C(19,7,5)):C(6,8,14));
-        rectOutline(x,y,24,19,selected?(correct?ACCENT:FIRE2):GOLD_DK);
+        bool blind=legendShelf.challenge==3&&!legendShelf.won;
+        fillRect(x,y,24,19,selected?(blind?C(17,13,5):correct?C(8,19,15):C(19,7,5)):C(6,8,14));
+        rectOutline(x,y,24,19,selected?(blind?GOLD_LT:correct?ACCENT:FIRE2):GOLD_DK);
         char label[3]={(char)(legendShelf.tile[cell]-'a'+'A'),0,0};
         if(legendShelf.tile[cell]=='q')label[1]='U';
         drawTextCenter(x+12,y+6,label,WHITE,1);
@@ -3435,6 +3436,7 @@ static void drawLegendBoard(void)
     drawTextCenter(227,30,progress,GOLD_LT,1);
     drawTextCenter(227,50,"L/R",ACCENT,1);
     drawTextCenter(227,62,"CHANGE",DIM_TEXT,1);
+    drawTextCenter(227,77,"X: NEW",DIM_TEXT,1);
     drawTextCenter(227,174,"START",DIM_TEXT,1);
 }
 static void drawLegendTop(void)
@@ -3453,10 +3455,10 @@ static void drawLegendTop(void)
     drawTextCenter(128,82,"CHAIN THE COMPLETE TEXT",ACCENT,1);
     drawTextCenter(128,96,"NO REUSED TILES - QU IS ONE",DIM_TEXT,1);
     if(legendShelf.won) {
-        drawTextCenter(128,117,"LEGENDARY ACHIEVEMENT!",GOLD_LT,1);
+        drawTextCenter(128,117,legendShelf.challenge==3?"IMMORTAL BARD EARNED!":"LEGENDARY ACHIEVEMENT!",GOLD_LT,1);
         drawTextCenter(128,131,(legendSavedAwards&(1u<<legendShelf.challenge))?"AWARD SAVED":"SESSION AWARD",ACCENT,1);
     }else{
-        drawTextCenter(128,117,"TRACE OR TAP EACH GEM",WHITE,1);
+        drawTextCenter(128,117,legendShelf.rejected?"CHECK LENGTH AND SPELLING":legendShelf.challenge==3?"NO LETTER-BY-LETTER HINTS":"TRACE OR TAP EACH GEM",legendShelf.rejected?FIRE2:WHITE,1);
         drawTextCenter(128,131,"A SUBMIT   B BACK   Y CLEAR",DIM_TEXT,1);
     }
     drawTextCenter(128,151,(legendAwards&(1u<<legendShelf.challenge))?"ACHIEVEMENT EARNED":"SECRET ACHIEVEMENT LOCKED",GOLD_LT,1);
