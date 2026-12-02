@@ -304,22 +304,25 @@ static CjPackError loadV1(CjPack *pack, const Header *header, const unsigned cha
     if (error) return error;
     error = endOfPack(pack->file, header, hashBytes(2166136261u, records, bytes));
     if (error) return error;
+    pack->sourceStamp=hashBytes(hashBytes(2166136261u,raw,V1_HEADER),records,bytes);
     for (unsigned i = 0; i < header->count; i++)
         if (!readWord(&words[i], records + V1_WORD * i, locale, 1)) return CJ_PACK_FORMAT;
     return prepareAssets(pack, header, records + header->wordBytes) ? CJ_PACK_NONE : CJ_PACK_FORMAT;
 }
 
-static CjPackError loadV2(CjPack *pack, const Header *header, CjWord *words, unsigned locale)
+static CjPackError loadV2(CjPack *pack, const Header *header,const unsigned char *raw,CjWord *words, unsigned locale)
 {
     enum { BATCH_WORDS = 32 };
     unsigned char records[V2_WORD * BATCH_WORDS];
     uint32_t hash = 2166136261u;
+    uint32_t stamp=hashBytes(2166136261u,raw,V2_HEADER);
     for (unsigned i = 0; i < header->count;) {
         unsigned n = header->count - i;
         if (n > BATCH_WORDS) n = BATCH_WORDS;
         CjPackError error = readExact(pack->file, records, V2_WORD * n);
         if (error) return error;
         hash = hashBytes(hash, records, V2_WORD * n);
+        stamp=hashBytes(stamp,records,V2_WORD*n);
         for (unsigned j = 0; j < n; j++, i++)
             if (!readWord(&words[i], records + V2_WORD * j, locale, 2)) return CJ_PACK_FORMAT;
     }
@@ -327,6 +330,7 @@ static CjPackError loadV2(CjPack *pack, const Header *header, CjWord *words, uns
     CjPackError error = readExact(pack->file, pack->data, header->dataBytes);
     if (error) return error;
     hash = hashBytes(hash, pack->data, header->dataBytes);
+    stamp=hashBytes(stamp,pack->data,header->dataBytes);
     if (!prepareIndex(pack, header)) return CJ_PACK_FORMAT;
     const unsigned char *offsets = pack->data + 2 * header->count;
     if (!prepareAssets(pack, header, pack->data + 2 * header->count + 4 * (header->count + 1)))
@@ -344,10 +348,13 @@ static CjPackError loadV2(CjPack *pack, const Header *header, CjWord *words, uns
         error = readExact(pack->file, pack->cache, bytes);
         if (error) return error;
         hash = hashBytes(hash, pack->cache, bytes);
+        stamp=hashBytes(stamp,pack->cache,bytes);
         if (!meaningOffset(pack, bytes)) return CJ_PACK_FORMAT;
         start = end;
     }
-    return endOfPack(pack->file, header, hash);
+    error=endOfPack(pack->file,header,hash);
+    if(!error)pack->sourceStamp=stamp;
+    return error;
 }
 
 void cjPackClose(CjPack *pack)
@@ -376,7 +383,7 @@ bool cjPackOpen(CjPack *pack, const char *path, unsigned locale, unsigned expect
         if (words) pack->data = malloc(header.dataBytes);
         if (!pack->data) error = CJ_PACK_MEMORY;
         else if (header.format == 1) error = loadV1(pack, &header, raw, words, locale);
-        else error = loadV2(pack, &header, words, locale);
+        else error = loadV2(pack, &header,raw, words, locale);
     }
     if (error) {
         cjPackClose(pack);
