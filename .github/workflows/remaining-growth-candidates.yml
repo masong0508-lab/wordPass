@@ -59,13 +59,26 @@ jobs:
           name: wordPass-21-language-assets
           path: native-packs
       - run: sudo apt-get update && sudo apt-get install -y python3-pil libhunspell-1.7-0
+      - name: Retain the earlier successful Japanese source for an upstream outage
+        if: matrix.locale == 'ja'
+        uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46790882262
+          name: wordPass-ja-remaining-growth-candidate-cjx2
+          path: retained-ja
       - name: Acquire a new exact source snapshot and generate disjoint playable paths
         env:
           LOCALE: ${{ matrix.locale }}
         run: |
           /usr/bin/python3 experiments/cjk/native_growth_candidates.py --selftest
           url=$(/usr/bin/python3 -c 'import json,os; print(next(x["url"] for x in json.load(open("experiments/cjk/imported/SOURCES.json"))["sources"] if os.environ["LOCALE"] in x["locales"]))')
-          curl --fail --location --retry 2 --max-time 300 --max-filesize 167772160 --user-agent 'WordPass open-dictionary candidate intake' "$url" -o source.gz
+          if ! curl --fail --location --retry 2 --connect-timeout 20 --max-time 300 --max-filesize 167772160 --user-agent 'WordPass open-dictionary candidate intake' "$url" -o source.gz || ! gzip -t source.gz; then
+            if [ "$LOCALE" != ja ]; then exit 1; fi
+            echo 'Primary JMdict unavailable; using exact earlier successful snapshot.'
+            echo '4d2a8422a06406fb0d7d1bdfa3e5ae8ffee997fe709909ac42a13b05d6edd415  retained-ja/source.gz' | sha256sum -c -
+            cp retained-ja/source.gz source.gz
+          fi
           gzip -t source.gz
           hash=$(sha256sum source.gz | cut -d' ' -f1)
           /usr/bin/python3 experiments/cjk/native_growth_candidates.py --locale "$LOCALE" --base native-packs --snapshot source.gz --snapshot-sha256 "$hash" --out candidate --total-target 200000 --max-units 20 --include-attested-forms --include-spelling-sources
