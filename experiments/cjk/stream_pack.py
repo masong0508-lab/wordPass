@@ -98,7 +98,7 @@ def fixtures(out):
     (out/'long-capacity.cjx').write_bytes(encode(base,capacity_rows,5,LONG_UNITS))
     del capacity_rows
     for name,offset,replacement in [('long-bad-offset.cjx',HEADER.size+40,struct.pack('<I',1)),
-                                    ('long-gap.cjx',HEADER.size+4,struct.pack('<H',99))]:
+                                    ('long-gap.cjx',HEADER.size+6,struct.pack('<H',99))]:
         changed=bytearray(extended)
         changed[offset:offset+len(replacement)]=replacement
         struct.pack_into('<I',changed,16,checksum(memoryview(changed)[HEADER.size:]))
