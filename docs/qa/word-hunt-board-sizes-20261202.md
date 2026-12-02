@@ -225,3 +225,43 @@ bases. The source runs are different revisions; this is not a single
 verified embedded-ROM total. New integrated builds, staging audits,
 redistribution/license review, and actual emulator results are still
 required. The 200k per-language objective is not yet complete.
+
+
+## Follow-up: verified retail candidate and lossless Latin memory packing
+
+Run 46995716524 at revision 9c760c2 passed the full host check and
+retail linked-memory/ROM budget audit. It uploaded wordPass artifact
+15666109575 (17,119,232-byte NDS, with matching ELF and budget report).
+The subsequent Cyrillic preview failed its existing 64 KiB reserve gate
+(NL 34,413 bytes), so the dependent emulator job was skipped. Earlier
+21-language and experimental Latin-growth ROMs compiled and passed their
+packed-language audits (2,739,358 and 3,639,358 records respectively),
+but failed their linked-memory reserve gates. These are not approved
+integrated releases.
+
+The new WPC3 format removes only unused bit padding in staged WPD3
+dictionaries. All canonical WPD3 source files, words, tiers, ordering,
+password pools, spelling-variant tables and source notices stay intact.
+The build generates a compact built-in English image and compacts
+staged Latin dictionaries after the existing Qu filter and optional
+Latin-supplement staging. The runtime accepts both formats, using the
+appropriate record widths for exact lookup, bounded prefixes and target
+sampling. Short compact keys retain integer-only binary search. The
+language audit reconstructs original WPD3 records, including the exact
+original hash for the Latin growth baseline. The RAM gate measures the
+actual staged packs; its minimum reserve is unchanged.
+
+Independent exact-key roundtrip checks of the actual source blobs:
+English 183,419 entries, 1,206,266 -> 1,156,084 bytes (-50,182);
+Dutch 220,000 entries, 1,638,962 -> 1,579,056 bytes (-59,906).
+Together these 403,419 unchanged records save 110,088 bytes when English
+is linked and Dutch is active. This is format-level arithmetic, not a
+measurement of the final integrated executable's free heap.
+
+The exact compact_latin.py blob 3c891ba9ccefd5abba863626f08c5cf732233a23
+passed its local selftest (all 18 lengths, tiers, exact reconstruction and
+damaged input rejection). New host fixtures exercise compact lookup,
+prefixes, target sampling and budget accounting. The latest compact
+build and those additional C/CI checks remain unverified. The enlarged
+native-growth ROM still requires a successful source-staging, memory
+audit and integrated emulator test.
