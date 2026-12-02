@@ -74,9 +74,11 @@ void longCareerLoad(const char *settingsPath){
     memset(records,0,sizeof records);generation=0;active=-1;
     persistent=dirty=saveError=false;
     if(!settingsPath||!*settingsPath)return;
+    size_t n=strlen(settingsPath);
+    if(n>sizeof paths[0]-5){saveError=true;return;}
     for(unsigned i=0;i<2;i++){
-        int n=snprintf(paths[i],sizeof paths[i],"%s.lw%u",settingsPath,i);
-        if(n<0||(size_t)n>=sizeof paths[i]){saveError=true;return;}
+        memcpy(paths[i],settingsPath,n);
+        memcpy(paths[i]+n,".lw0",5);paths[i][n+3]=(char)('0'+i);
     }
     persistent=true;
     unsigned char b[LC_BYTES];
