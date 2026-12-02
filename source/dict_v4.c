@@ -272,6 +272,22 @@ static unsigned recordSymbol(const uint8_t *record, unsigned stride,
     return (pair >> (16u - bits - (bit & 7u))) & ((1u << bits) - 1u);
 }
 
+bool v4DictSampleIds(const V4Dict *view,int length,uint32_t ordinal,uint8_t out[WPD4_MAX_WORD],uint32_t *mask)
+{
+    if(mask)*mask=0;
+    if(!view||!view->image||!out||length<WPD4_MIN_WORD||length>WPD4_MAX_WORD||
+       ordinal>=view->count[length]||!view->base[length]||!view->bits||view->bits>6)return false;
+    unsigned stride=width(length,view->bits);
+    const uint8_t *word=view->base[length]+(size_t)ordinal*stride;
+    for(int i=0;i<length;i++){
+        unsigned id=recordSymbol(word,stride,view->bits,(unsigned)i);
+        if(id>=view->symbols)return false;
+        out[i]=(uint8_t)id;
+    }
+    if(mask&&view->apostrophe[length])*mask=mask24(view->apostrophe[length]+(size_t)ordinal*3);
+    return true;
+}
+
 bool v4DictNarrowPrefixLengthId(const V4Dict *view, int wordLength,
                                 int position, uint8_t symbol,
                                 uint32_t *first, uint32_t *past)
