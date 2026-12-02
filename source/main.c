@@ -4,6 +4,9 @@
 #include "legendary.h"
 #include "shelf_variant.h"
 #include "shelf_career.h"
+#ifdef WP_NATIVE_HUNT
+#include "cyr_hunt.h"
+#endif
 #ifdef WP_LONG_CLASSIC
 #include "long_career.h"
 _Static_assert((int)LC_LANGUAGES==(int)LANG_COUNT && (int)LC_WORD_MAX==LIVE_WORD_MAX,"extended career layout");
@@ -1019,6 +1022,16 @@ static bool variantPick(void)
 static bool variantEnter(unsigned size,uint32_t seed)
 {
 #ifdef WP_NATIVE_HUNT
+    if(selectedLanguage()==LANG_RU||selectedLanguage()==LANG_UK){
+        int locale=selectedLanguage()-LANG_RU;
+        (void)langLoad(LANG_EN);
+        gfxLoading(locale?"УКРАЇНСЬКА":"РУССКИЙ");
+        if(!scriptPreviewOpenHunt(locale))return false;
+        if(!chBegin(&cyrHunt,size,seed,&scriptPreviewDict,&scriptPreviewTiles)){
+            scriptPreviewClose();return false;
+        }
+        G.chainLen=0;G.state=ST_CYR_HUNT;G.msg[0]=0;G.msgTimer=0;gfxFadeIn();musicMenu();return true;
+    }
     if(selectedLanguage()>=LANG_ZH_HANS&&selectedLanguage()<LANG_PICK_COUNT){
         int locale=selectedLanguage()-LANG_ZH_HANS;
         (void)langLoad(LANG_EN);
@@ -1130,7 +1143,7 @@ int main(void)
                     unsigned cleared=S.shelvesCleared;
 #ifdef WP_NATIVE_HUNT
                     int selected=selectedLanguage();
-                    if(selected>=LANG_ZH_HANS&&selected<LANG_PICK_COUNT){
+                    if(selected>=LANG_RU&&selected<LANG_PICK_COUNT){
                         unsigned nativeCleared=scriptCareer[selected-LANG_COUNT].cleared;
                         unlocked|=nativeCleared>0;
                         if(nativeCleared>=5)cleared=5;
@@ -1195,6 +1208,52 @@ int main(void)
                 if ((down&KEY_TOUCH)&&t.px>=204&&t.py>=131&&t.py<160) legendClear(&legendShelf);
                 break;
             }
+#ifdef WP_NATIVE_HUNT
+            case ST_CYR_HUNT: {
+                VsGame *v=&cyrHunt.game.grid;
+                if(down&KEY_START){
+                    if(vhPersistent())(void)vhFlush();
+                    cyrHunt.dict=NULL;cyrHunt.tiles=NULL;scriptPreviewClose();
+                    G.state=ST_TITLE;gfxFadeIn();musicMenu();break;
+                }
+                bool left=S.hand==HAND_LEFT;
+                int panel=vsPanelX(left);
+                bool tap=(down&KEY_TOUCH)&&t.px>=panel&&t.px<panel+46;
+                if((down&(KEY_L|KEY_R))||(tap&&t.py>=48&&t.py<77)){
+                    unsigned count=variantLargeAvailable?VS_SIZE_COUNT:VS_LARGE;
+                    unsigned size=(v->size+((down&KEY_L)?count-1:1))%count;
+                    // Keep the already validated pack; never reopen it for size changes.
+                    if(!chBegin(&cyrHunt,size,seedCounter,&scriptPreviewDict,&scriptPreviewTiles)){
+                        cyrHunt.dict=NULL;cyrHunt.tiles=NULL;scriptPreviewClose();
+                        G.state=ST_TITLE;gfxFadeIn();setMsg("WORD HUNT UNAVAILABLE",110);
+                    }
+                    break;
+                }
+                if(down&KEY_X){(void)chRedeal(&cyrHunt);break;}
+                if(down&KEY_B)(void)vsBack(v);
+                if((down&KEY_Y)||(tap&&t.py>=131&&t.py<160))vsClear(v);
+                else if((down&KEY_A)||(tap&&t.py>=94&&t.py<123)){
+                    if(v->waiting){
+                        if(v->matched)(void)chNext(&cyrHunt);
+                        else (void)chRedeal(&cyrHunt);
+                    }else{
+                        int result=chSubmit(&cyrHunt);
+                        if(result!=VS_REJECTED){
+                            (void)vhNote((unsigned)selectedLanguage(),v->size,cyrHunt.game.lastLen,v->score,result==VS_TARGET);
+                            if(vhPersistent())(void)vhFlush();
+                            if(vhCompactProgress()>=VS_UNLOCK_GOALS){
+                                variantLargeAvailable=true;
+                                if(!variantLargeSaved&&settingsPersistent())variantLargeSaved=vsUnlockWrite(settingsCfgPath());
+                            }
+                            musicWord((int)cyrHunt.game.lastLen,(int)v->points,false);gfxFlash();
+                        }else musicSfx(SFX_INVALID,0);
+                    }
+                }else if(held&KEY_TOUCH){
+                    int cell=vsHitHand(v,t.px,t.py,left);if(cell>=0)(void)vsAdd(v,(unsigned)cell);
+                }
+                break;
+            }
+#endif
             case ST_VARIANT: {
                 if(down&KEY_START){if(vhPersistent())(void)vhFlush();G.state=ST_TITLE;gfxFadeIn();break;}
                 bool left=S.hand==HAND_LEFT;
