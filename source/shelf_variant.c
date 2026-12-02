@@ -85,6 +85,12 @@ int vsHit(const VsGame *s,int x,int y){
     if(r>=s->rows||(unsigned)dy%l.dy>=l.h)return -1;
     return (int)(c*s->rows+r);
 }
+int vsBoardOffset(bool left){return left?52:0;}
+int vsPanelX(bool left){return left?4:206;}
+int vsHitHand(const VsGame *s,int x,int y,bool left){
+    if(x<0||x>=256||y<0||y>=192)return -1;
+    return vsHit(s,x-vsBoardOffset(left),y);
+}
 int vsOrder(const VsGame *s,unsigned cell){for(unsigned i=0;i<s->len;i++)if(s->chain[i]==cell)return (int)i;return -1;}
 bool vsAdd(VsGame *s,unsigned cell){
     if(s->waiting||cell>=s->cells)return false;
