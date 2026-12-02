@@ -364,7 +364,7 @@ static void drawHunt(bool upper){
     if(upper){
         box(4,4,248,184,BG,GOLD);
         centered(10,vsName(v->size),GOLD);
-        sniprintf(msg,sizeof msg,"%u X %u / %u TILES",v->cols,v->rows,v->cells);centered(23,msg,TEAL);
+        sniprintf(msg,sizeof msg,"%uX%u SIDE %u/%u STK %u",v->cols,v->rows,v->sideCount,VS_SIDE_LIMIT,v->streak);centered(23,msg,TEAL);
         huntRows(cjkHunt.target,v->targetTiles,37,WHITE);
         sniprintf(msg,sizeof msg,"SCORE %lu / GOALS %u",(unsigned long)v->score,v->goals);centered(75,msg,GOLD);
         if(v->waiting){
@@ -374,6 +374,7 @@ static void drawHunt(bool upper){
         }else{
             sniprintf(msg,sizeof msg,"CHAIN %u/%u",v->len,(unsigned)NH_MAX);
             if(v->hintShown){sniprintf(msg,sizeof msg,"HINT: BONUS -%u%%",25u*v->hintUses);centered(88,msg,TEAL);}
+            else if(v->sideBlocked)centered(88,v->sideBlocked==VS_SIDE_REPEAT?"ALREADY SCORED":"SIDE LIMIT - FIND TARGET",RED);
             else if(v->rejected)nativeCenter(87,UI_UNKNOWN,RED);else centered(88,msg,TEAL);
             uint16_t keys[VS_CELLS];unsigned n=nhSpell(&cjkHunt,keys);
             huntRows(keys,n,105,v->rejected?RED:WHITE);
