@@ -202,11 +202,17 @@ static int extraFd = -1;
 static u32 extraOffset[MAX_LEN + 1], extraCount[MAX_LEN + 1];
 static char extraKey[MAX_LEN];
 static int extraLen, extraResult;
+#ifdef WP_EN_FI_GROWTH
+static bool extraEnglishTried;
+#endif
 
 void dictExtraClose(void)
 {
     if (extraFd >= 0) close(extraFd);
     extraFd = -1; extraLen = 0; extraResult = 0;
+#ifdef WP_EN_FI_GROWTH
+    extraEnglishTried=false;
+#endif
 }
 
 static bool extraRead(u32 off, u8 *out, size_t count)
@@ -220,7 +226,7 @@ static bool extraRead(u32 off, u8 *out, size_t count)
     return true;
 }
 
-bool dictExtraOpen(const char *path)
+static bool extraOpenCount(const char *path,unsigned expected)
 {
     dictExtraClose();
     extraFd = open(path, O_RDONLY);
@@ -233,26 +239,49 @@ bool dictExtraOpen(const char *path)
     for (int n = MIN_LEN; n <= MAX_LEN; n++) {
         const u8 *q = header + 4 + 4 * (n - MIN_LEN);
         u32 count = q[0] | ((u32)q[1] << 8) | ((u32)q[2] << 16) | ((u32)q[3] << 24);
-        if (count > 100000u - words || count > ((u32)size - off) / recLen[n]) goto damaged;
+        if (count > expected - words || count > ((u32)size - off) / recLen[n]) goto damaged;
         extraCount[n] = count; extraOffset[n] = off;
         off += count * recLen[n]; words += count;
     }
-    if (off != (u32)size || words != 100000) goto damaged;
+    if (off != (u32)size || words != expected) goto damaged;
     return true;
 damaged:
     dictExtraClose();
     return false;
 }
 
+bool dictExtraOpen(const char *path)
+{
+    return extraOpenCount(path,100000);
+}
+static bool extraReady(void){
+#ifdef WP_EN_FI_GROWTH
+    if(extraFd<0&&longLanguage==LANG_EN&&!extraEnglishTried){
+        // Only explicit Full-library manual validation/Hunt calls reach this.
+        // Native and historical Daily play never need an English extra file.
+#ifdef ARM9
+        (void)extraOpenCount("nitro:/lang/en-extra.bin",638);
+#else
+        (void)extraOpenCount("data/lang/en-extra.bin",638);
+#endif
+        extraEnglishTried=true;
+    }
+#endif
+    return extraFd>=0;
+}
 bool dictExtraSampleWord(int len,u32 seed,char out[MAX_WORD+1])
 {
     if(!out)return false;
     out[0]=0;
-    if(extraFd<0||len<MIN_LEN||len>MAX_LEN||!extraCount[len])return false;
+    if(len<MIN_LEN||len>MAX_LEN||!extraReady()||!extraCount[len])return false;
     unsigned stride=recLen[len];
     u8 record[REC_MAX];
     if(!extraRead(extraOffset[len]+(seed%extraCount[len])*stride,record,stride)){
-        dictExtraClose();return false;
+        dictExtraClose();
+#ifdef WP_EN_FI_GROWTH
+        extraEnglishTried=true;
+#endif
+        return false;
     }
     if(!(record[stride-1]&1))return false;
     for(int i=0;i<len;i++){
@@ -269,7 +298,7 @@ bool dictExtraSampleWord(int len,u32 seed,char out[MAX_WORD+1])
 
 int dictExtraLookup(const char *word, int len)
 {
-    if (extraFd < 0 || !word || len < MIN_LEN || len > MAX_LEN) return 0;
+    if (!word || len < MIN_LEN || len > MAX_LEN || !extraReady()) return 0;
     char normalized[MAX_LEN];
     for (int i = 0; i < len; i++) {
         unsigned c = (unsigned char)word[i] | 32u;
@@ -286,7 +315,11 @@ int dictExtraLookup(const char *word, int len)
     while (lo < hi) {
         u32 mid = lo + (hi - lo) / 2;
         if (!extraRead(extraOffset[len] + mid * rec, record, (size_t)rec)) {
-            dictExtraClose(); return 0;
+            dictExtraClose();
+#ifdef WP_EN_FI_GROWTH
+            extraEnglishTried=true;
+#endif
+            return 0;
         }
         int cmp = memcmp(record, key, (size_t)rec);
         if (!cmp) { extraResult = 2; break; }
