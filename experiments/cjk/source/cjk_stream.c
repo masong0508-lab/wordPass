@@ -56,7 +56,12 @@ bool cjStreamOpen(CjStream *s,const char *path,const CjPack *base,uint32_t stamp
     uint16_t prev[CJ_STREAM_MAX]={0},validated[128]={0};
     unsigned step=(n+CJ_STREAM_FENCES-1)/CJ_STREAM_FENCES,nextFence=step;
     s->fenceStep=step;
-    unsigned batch=0,offset=0;
+    unsigned batch=0,offset=0,baseCursor=0;
+    // Both the supplement and the validated base index are sorted by tile
+    // sequence. Merge their short keys once instead of binary-searching
+    // the whole base for every record. Legacy unindexed packs still use
+    // the exact original lookup.
+    bool indexed=base->lex.order&&base->lex.orderCount==base->lex.count;
     for(uint32_t i=0;i<n;i++){
         if(!batch){
             batch=(unsigned)(n-i);
@@ -80,7 +85,23 @@ bool cjStreamOpen(CjStream *s,const char *path,const CjPack *base,uint32_t stamp
                 len++;
             }
         }
-        if(len<2||(len<=CJ_MAX&&cjLookup(&base->lex,prev,(int)len)>=0))goto fail;
+        if(len<2)goto fail;
+        if(len<=CJ_MAX){
+            if(indexed){
+                while(baseCursor<base->lex.orderCount){
+                    unsigned id=base->lex.order[baseCursor];
+                    if(id>=base->lex.count)goto fail;
+                    const CjWord *word=&base->lex.words[id];
+                    if(word->len<2||word->len>CJ_MAX)goto fail;
+                    unsigned common=word->len<len?word->len:len;
+                    int cmp=keyCompare(word->text,prev,common);
+                    if(!cmp)cmp=(int)word->len-(int)len;
+                    if(cmp==0)goto fail;
+                    if(cmp>0)break;
+                    baseCursor++;
+                }
+            }else if(cjLookup(&base->lex,prev,(int)len)>=0)goto fail;
+        }
         if(i==nextFence){
             if(s->fenceCount>=CJ_STREAM_FENCES)goto fail;
             memcpy(s->fences[s->fenceCount++],prev,sizeof prev);
