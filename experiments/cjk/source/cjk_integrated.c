@@ -319,22 +319,6 @@ static bool huntPick(void){
     if(!nativePack.lex.words||!nativePack.lex.count){cjkLaunchStatus[1]=10;return false;}
     unsigned limit=vsGoalLimit(&cjkHunt.grid,true);
     if(limit>3)limit-=(vsRandom(&cjkHunt.grid)>>8)%2;
-#ifdef WP_NATIVE_GROWTH
-    // Bounded source sampling: prefer longer real words, never synthetic text.
-    if(nativeExtra.file){
-        for(unsigned i=0;i<40;i++){
-            unsigned id=(vsRandom(&cjkHunt.grid)>>8)%nativeExtra.count;
-            unsigned n=cjStreamKey(&nativeExtra,id,key);
-            if(n>best&&n<=limit&&n<=NH_MAX&&
-               (n!=previous||memcmp(key,cjkHunt.target,n*sizeof *key))){
-                memcpy(chosen,key,n*sizeof *key);best=n;
-                if(best==limit)break;
-            }
-        }
-    }
-#else
-    (void)key;
-#endif
     for(unsigned i=0;i<32&&best<limit;i++){
         const CjWord *w=&nativePack.lex.words[(vsRandom(&cjkHunt.grid)>>8)%nativePack.lex.count];
         unsigned n=w->len;
@@ -343,6 +327,37 @@ static bool huntPick(void){
             memcpy(chosen,w->text,n*sizeof *w->text);best=n;
         }
     }
+#ifdef WP_NATIVE_GROWTH
+    // A new short-target run should not require random cartridge seeks.
+    // For longer goals, use already validated sparse keys first, then a
+    // small bounded sample of the full on-disk vocabulary for variety.
+    if(nativeExtra.file&&nativeExtra.count&&best<limit&&
+       (previous||limit>CJ_MAX||!best)){
+        unsigned count=nativeExtra.fenceCount;
+        if(count){
+            unsigned first=(vsRandom(&cjkHunt.grid)>>8)%count;
+            for(unsigned i=0;i<count&&best<limit;i++){
+                const uint16_t *sample=nativeExtra.fences[(first+i)%count];
+                unsigned n=0;
+                while(n<NH_MAX&&sample[n])n++;
+                if(n>best&&n<=limit&&
+                   (n!=previous||memcmp(sample,cjkHunt.target,n*sizeof *sample))){
+                    memcpy(chosen,sample,n*sizeof *sample);best=n;
+                }
+            }
+        }
+        for(unsigned i=0;i<8&&best<limit;i++){
+            unsigned id=(vsRandom(&cjkHunt.grid)>>8)%nativeExtra.count;
+            unsigned n=cjStreamKey(&nativeExtra,id,key);
+            if(n>best&&n<=limit&&n<=NH_MAX&&
+               (n!=previous||memcmp(key,cjkHunt.target,n*sizeof *key))){
+                memcpy(chosen,key,n*sizeof *key);best=n;
+            }
+        }
+    }
+#else
+    (void)key;
+#endif
     if(!best){
         const CjWord *w=&nativePack.lex.words[0];
         best=w->len;
