@@ -69,7 +69,7 @@ const char *cjkLocaleName(int locale){
     return locale>=0&&locale<CJ_LOCALE_COUNT?names[locale]:"LANGUAGE";
 }
 void cjkProbe(void){
-    for(int i=0;i<CJ_LOCALE_COUNT;i++)available[i]=cjPackProbe(packPaths[i],UI_COUNT);
+    for(int i=0;i<CJ_LOCALE_COUNT;i++)available[i]=cjPackHeaderProbe(packPaths[i],UI_COUNT);
 }
 bool cjkAvailable(int locale){return locale>=0&&locale<CJ_LOCALE_COUNT&&available[locale];}
 
@@ -639,7 +639,9 @@ bool cjkHuntEnter(int locale,unsigned size,u32 seed,bool left,const char *cfg){
     cjkLeave();launchBegin(locale);
     if(!cjkAvailable(locale)||size>=VS_SIZE_COUNT||(size==VS_LARGE&&!variantLargeAvailable))return false;
     if(!cjPackOpen(&nativePack,packPaths[locale],(unsigned)locale,UI_COUNT)){
-        launchPackStatus();cjkLeave();return false;
+        launchPackStatus();
+        if(nativePack.error!=CJ_PACK_MEMORY)available[locale]=false;
+        cjkLeave();return false;
     }
     launchPackStatus();
     cjkPack=nativePack.data;glyphs=nativePack.glyphs;glyphCount=nativePack.glyphCount;
