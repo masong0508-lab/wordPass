@@ -303,12 +303,20 @@ static int huntLookup(const uint16_t *key,unsigned n,void *context){
 }
 static uint16_t huntDrawTile(uint32_t seed,void *context){
     (void)context;
-    const CjWord *w=&nativePack.lex.words[(seed>>8)%nativePack.lex.count];
-    return w->text[(seed>>24)%w->len];
+    if(!nativePack.lex.words||!nativePack.lex.count){cjkLaunchStatus[1]=10;return 0;}
+    unsigned id=(seed>>8)%nativePack.lex.count;
+    const CjWord *w=&nativePack.lex.words[id];
+    if(w->len<2||w->len>CJ_MAX){
+        cjkLaunchStatus[1]=11;cjkLaunchStatus[4]=id;cjkLaunchStatus[2]=w->len;return 0;
+    }
+    uint16_t tile=w->text[(seed>>24)%w->len];
+    if(!tile){cjkLaunchStatus[1]=12;cjkLaunchStatus[4]=id;}
+    return tile;
 }
 static bool huntPick(void){
     uint16_t chosen[NH_MAX],key[NH_MAX];
     unsigned best=0,previous=cjkHunt.grid.targetTiles;
+    if(!nativePack.lex.words||!nativePack.lex.count){cjkLaunchStatus[1]=10;return false;}
     unsigned limit=vsGoalLimit(&cjkHunt.grid,true);
     if(limit>3)limit-=(vsRandom(&cjkHunt.grid)>>8)%2;
 #ifdef WP_NATIVE_GROWTH
@@ -330,13 +338,16 @@ static bool huntPick(void){
     for(unsigned i=0;i<32&&best<limit;i++){
         const CjWord *w=&nativePack.lex.words[(vsRandom(&cjkHunt.grid)>>8)%nativePack.lex.count];
         unsigned n=w->len;
+        if(n<2||n>CJ_MAX){cjkLaunchStatus[1]=11;cjkLaunchStatus[4]=(unsigned)(w-nativePack.lex.words);cjkLaunchStatus[2]=n;return false;}
         if(n>best&&n<=limit&&(n!=previous||memcmp(w->text,cjkHunt.target,n*sizeof *w->text))){
             memcpy(chosen,w->text,n*sizeof *w->text);best=n;
         }
     }
     if(!best){
         const CjWord *w=&nativePack.lex.words[0];
-        best=w->len;memcpy(chosen,w->text,best*sizeof *chosen);
+        best=w->len;
+        if(best<2||best>CJ_MAX){cjkLaunchStatus[1]=11;cjkLaunchStatus[4]=0;cjkLaunchStatus[2]=best;return false;}
+        memcpy(chosen,w->text,best*sizeof *chosen);
     }
     return nhDeal(&cjkHunt,chosen,best,huntDrawTile,NULL);
 }
@@ -609,7 +620,21 @@ bool cjkEnter(int locale,u32 initialSeed,int date,bool training,int difficulty,c
     lex=nativePack.lex;
     lex.count=(uint16_t)cjDailyVocabularyForLocale((unsigned)locale,lex.count,date);
     bool daily=date!=0;
-    if(!cjStartMode(&cjkGame,&lex,initialSeed,training?CJ_FIRE_OFF:daily?CJ_FIRE_NORMAL:difficulty,1,0))goto bad;
+    int fire=training?CJ_FIRE_OFF:daily?CJ_FIRE_NORMAL:difficulty;
+    // Distinguish an invalid runtime lexicon from an invalid mode argument.
+    // The pack was validated already; never silently accept corrupted data.
+    if(!lex.words||!lex.count){cjkLaunchStatus[1]=5;goto bad;}
+    if(fire<CJ_FIRE_OFF||fire>CJ_FIRE_FAST){
+        cjkLaunchStatus[1]=6;cjkLaunchStatus[4]=(uint32_t)fire;goto bad;
+    }
+    if(!cjStartMode(&cjkGame,&lex,initialSeed,fire,1,0)){
+        cjkLaunchStatus[1]=7;
+        for(unsigned i=0;i<lex.count;i++){
+            unsigned n=lex.words[i].len;
+            if(n<2||n>CJ_MAX){cjkLaunchStatus[4]=i;cjkLaunchStatus[2]=n;break;}
+        }
+        goto bad;
+    }
 #ifdef WP_NATIVE_GROWTH
     // Manual Classic expansion: keep historical deals, Daily and training on
     // the exact published base vocabulary. Missing/invalid extras are optional.
@@ -654,7 +679,8 @@ bool cjkHuntEnter(int locale,unsigned size,u32 seed,bool left,const char *cfg){
 #ifdef WP_NATIVE_GROWTH
     cjkLaunchStatus[5]=nativeExtra.count;
 #endif
-    if(!nhBegin(&cjkHunt,size,seed)||!huntPick()){cjkLeave();return false;}
+    if(!nhBegin(&cjkHunt,size,seed)){cjkLaunchStatus[1]=8;cjkLeave();return false;}
+    if(!huntPick()){if(cjkLaunchStatus[1]==3)cjkLaunchStatus[1]=9;cjkLeave();return false;}
     cjkLaunchStatus[1]=4;huntActive=true;cjkEpoch++;return true;
 }
 #endif
