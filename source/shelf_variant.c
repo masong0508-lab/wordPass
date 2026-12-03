@@ -82,11 +82,18 @@ bool vsDeal(VsGame *s,const char *target){
     bool same=!s->matched&&s->targetTiles&&!strcmp(s->target,target);
     unsigned hints=same?s->hintUses:0;
     memmove(s->target,target,strlen(target)+1);
-    unsigned weight=0;for(unsigned i=0;i<26;i++)weight+=s->rules.weight[i];
+    unsigned weight=0;uint16_t cumulative[26];
+    for(unsigned i=0;i<26;i++){weight+=s->rules.weight[i];cumulative[i]=(uint16_t)weight;}
+    if(!weight||weight>1024)return false;
+    // Preserve the exact seeded weighted draw while bounding each lookup
+    // to five comparisons, including alphabets with zero-weight letters.
     for(unsigned i=0;i<s->cells;i++){
-        unsigned v=(vsRandom(s)>>8)%weight,ch=0;
-        while(v>=s->rules.weight[ch])v-=s->rules.weight[ch++];
-        s->tile[i]=(uint8_t)ch;
+        unsigned v=(vsRandom(s)>>8)%weight,lo=0,hi=25;
+        while(lo<hi){
+            unsigned mid=lo+(hi-lo)/2;
+            if(v<cumulative[mid])hi=mid;else lo=mid+1;
+        }
+        s->tile[i]=(uint8_t)lo;
     }
     if(!vsPlant(s,n))return false;
     s->hintUses=(uint8_t)hints;
