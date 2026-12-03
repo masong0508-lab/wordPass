@@ -11,6 +11,9 @@ on:
       - 'source/native_hunt.*'
       - 'source/cyr_hunt.*'
       - 'experiments/cjk/source/**'
+      - 'experiments/cjk/test_real_growth.c'
+      - 'tools/emu/wp.py'
+      - 'tools/emu/test_cjk_integration.py'
       - 'experiments/cjk/stage_native_growth.py'
       - 'tools/lang/compact_latin.py'
       - 'tools/check/audit_rom_languages.py'
@@ -84,6 +87,10 @@ jobs:
           assert {r['language']:r['total'] for r in m['locales']}==expected
           assert sum(r['added'] for r in m['locales'])==629962
           PY
+      - name: Real native pack runtime checks, Greek cold and after all other locales
+        run: |
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -DWP_NATIVE_LONG_WORDS -Iexperiments/cjk/source experiments/cjk/test_real_growth.c experiments/cjk/source/cjk_pack.c experiments/cjk/source/cjk_core.c experiments/cjk/source/cjk_stream.c -o /tmp/real-growth-check
+          /tmp/real-growth-check native-packs staged-native
       - uses: actions/upload-artifact@v7
         with:
           name: combined-native-staged
@@ -162,7 +169,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [latin, native-hunt, classic, legacy]
+        suite: [latin, native-hunt, greek-first, classic, legacy]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -184,6 +191,7 @@ jobs:
           case "$SUITE" in
             latin) python3 tools/emu/test_latin_growth.py wordPass.nds wordPass.elf screenshots ;;
             native-hunt) python3 tools/emu/test_native_hunt.py wordPass.nds wordPass.elf screenshots growth ;;
+            greek-first) python3 tools/emu/test_native_hunt.py wordPass.nds wordPass.elf screenshots growth greek-first ;;
             classic) python3 tools/emu/test_long_classic.py wordPass.nds wordPass.elf screenshots/long
                      python3 tools/emu/test_shelf_variants.py wordPass.nds wordPass.elf screenshots/hunt ;;
             legacy) python3 tools/emu/test_integrated_languages.py wordPass.nds wordPass.elf screenshots/integrated
