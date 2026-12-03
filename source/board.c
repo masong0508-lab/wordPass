@@ -1076,7 +1076,8 @@ static int chainScoreDetail(const Game *g, char *w, int *lenOut, int *tierOut, i
 #ifdef WP_LATIN_GROWTH
     // Manual Classic validation only. Keep historical Daily, tutorials,
     // automatic opening generation and hot hint/search behavior unchanged.
-    if (!tier && g->mode == MODE_CLASSIC && !g->training && S.library == LIB_FULL)
+    if (!tier && g->mode == MODE_CLASSIC && !g->training && S.library == LIB_FULL &&
+        (langCur()!=LANG_EN||S.spelling==SPELL_BOTH))
         tier = dictExtraLookup(w, len);
 #endif
     if (!tier) return 0;
