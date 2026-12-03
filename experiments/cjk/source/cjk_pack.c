@@ -93,6 +93,15 @@ static CjPackError readHeader(FILE *file, unsigned expectedUi, Header *header,
     return header->fileBytes == (size_t)length ? CJ_PACK_NONE : CJ_PACK_FORMAT;
 }
 
+bool cjPackHeaderProbe(const char *path,unsigned expectedUi)
+{
+    FILE *file=fopen(path,"rb");
+    if(!file)return false;
+    Header header;unsigned char raw[V2_HEADER];
+    CjPackError error=readHeader(file,expectedUi,&header,raw);
+    if(fclose(file))return false;
+    return !error;
+}
 bool cjPackProbe(const char *path, unsigned expectedUi)
 {
     FILE *file = fopen(path, "rb");
@@ -353,19 +362,35 @@ static CjPackError loadV2(CjPack *pack, const Header *header,const unsigned char
     if (rd32(offsets) || rd32(offsets + 4 * header->count) != header->textBytes)
         return CJ_PACK_FORMAT;
     uint32_t start = 0;
+    // Validate the same exact bytes in sequential blocks, avoiding one stdio
+    // read per metadata record. A record may straddle a block boundary.
+    unsigned char chunk[1024];size_t at=0,used=0;
+    uint32_t remaining=(uint32_t)header->textBytes;
     for (unsigned i = 1; i <= header->count; i++) {
         pack->item=i-1;
         uint32_t end = rd32(offsets + 4 * i);
         if (end <= start || end > header->textBytes || end - start > sizeof pack->cache)
             return CJ_PACK_FORMAT;
         size_t bytes = end - start;
-        error = readExact(pack->file, pack->cache, bytes);
-        if (error) return error;
-        hash = hashBytes(hash, pack->cache, bytes);
-        stamp=hashBytes(stamp,pack->cache,bytes);
+        size_t copied=0;
+        while(copied<bytes){
+            if(at==used){
+                if(!remaining)return CJ_PACK_FORMAT;
+                used=remaining<sizeof chunk?remaining:sizeof chunk;
+                error=readExact(pack->file,chunk,used);
+                if(error)return error;
+                hash=hashBytes(hash,chunk,used);stamp=hashBytes(stamp,chunk,used);
+                remaining-=(uint32_t)used;at=0;
+            }
+            size_t take=bytes-copied;
+            if(take>used-at)take=used-at;
+            memcpy(pack->cache+copied,chunk+at,take);
+            copied+=take;at+=take;
+        }
         if (!meaningOffset(pack, bytes)) return CJ_PACK_FORMAT;
         start = end;
     }
+    if(remaining||at!=used)return CJ_PACK_FORMAT;
     pack->phase=CJ_LOAD_CHECKSUM;pack->item=0;
     error=endOfPack(pack->file,header,hash);
     if(!error)pack->sourceStamp=stamp;
