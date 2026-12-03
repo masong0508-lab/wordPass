@@ -16,6 +16,9 @@ on:
       - 'tools/emu/test_cjk_integration.py'
       - 'experiments/cjk/stage_native_growth.py'
       - 'tools/lang/compact_latin.py'
+      - 'tools/lang/stage_en_fi_growth.py'
+      - 'source/board.c'
+      - 'experiments/cjk/test_pack.c'
       - 'tools/check/audit_rom_languages.py'
       - 'tools/check/audit_latin_growth.py'
       - 'tools/check/rom_budget.py'
@@ -123,20 +126,34 @@ jobs:
           path: growth-candidates
       - uses: actions/download-artifact@v7
         with:
+          github-token: ${{ github.token }}
+          run-id: 46983110799
+          name: wordPass-en-remaining-growth-candidate
+          path: remaining-candidates/en
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46983110799
+          name: wordPass-fi-remaining-growth-candidate
+          path: remaining-candidates/fi
+      - uses: actions/download-artifact@v7
+        with:
           name: combined-native-staged
           path: staged-native
       - name: Build one ROM with both native and Latin expansions
         run: |
           make clean
-          make WP_21_MAIN=1 WP_LONG_CLASSIC=1 CYR_EXTERNAL_DIR=expanded-preview CJK_ASSETS_DIR=native-packs NATIVE_GROWTH_DIR=staged-native LATIN_GROWTH_DIR=growth-candidates
+          make WP_21_MAIN=1 WP_LONG_CLASSIC=1 CYR_EXTERNAL_DIR=expanded-preview CJK_ASSETS_DIR=native-packs NATIVE_GROWTH_DIR=staged-native LATIN_GROWTH_DIR=growth-candidates EN_FI_GROWTH_DIR=remaining-candidates
           python3 tools/check/audit_rom_languages.py wordPass.nds wordPass.elf --nm "$DEVKITARM/bin/arm-none-eabi-nm" --expected 21 --expanded-manifest native-packs/EXPANDED-MANIFEST.json --native-growth-manifest staged-native/NATIVE-GROWTH-MANIFEST.json --output build/language-packed-audit.json
-          python3 tools/check/audit_latin_growth.py wordPass.nds --baseline-audit build/language-packed-audit.json --candidates growth-candidates --output build/combined-language-audit.json
+          python3 tools/check/audit_latin_growth.py wordPass.nds --baseline-audit build/language-packed-audit.json --candidates growth-candidates --remaining-candidates remaining-candidates --elf wordPass.elf --nm "$DEVKITARM/bin/arm-none-eabi-nm" --output build/combined-language-audit.json
           python3 - <<'PY'
           import json
           r=json.load(open('build/combined-language-audit.json'))
           assert len(r['languages'])==21
-          assert r['total_words']==4269320
-          assert r['new_supplemental_words']==900000
+          assert r['total_words']==4369958
+          assert r['new_supplemental_words']==1000638
+          assert r['languages']['en']['words']==184057
+          assert r['languages']['fi']['words']==320000
           PY
           python3 tools/check/rom_budget.py --rom wordPass.nds --elf wordPass.elf --mode native-growth --retail-root nitrofiles/lang --preview-root nitrofiles/cyrpreview --native-root nitrofiles/cjk --nm "$DEVKITARM/bin/arm-none-eabi-nm" --forbid-float-printf --output build/rom-budget-combined.json
           sha256sum wordPass.nds > wordPass.nds.sha256
@@ -161,6 +178,13 @@ jobs:
             growth-candidates/**/REPORT.json
             growth-candidates/**/source/license
             growth-candidates/**/surface-forms.tsv.gz
+            remaining-candidates/**/REPORT.json
+            remaining-candidates/**/surface-forms.tsv.gz
+            remaining-candidates/**/source/LICENSE*
+            remaining-candidates/**/source/**/license
+            remaining-candidates/**/source/*copyright.txt
+            remaining-candidates/**/source/voikko-*.txt
+            remaining-candidates/**/source/voikko-*.json
             staged-native/NATIVE-GROWTH-MANIFEST.json
             staged-native/provenance/
 
@@ -169,7 +193,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [latin, native-hunt, greek-first, classic, legacy]
+        suite: [latin, native-hunt, greek-first, classic, legacy, damaged]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -189,13 +213,14 @@ jobs:
           sha256sum -c wordPass.nds.sha256
           test "$(cat SOURCE-REVISION.txt)" = "$GITHUB_SHA"
           case "$SUITE" in
-            latin) python3 tools/emu/test_latin_growth.py wordPass.nds wordPass.elf screenshots ;;
+            latin) python3 tools/emu/test_latin_growth.py wordPass.nds wordPass.elf screenshots all11 ;;
             native-hunt) python3 tools/emu/test_native_hunt.py wordPass.nds wordPass.elf screenshots growth ;;
             greek-first) python3 tools/emu/test_native_hunt.py wordPass.nds wordPass.elf screenshots growth greek-first ;;
             classic) python3 tools/emu/test_long_classic.py wordPass.nds wordPass.elf screenshots/long
                      python3 tools/emu/test_shelf_variants.py wordPass.nds wordPass.elf screenshots/hunt ;;
             legacy) python3 tools/emu/test_integrated_languages.py wordPass.nds wordPass.elf screenshots/integrated
                     python3 tools/emu/test_cjk_integration.py wordPass.nds wordPass.elf screenshots/cjk 21 ;;
+            damaged) python3 tools/emu/test_cjk_damaged_pack.py wordPass.nds wordPass.elf screenshots ;;
           esac
       - uses: actions/upload-artifact@v7
         if: always()
