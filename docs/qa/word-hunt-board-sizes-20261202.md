@@ -265,3 +265,55 @@ prefixes, target sampling and budget accounting. The latest compact
 build and those additional C/CI checks remain unverified. The enlarged
 native-growth ROM still requires a successful source-staging, memory
 audit and integrated emulator test.
+
+
+## Follow-up: complete retained Latin supplements and native loading improvements
+
+The combined candidate at revision 3caf03f7fe78261edca0f72458d7e000ac55313c
+passed native staging, full host checks, real native pack C-loader tests
+(including Greek first and last), ROM compilation, exact 4,269,320-entry
+packed audit and the original DS RAM-reserve gate. Artifact 15747568767
+in run 47147929375 is a compiled candidate, not a final release. Its five
+emulator jobs were still queued when this follow-up was prepared.
+
+Added optional EN_FI_GROWTH_DIR to the combined pipeline, retaining all
+nine existing Latin supplements, all eight native supplements, and both
+Cyrillic packs. Pinned English and Finnish outputs from run 46983110799
+are verified against the original dictionary/pool bytes, exact source
+Git blobs, report counts, rare tiers, disjoint playable paths, and
+source-to-normalized spelling rows. Independently checking the downloaded
+artifacts against the actual previous ROM confirmed all 100,638 additions:
+EN 183,419 + 638 = 184,057; FI 220,000 + 100,000 = 320,000.
+The English supplement opens lazily with its exact expected count.
+Both are available for manual Full-library Classic and Word Hunt, with
+English restricted to Both spellings. Daily, training, original automatic
+hint generation and published password pools remain unchanged.
+
+Boot discovery now reads just the bounded native headers (192 header
+bytes across the eight CJK2 files, plus filesystem operations). The full
+payload/glyph/index/metadata/CRC checks still happen on launch. A pack
+that fails definitive launch validation is disabled with a safe English
+fallback in Classic and Hunt. Cold boot therefore no longer scans the
+entire 7,705,974 bytes of native base pack data; no wall-clock hardware
+timing is claimed.
+
+Native metadata validation now reads sequential 1024-byte chunks, copying
+records across chunk boundaries into the existing validated metadata
+cache. Independently replaying the exact batching algorithm against all
+137,672 metadata records in the previous combined ROM verified byte-for-byte
+record identity and 4,358 chunk reads instead of 137,672 per-record reads
+(96.83% fewer calls). This is a count of requested reads, not a measured
+DS speedup. Whole-file and payload checksums remain unchanged. Fault
+injection regression requires the new CJK2 header probe to issue just
+two reads. The combined workflow retains the separate damaged-pack
+emulator cases and now exercises real supplemental Classic words in all
+eleven Latin languages.
+
+The next ROM must audit exactly 4,369,958 entries and 1,000,638 Latin
+supplement entries. These are target counts until the latest integrated
+ROM audit passes. The additional source packs and read-count model were
+independently verified locally; the new C source changes and exact
+integrated emulator execution remain unverified. No prior vocabulary,
+achievement or save format has been removed. The earlier Greek failure
+still needs actual DS emulator confirmation; a successful host load alone
+does not demonstrate a fix.
