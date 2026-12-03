@@ -10,7 +10,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'check'))
 from audit_rom_languages import nitro
 
 
-def main(rom,elf,output):
+def main(rom,elf,output,flavor='nine'):
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'lang'))
     from expand_latin_candidates import decode, CODES
     from compact_latin import expand
@@ -31,16 +31,24 @@ def main(rom,elf,output):
                 if e.state()['state']==state:return
             e.run(1)
         raise AssertionError((state,e.state()['state']))
-    for idx,code in enumerate(CODES,1):
+    languages=tuple(CODES)+('fi','en') if flavor=='all11' else tuple(CODES)
+    for code in languages:
+        idx=0 if code=='en' else 10 if code=='fi' else CODES.index(code)+1
         if e.state()['state']==ST_TITLE:e.tap(55,14,settle=12)
         wait(ST_LANGPICK)
         e.tap(80,23+idx*12+5,settle=16);wait(ST_TITLE)
         assert e.state()['language']==idx
-        library(0)
+        library(0);e.set_tutor(1)
         e.tap(52,147,settle=18);wait(ST_PLAY);e.set_tutor(1)
-        raw_base=packed[f'lang/{code}/dict.bin']
-        base=decode(expand(raw_base) if raw_base[:4]==b'WPC3' else raw_base)
-        extra=decode(packed[f'lang/{code}/supplement.bin'])
+        if code=='en':
+            # Packed-byte audit separately proves disjoint English keys.
+            base={};extra=decode(packed['lang/en-extra.bin'])
+            assert len(extra)==638 and e.state()['spelling']==0
+        else:
+            raw_base=packed[f'lang/{code}/dict.bin']
+            base=decode(expand(raw_base) if raw_base[:4]==b'WPC3' else raw_base)
+            extra=decode(packed[f'lang/{code}/supplement.bin'])
+            assert len(extra)==100000
         word=next(w for w in extra if 5<=len(w)<=8 and 'q' not in w and w not in base)
         path=[(0,r) for r in range(len(word))]
         for (c,r),letter in zip(path,word):e.set_cell(c,r,TILE,letter)
@@ -66,7 +74,7 @@ def main(rom,elf,output):
         e.shot(str(out/f'{code}-new-accepted.png'))
         # Reset the DS, preserving the saved language selection on the card.
         e.power_cycle(dismiss=False);wait(ST_TITLE)
-    print('LATIN GROWTH EMULATOR OK: all nine appended-word submissions')
+    print(f'LATIN GROWTH EMULATOR OK: {len(languages)} appended-word submissions')
 
 
 if __name__=='__main__':main(*sys.argv[1:])
