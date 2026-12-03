@@ -2028,10 +2028,17 @@ def _():
         assert e.state()['tutorDone'] == 0
         pulsing = sample(); assert len(pulsing) >= 4, f'{"left" if left else "right"}: the GUIDE button should pulse until tutorDone: {len(pulsing)} colours'
         assert cue_text() > 60, 'NEW HERE? TAP GUIDE is missing from the title tip card'
+        def tip_pixels():
+            return e.emu.screenshot().convert("RGB").crop((40,156,216,168)).tobytes()
+        before = tip_pixels()
         e.shot(f'{out}/rules_guide_cue_{"left" if left else "right"}.png')
         e.set_tutor(1); e.run(8)
         assert len(sample()) == 1, f'{"left" if left else "right"}: the GUIDE button should rest once the guide is done'
-        assert cue_text() == 0, 'the NEW HERE cue should be gone once tutorDone is set'
+        after = tip_pixels()
+        assert after != before, 'the NEW HERE cue should change after tutorDone'
+        assert cue_text() > 60, 'the unlocked Word Hunt shortcut should replace the training cue'
+        e.set_tutor(0); e.run(8)
+        assert tip_pixels() == before, 'the training cue should return when training is reset'
     set_hand(False)
 
 @scenario('guide from the pause menu: HOW TO PLAY row, B and START return to the pause menu, the shelf is untouched')
