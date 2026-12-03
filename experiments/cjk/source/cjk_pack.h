@@ -14,6 +14,12 @@ typedef enum {
     CJ_PACK_MEMORY
 } CjPackError;
 
+typedef enum {
+    CJ_LOAD_NONE,CJ_LOAD_OPEN,CJ_LOAD_HEADER,CJ_LOAD_ALLOC,
+    CJ_LOAD_WORDS,CJ_LOAD_INDEX,CJ_LOAD_ASSETS,CJ_LOAD_METADATA,CJ_LOAD_CHECKSUM,
+    CJ_LOAD_READY
+} CjLoadPhase;
+
 typedef struct {
     CjLexicon lex;
     unsigned char *data;
@@ -25,6 +31,8 @@ typedef struct {
     unsigned format;
     uint32_t sourceStamp; // FNV-1a of exact validated file, including header
     CjPackError error;
+    CjLoadPhase phase;
+    unsigned item; // failing word or metadata ordinal
 
     // Internal CJK2 streaming and cache state.
     FILE *file;
