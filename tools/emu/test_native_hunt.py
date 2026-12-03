@@ -10,7 +10,7 @@ from elf_abi import member_offsets
 LAYOUTS=((9,7,38,33,35,29,10),(10,9,27,22,24,19,5),(5,4,20,17,18,15,8))
 ST_TITLE,ST_PICK,ST_HUNT,ST_CYR_HUNT=0,8,13,14
 
-def main(rom,elf,output,flavor='base'):
+def main(rom,elf,output,flavor='base',order='normal'):
     packed=None
     if flavor=='growth':
         sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'check'))
@@ -27,7 +27,13 @@ def main(rom,elf,output,flavor='base'):
             if e.state()['state']==state:
                 e.run(20);return
             e.run(1)
-        raise AssertionError((state,e.state()['state']))
+        try:
+            address=symbol(elf,'cjkLaunchStatus')
+            launch=tuple(int.from_bytes(bytes(e.mem.unsigned[address+4*i:address+4*i+4]),'little') for i in range(6))
+        except (KeyError,ValueError,RuntimeError,AssertionError):
+            launch=None
+        raise AssertionError({'expected':state,'actual':e.state()['state'],'msg':e.state()['msg'],
+                              'native_launch_locale_step_error_phase_item_extra_count':launch})
     language_offset=member_offsets(elf,'S',('language',))['language']
     def selected_language():
         return int(e.mem.unsigned[symbol(elf,'S')+language_offset])
@@ -121,15 +127,16 @@ def main(rom,elf,output,flavor='base'):
     cyr_addr=symbol(elf,'cyrHunt')
     cyr_offsets=member_offsets(elf,'cyrHunt',('game','targetMask','lastMask'))
     wait(ST_PICK)
-    for i in range(11,21):
+    locales=([20]+list(range(11,20))+[20]) if order=='greek-first' else list(range(11,21))
+    for round_index,i in enumerate(locales):
         native=(cyr_addr+cyr_offsets['game']) if i<13 else symbol(elf,'cjkHunt')
         grid=native+fields['grid']
         select(i);e.set_tutor(1);enter(ST_CYR_HUNT if i<13 else ST_HUNT)
         assert num('cells')==25;probe_input();solve()
         e.press('R',settle=20);assert num('cells')==56;solve()
-        if i>=13:
+        if round_index>=2:
             e.press('R',settle=20);assert num('cells')==100;solve()
-            if packed is not None:solve_supplement(i-13)
+            if packed is not None and i>=13:solve_supplement(i-13)
         e.shot(str(out/f'native-hunt-{i}.png'))
         e.press('START',settle=20);wait(ST_TITLE)
         # Native Word Hunt never changes the active language.
