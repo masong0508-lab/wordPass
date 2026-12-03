@@ -1054,7 +1054,10 @@ static bool variantEnter(unsigned size,uint32_t seed)
         int locale=selectedLanguage()-LANG_ZH_HANS;
         (void)langLoad(LANG_EN);
         gfxLoading(cjkLocaleName(locale));
-        if(!cjkHuntEnter(locale,size,seed,S.hand==HAND_LEFT,settingsPersistent()?settingsCfgPath():NULL))return false;
+        if(!cjkHuntEnter(locale,size,seed,S.hand==HAND_LEFT,settingsPersistent()?settingsCfgPath():NULL)){
+            if(!cjkAvailable(locale)){gameSetLanguage(LANG_EN);settingsSave();}
+            return false;
+        }
         G.chainLen=0;G.state=ST_NATIVE_HUNT;G.msg[0]=0;G.msgTimer=0;gfxFadeIn();musicMenu();return true;
     }
 #endif
