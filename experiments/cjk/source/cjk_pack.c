@@ -297,16 +297,22 @@ static unsigned meaningOffset(const CjPack *pack, size_t bytes)
 static CjPackError loadV1(CjPack *pack, const Header *header, const unsigned char *raw,
                           CjWord *words, unsigned locale)
 {
+    pack->phase=CJ_LOAD_WORDS;
     memcpy(pack->data, raw, V1_HEADER);
     unsigned char *records = pack->data + V1_HEADER;
     size_t bytes = header->dataBytes - V1_HEADER;
     CjPackError error = readExact(pack->file, records, bytes);
     if (error) return error;
+    pack->phase=CJ_LOAD_CHECKSUM;
     error = endOfPack(pack->file, header, hashBytes(2166136261u, records, bytes));
     if (error) return error;
     pack->sourceStamp=hashBytes(hashBytes(2166136261u,raw,V1_HEADER),records,bytes);
-    for (unsigned i = 0; i < header->count; i++)
+    pack->phase=CJ_LOAD_WORDS;
+    for (unsigned i = 0; i < header->count; i++){
+        pack->item=i;
         if (!readWord(&words[i], records + V1_WORD * i, locale, 1)) return CJ_PACK_FORMAT;
+    }
+    pack->phase=CJ_LOAD_ASSETS;pack->item=0;
     return prepareAssets(pack, header, records + header->wordBytes) ? CJ_PACK_NONE : CJ_PACK_FORMAT;
 }
 
@@ -316,31 +322,39 @@ static CjPackError loadV2(CjPack *pack, const Header *header,const unsigned char
     unsigned char records[V2_WORD * BATCH_WORDS];
     uint32_t hash = 2166136261u;
     uint32_t stamp=hashBytes(2166136261u,raw,V2_HEADER);
+    pack->phase=CJ_LOAD_WORDS;
     for (unsigned i = 0; i < header->count;) {
+        pack->item=i;
         unsigned n = header->count - i;
         if (n > BATCH_WORDS) n = BATCH_WORDS;
         CjPackError error = readExact(pack->file, records, V2_WORD * n);
         if (error) return error;
         hash = hashBytes(hash, records, V2_WORD * n);
         stamp=hashBytes(stamp,records,V2_WORD*n);
-        for (unsigned j = 0; j < n; j++, i++)
+        for (unsigned j = 0; j < n; j++, i++){
+            pack->item=i;
             if (!readWord(&words[i], records + V2_WORD * j, locale, 2)) return CJ_PACK_FORMAT;
+        }
     }
 
+    pack->phase=CJ_LOAD_INDEX;pack->item=0;
     CjPackError error = readExact(pack->file, pack->data, header->dataBytes);
     if (error) return error;
     hash = hashBytes(hash, pack->data, header->dataBytes);
     stamp=hashBytes(stamp,pack->data,header->dataBytes);
     if (!prepareIndex(pack, header)) return CJ_PACK_FORMAT;
     const unsigned char *offsets = pack->data + 2 * header->count;
+    pack->phase=CJ_LOAD_ASSETS;
     if (!prepareAssets(pack, header, pack->data + 2 * header->count + 4 * (header->count + 1)))
         return CJ_PACK_FORMAT;
+    pack->phase=CJ_LOAD_METADATA;
     pack->metadataOffsets = offsets;
     pack->metadataStart = header->fileBytes - header->textBytes;
     if (rd32(offsets) || rd32(offsets + 4 * header->count) != header->textBytes)
         return CJ_PACK_FORMAT;
     uint32_t start = 0;
     for (unsigned i = 1; i <= header->count; i++) {
+        pack->item=i-1;
         uint32_t end = rd32(offsets + 4 * i);
         if (end <= start || end > header->textBytes || end - start > sizeof pack->cache)
             return CJ_PACK_FORMAT;
@@ -352,6 +366,7 @@ static CjPackError loadV2(CjPack *pack, const Header *header,const unsigned char
         if (!meaningOffset(pack, bytes)) return CJ_PACK_FORMAT;
         start = end;
     }
+    pack->phase=CJ_LOAD_CHECKSUM;pack->item=0;
     error=endOfPack(pack->file,header,hash);
     if(!error)pack->sourceStamp=stamp;
     return error;
@@ -368,6 +383,7 @@ void cjPackClose(CjPack *pack)
 bool cjPackOpen(CjPack *pack, const char *path, unsigned locale, unsigned expectedUi)
 {
     cjPackClose(pack);
+    pack->phase=CJ_LOAD_OPEN;
     pack->file = fopen(path, "rb");
     if (!pack->file) {
         pack->error = errno == ENOMEM ? CJ_PACK_MEMORY : CJ_PACK_IO;
@@ -376,8 +392,10 @@ bool cjPackOpen(CjPack *pack, const char *path, unsigned locale, unsigned expect
 
     Header header;
     unsigned char raw[V2_HEADER];
+    pack->phase=CJ_LOAD_HEADER;
     CjPackError error = readHeader(pack->file, expectedUi, &header, raw);
     if (!error) {
+        pack->phase=CJ_LOAD_ALLOC;
         CjWord *words = calloc(header.count, sizeof *words);
         pack->lex.words = words;
         if (words) pack->data = malloc(header.dataBytes);
@@ -386,7 +404,9 @@ bool cjPackOpen(CjPack *pack, const char *path, unsigned locale, unsigned expect
         else error = loadV2(pack, &header,raw, words, locale);
     }
     if (error) {
+        CjLoadPhase phase=pack->phase;unsigned item=pack->item;
         cjPackClose(pack);
+        pack->phase=phase;pack->item=item;
         pack->error = error;
         return false;
     }
@@ -399,6 +419,7 @@ bool cjPackOpen(CjPack *pack, const char *path, unsigned locale, unsigned expect
     pack->lex.count = (uint16_t)header.count;
     pack->allocatedBytes = header.dataBytes + header.count * sizeof(CjWord);
     pack->cachedIndex = UINT_MAX;
+    pack->phase=CJ_LOAD_READY;pack->item=0;
     return true;
 }
 
