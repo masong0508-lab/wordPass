@@ -103,7 +103,14 @@ class Emu:
         self.dbg = dbg_addr or symbol(self.rom_elf, 'DBG')
         self.bx = 82 if left_hand else 0          # left-hand layout shifts the board right
         self.words = None
-        self.run(10)
+        # Full 21-language ROMs perform validated NitroFS boot probes.
+        # Wait for the actual debug ABI, not a fixed ten-frame assumption.
+        for frame in range(6000):
+            if self.mem.unsigned.read_long(self.dbg)==0x44424731:
+                break
+            self.run(1)
+        else:
+            raise RuntimeError(f'ROM did not initialize DBG within 6000 frames: {rom}')
         if self.state()['state'] == ST_LANGPICK:       # the first-boot language chooser (no saved settings in the emulator): keep English
             self.press('A', settle=20)
     def set_hand(self, left):
