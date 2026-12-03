@@ -17,6 +17,17 @@
 #include <stdlib.h>
 unsigned char *cjkPack;
 static CjPack nativePack;
+// Survives cjkLeave so a rejected launch can be diagnosed at the title.
+// [locale, step, pack error, phase, item, supplement count].
+uint32_t cjkLaunchStatus[6];
+static void launchBegin(int locale){
+    memset(cjkLaunchStatus,0,sizeof cjkLaunchStatus);
+    cjkLaunchStatus[0]=(uint32_t)locale;cjkLaunchStatus[1]=1;
+}
+static void launchPackStatus(void){
+    cjkLaunchStatus[1]=2;cjkLaunchStatus[2]=(uint32_t)nativePack.error;
+    cjkLaunchStatus[3]=(uint32_t)nativePack.phase;cjkLaunchStatus[4]=nativePack.item;
+}
 #ifdef WP_NATIVE_GROWTH
 static CjStream nativeExtra;
 // Supplement IDs can exceed 65535; never change the published game ABI.
@@ -585,14 +596,16 @@ void cjkLeave(void){
     memset(&cjkGame,0,sizeof cjkGame);memset(&lex,0,sizeof lex);lang=-1;armed=-1;drag=suppress=false;
 }
 bool cjkEnter(int locale,u32 initialSeed,int date,bool training,int difficulty,const char *cfg){
-    cjkLeave();
+    cjkLeave();launchBegin(locale);
     if(!cjkAvailable(locale))return false;
     if(!cjPackOpen(&nativePack,packPaths[locale],(unsigned)locale,UI_COUNT)){
+        launchPackStatus();
         if(nativePack.error==CJ_PACK_MEMORY)goto unavailableMemory;
         goto bad;
     }
     cjkPack=nativePack.data;glyphs=nativePack.glyphs;glyphCount=nativePack.glyphCount;
     uiLabels=nativePack.labels;ascii8=nativePack.ascii;
+    launchPackStatus();cjkLaunchStatus[1]=3;
     lex=nativePack.lex;
     lex.count=(uint16_t)cjDailyVocabularyForLocale((unsigned)locale,lex.count,date);
     bool daily=date!=0;
@@ -604,6 +617,10 @@ bool cjkEnter(int locale,u32 initialSeed,int date,bool training,int difficulty,c
         char path[32];sniprintf(path,sizeof path,"nitro:/cjk/%d.cjx",locale);
         (void)cjStreamOpen(&nativeExtra,path,&nativePack,nativePack.sourceStamp,(unsigned)locale);
     }
+#endif
+    cjkLaunchStatus[1]=4;
+#ifdef WP_NATIVE_GROWTH
+    cjkLaunchStatus[5]=nativeExtra.count;
 #endif
     lang=locale;dailyMode=daily;dailyDate=date;recordPath=cfg;recorded=false;
     // A date is consumed only AFTER resources and board generation succeed.
@@ -619,20 +636,24 @@ unavailableMemory:
 }
 #ifdef WP_NATIVE_HUNT
 bool cjkHuntEnter(int locale,unsigned size,u32 seed,bool left,const char *cfg){
-    cjkLeave();
+    cjkLeave();launchBegin(locale);
     if(!cjkAvailable(locale)||size>=VS_SIZE_COUNT||(size==VS_LARGE&&!variantLargeAvailable))return false;
     if(!cjPackOpen(&nativePack,packPaths[locale],(unsigned)locale,UI_COUNT)){
-        cjkLeave();return false;
+        launchPackStatus();cjkLeave();return false;
     }
+    launchPackStatus();
     cjkPack=nativePack.data;glyphs=nativePack.glyphs;glyphCount=nativePack.glyphCount;
     uiLabels=nativePack.labels;ascii8=nativePack.ascii;lang=locale;recordPath=cfg;
 #ifdef WP_NATIVE_GROWTH
     char path[32];sniprintf(path,sizeof path,"nitro:/cjk/%d.cjx",locale);
     (void)cjStreamOpen(&nativeExtra,path,&nativePack,nativePack.sourceStamp,(unsigned)locale);
 #endif
-    huntLeft=left;
+    huntLeft=left;cjkLaunchStatus[1]=3;
+#ifdef WP_NATIVE_GROWTH
+    cjkLaunchStatus[5]=nativeExtra.count;
+#endif
     if(!nhBegin(&cjkHunt,size,seed)||!huntPick()){cjkLeave();return false;}
-    huntActive=true;cjkEpoch++;return true;
+    cjkLaunchStatus[1]=4;huntActive=true;cjkEpoch++;return true;
 }
 #endif
 bool cjkInput(u32 down,u32 held,u32 up,const touchPosition *t){
