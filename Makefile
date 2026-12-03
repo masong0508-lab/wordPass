@@ -56,6 +56,12 @@ CFLAGS += -DWP_21_MAIN -DWP_NATIVE_HUNT
 ifneq ($(strip $(LATIN_GROWTH_DIR)),)
 CFLAGS += -DWP_LATIN_GROWTH
 endif
+ifneq ($(strip $(EN_FI_GROWTH_DIR)),)
+ifeq ($(strip $(LATIN_GROWTH_DIR)),)
+$(error EN_FI_GROWTH_DIR requires the existing LATIN_GROWTH_DIR)
+endif
+CFLAGS += -DWP_EN_FI_GROWTH
+endif
 endif
 ifeq ($(WP_20_MAIN),1)
 override WP_CJK_MAIN := 1
@@ -191,6 +197,7 @@ $(BUILD):
 	@if [ -n "$(strip $(NITRO))" ]; then rm -rf $(NITRO)/lang && mkdir -p $(NITRO)/lang && cp -r data/lang/. $(NITRO)/lang/ && rm -f $(NITRO)/lang/manifest.txt $(NITRO)/lang/NOTICE; fi
 	@if [ -n "$(strip $(NITRO))" ]; then python3 tools/lang/sanitize_retail.py $(NITRO)/lang; fi
 	@if [ "$(WP_21_MAIN)" = "1" ] && [ -n "$(strip $(LATIN_GROWTH_DIR))" ]; then python3 tools/lang/stage_latin_growth.py --candidates "$(LATIN_GROWTH_DIR)" --lang-root "$(NITRO)/lang"; fi
+	@if [ "$(WP_21_MAIN)" = "1" ] && [ -n "$(strip $(EN_FI_GROWTH_DIR))" ]; then python3 tools/lang/stage_en_fi_growth.py --candidates "$(EN_FI_GROWTH_DIR)" --lang-root "$(NITRO)/lang"; fi
 	python3 tools/lang/compact_latin.py --builtin data/dict.bin --output $(BUILD)/dict.bin --lang-root $(NITRO)/lang
 	@if [ "$(WP_CYR_PREVIEW)" = "1" ]; then \
 	    if [ -n "$(strip $(CYR_EXTERNAL_DIR))" ]; then \
@@ -379,7 +386,7 @@ clean:
 
 else
 
-$(OUTPUT).nds: $(OUTPUT).elf $(GAME_ICON) $(wildcard $(NITRO_FILES)/lang/*/*.bin) $(wildcard $(NITRO_FILES)/cjk/*.bin) $(wildcard $(NITRO_FILES)/cjk/*.cjx) $(wildcard $(NITRO_FILES)/cyrpreview/*/*)
+$(OUTPUT).nds: $(OUTPUT).elf $(GAME_ICON) $(wildcard $(NITRO_FILES)/lang/*.bin) $(wildcard $(NITRO_FILES)/lang/*/*.bin) $(wildcard $(NITRO_FILES)/cjk/*.bin) $(wildcard $(NITRO_FILES)/cjk/*.cjx) $(wildcard $(NITRO_FILES)/cyrpreview/*/*)
 $(OUTPUT).elf: $(OFILES)
 ifeq ($(WP_CJK_MAIN),1)
 # Cold control paths use Thumb size optimization; keep frame renderer,
