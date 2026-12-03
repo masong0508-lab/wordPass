@@ -49,7 +49,13 @@ def main(rom,elf,output,flavor="16"):
             if e.state()["state"]==state:
                 e.run(16);return
             e.run(1)
-        raise AssertionError((state,e.state()["state"]))
+        try:
+            address=symbol(elf,'cjkLaunchStatus')
+            launch=tuple(int.from_bytes(bytes(e.mem.unsigned[address+4*i:address+4*i+4]),'little') for i in range(6))
+        except (KeyError,ValueError,RuntimeError,AssertionError):
+            launch=None
+        raise AssertionError({'expected':state,'actual':e.state()['state'],'msg':e.state()['msg'],
+                              'native_launch_locale_step_error_phase_item_extra_count':launch})
     def select(i):
         if e.state()["state"]==0:e.tap(55,14,settle=12)
         wait(8)
