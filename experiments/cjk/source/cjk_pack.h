@@ -42,6 +42,9 @@ typedef struct {
     unsigned char cache[63 + 1 + 255 + 1];
 } CjPack;
 
+// Fast title availability check: only the bounded header and exact file size.
+// A positive header probe is not full validation; cjPackOpen still checks all bytes.
+bool cjPackHeaderProbe(const char *path,unsigned expectedUi);
 bool cjPackProbe(const char *path, unsigned expectedUi);
 // Initialize pack with {0} before first use. Open replaces any existing pack.
 bool cjPackOpen(CjPack *pack, const char *path, unsigned locale, unsigned expectedUi);
