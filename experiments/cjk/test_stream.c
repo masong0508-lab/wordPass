@@ -34,6 +34,23 @@ int main(int argc,char **argv){
     assert(cjStreamFind(&stream,key20,6)==-1);
     assert(cjStreamFind(&stream,key20,7)==1);
     assert(cjStreamFind(&stream,key20,20)==2);
+    // Use the real mixed-width file with a deliberately reordered synthetic
+    // base index: prefix-only matches are allowed; exact overlap is rejected.
+    CjPack indexed=base;
+    CjWord words[]={
+        {{'a','c'},2,NULL,NULL},
+        {{'a','a'},2,NULL,NULL},
+        {{'a','b','c'},3,NULL,NULL}
+    };
+    const uint16_t order[]={1,2,0};
+    indexed.lex=(CjLexicon){words,3,order,3};
+    CjStream probe={0};
+    assert(cjStreamOpen(&probe,file,&indexed,sig,5));
+    cjStreamClose(&probe);
+    words[2].len=2;words[2].text[2]=0; // exact "ab" overlaps the supplement
+    assert(!cjStreamOpen(&probe,file,&indexed,sig,5)&&!probe.file);
+    indexed.lex.order=NULL;indexed.lex.orderCount=0;
+    assert(!cjStreamOpen(&probe,file,&indexed,sig,5)&&!probe.file);
     uint16_t sampled[CJ_STREAM_MAX];
     assert(cjStreamKey(&stream,2,sampled)==20&&!memcmp(sampled,key20,20*sizeof *sampled));
     assert(cjStreamKey(&stream,0,sampled)==2&&!memcmp(sampled,key20,2*sizeof *sampled));
