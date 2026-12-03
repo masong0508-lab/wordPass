@@ -199,6 +199,14 @@ static void testLargeAndCached(void)
     makeFixture(2, 257, UI_COUNT, true);
     CjPack pack = {0};
     assert(size > 65536);
+#ifdef CJ_PACK_TEST_FAULTS
+    unsigned probeReads=reads;
+#endif
+    assert(cjPackHeaderProbe(fixturePath,UI_COUNT));
+#ifdef CJ_PACK_TEST_FAULTS
+    assert(reads-probeReads==2); // CJK2 header, never scan the payload.
+#endif
+    assert(!cjPackHeaderProbe(fixturePath,UI_COUNT-1));
     assert(cjPackProbe(fixturePath, UI_COUNT));
     assert(cjPackOpen(&pack, fixturePath, 0, UI_COUNT));
     assert(pack.error == CJ_PACK_NONE && pack.format == 2);
