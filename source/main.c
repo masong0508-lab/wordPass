@@ -343,6 +343,9 @@ static void selectScriptLanguage(int idx)
     (void)langLoad(LANG_EN);
     if (changed) boardNewShelf(&G);
     S.language=(u8)idx;
+#ifdef WP_EN_FI_GROWTH
+    dictExtraClose(); // release English supplemental file before native launch
+#endif
     S.languageChosen=1;
     settingsSave();
 }
@@ -978,7 +981,7 @@ static bool variantAccept(const char *word,unsigned len,void *context)
        (langCur()==LANG_EN&&S.spelling!=SPELL_BOTH)))return false;
     if(boardWordOk(word,(int)len))return true;
 #ifdef WP_LATIN_GROWTH
-    if(len<=MAX_WORD && S.library==LIB_FULL && dictExtraLookup(word,(int)len))return true;
+    if(len<=MAX_WORD && S.library==LIB_FULL && (langCur()!=LANG_EN||S.spelling==SPELL_BOTH) && dictExtraLookup(word,(int)len))return true;
 #endif
     return false;
 }
@@ -1007,7 +1010,7 @@ static bool variantPick(void)
 #ifdef WP_LATIN_GROWTH
     // One in three eligible goals samples the active source-backed supplement
     // first. Bound I/O; the ordinary base target remains the fallback.
-    if(S.library==LIB_FULL&&variantRandom()%3u==0){
+    if(S.library==LIB_FULL&&(langCur()!=LANG_EN||S.spelling==SPELL_BOTH)&&variantRandom()%3u==0){
         for(int len=wanted;len>=3;len--){
             for(unsigned tries=0;tries<3;tries++){
                 if(dictExtraSampleWord(len,variantRandom()>>8,sample)&&strcmp(sample,previous)&&
