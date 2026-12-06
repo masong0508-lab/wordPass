@@ -1096,7 +1096,7 @@ static void variantAction(void)
 {
     if(variantShelf.waiting){
         if(variantShelf.matched){if(!variantPick())vsDeal(&variantShelf,variantShelf.target);}
-        else vsDeal(&variantShelf,variantShelf.target);
+        else (void)vsResumeSide(&variantShelf);
         return;
     }
     int result=vsSubmit(&variantShelf,variantAccept,NULL);
@@ -1282,7 +1282,7 @@ int main(void)
                     vsInputCancel(v);
                     if(v->waiting){
                         if(v->matched)(void)chNext(&cyrHunt);
-                        else (void)chRedeal(&cyrHunt);
+                        else (void)vsResumeSide(v);
                     }else{
                         int result=chSubmit(&cyrHunt);
                         if(result!=VS_REJECTED){

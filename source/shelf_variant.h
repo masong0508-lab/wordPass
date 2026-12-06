@@ -60,6 +60,8 @@ unsigned vsTargetBonus(const VsGame *s,unsigned letters);
 // A byte key is ASCII spelling or a native uint16_t path (up to 40 bytes).
 bool vsClaimSide(VsGame *s,const void *word,unsigned bytes);
 void vsFinishScore(VsGame *s,unsigned base,unsigned letters,bool matched);
+// Dismiss a side-word result without changing the board, RNG or target.
+bool vsResumeSide(VsGame *s);
 unsigned vsGoalLimit(const VsGame *s,bool native);
 // Fourth round eases the target length, without restricting side words.
 unsigned vsRoundLimit(const VsGame *s,bool native);

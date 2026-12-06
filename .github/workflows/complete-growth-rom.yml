@@ -27,12 +27,19 @@ on:
       - 'tools/emu/test_native_hunt.py'
       - 'tools/emu/test_shelf_variants.py'
       - 'tools/check/shelf_variant_test.c'
+      - 'tools/check/shelf_rewards_test.c'
+      - 'tools/check/shelf_hint_test.c'
+      - 'tools/check/native_hunt_test.c'
       - 'experiments/cjk/test_stream.c'
       - 'tools/emu/test_latin_growth.py'
       - 'tools/emu/fatimg.py'
       - 'tools/emu/fatrig.py'
       - 'Makefile'
   workflow_dispatch:
+# Finish the active verification; retain only the newest waiting revision.
+concurrency:
+  group: wordpass-combined-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: read
   actions: read

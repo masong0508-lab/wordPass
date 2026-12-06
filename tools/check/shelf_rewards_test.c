@@ -22,6 +22,16 @@ static int lookup(const uint16_t *word,unsigned n,void *context){
 static void path(VsGame *g){
     for(unsigned i=0;i<g->targetTiles;i++)assert(vsAdd(g,g->solution[i]));
 }
+static void resumeSide(VsGame *v){
+    assert(v->waiting&&!v->matched);
+    VsGame expected;memcpy(&expected,v,sizeof expected);
+    expected.waiting=false;expected.len=0;
+    expected.dragActive=expected.cursorActive=false;
+    expected.rejected=expected.hintShown=false;expected.sideBlocked=VS_SIDE_OK;
+    expected.epoch++;
+    assert(vsResumeSide(v)&&!memcmp(&expected,v,sizeof expected));
+    assert(!vsResumeSide(v)&&!memcmp(&expected,v,sizeof expected));
+}
 static void latinSide(VsGame *g,unsigned i){
     vsClear(g);
     for(unsigned j=0;j<4;j++){g->tile[j]=(uint8_t)(side[i][j]-'a');assert(vsAdd(g,j));}
@@ -38,8 +48,13 @@ int main(void){
         assert(nhBegin(&nh,size,seed)&&nhDeal(&nh,target,5,draw,NULL));
         for(unsigned i=0;i<VS_SIDE_LIMIT;i++){
             latinSide(&g,i);assert(vsSubmit(&g,known,NULL)==VS_SCORED&&g.sideCount==i+1);
+            resumeSide(&g);
+            // Explicit redeals still work, and preserve the earned side-word history.
             assert(vsDeal(&g,g.target)&&g.sideCount==i+1);
             nativeSide(&nh,i);assert(nhSubmit(&nh,lookup,NULL)==VS_SCORED&&nh.grid.sideCount==i+1);
+            uint16_t before[VS_CELLS];memcpy(before,nh.tiles,sizeof before);
+            resumeSide(&nh.grid);
+            assert(!memcmp(before,nh.tiles,sizeof before));
             assert(nhDeal(&nh,nh.target,5,draw,NULL)&&nh.grid.sideCount==i+1);
             uint32_t ls=g.score,ns=nh.grid.score;
             latinSide(&g,i);assert(vsSubmit(&g,known,NULL)==VS_REJECTED&&g.sideBlocked==VS_SIDE_REPEAT&&g.score==ls);
@@ -55,6 +70,7 @@ int main(void){
             unsigned streak=clear<VS_STREAK_MAX?clear:VS_STREAK_MAX;
             assert(vsSubmit(&g,known,NULL)==VS_TARGET&&g.streak==streak&&g.points==720+100*(streak-1)+(clear==1?VS_SWEEP_BONUS:0));
             assert(nhSubmit(&nh,lookup,NULL)==VS_TARGET&&nh.grid.streak==streak&&nh.grid.points==975+100*(streak-1)+(clear==1?VS_SWEEP_BONUS:0));
+            assert(!vsResumeSide(&g)&&!vsResumeSide(&nh.grid));
             assert(vsDeal(&g,g.target)&&!g.sideCount&&g.streak==streak);
             assert(nhDeal(&nh,nh.target,5,draw,NULL)&&!nh.grid.sideCount&&nh.grid.streak==streak);
         }

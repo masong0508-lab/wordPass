@@ -473,7 +473,7 @@ static bool huntInput(u32 down,u32 held,const touchPosition *t){
             vsInputCancel(v);
             if(v->waiting){
                 if(v->matched)(void)huntPick();
-                else (void)nhDeal(&cjkHunt,cjkHunt.target,v->targetTiles,huntDrawTile,NULL);
+                else (void)vsResumeSide(v);
             }else{
                 int result=nhSubmit(&cjkHunt,huntLookup,NULL);
                 if(result!=VS_REJECTED){

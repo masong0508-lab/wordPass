@@ -225,6 +225,13 @@ void vsFinishScore(VsGame *s,unsigned base,unsigned letters,bool matched){
     s->len=0;s->waiting=true;s->rejected=s->hintShown=false;s->sideBlocked=VS_SIDE_OK;
     s->epoch++;
 }
+bool vsResumeSide(VsGame *s){
+    if(!s||!s->waiting||s->matched)return false;
+    s->waiting=false;s->len=0;
+    s->dragActive=s->cursorActive=false;
+    s->rejected=s->hintShown=false;s->sideBlocked=VS_SIDE_OK;
+    s->epoch++;return true;
+}
 unsigned vsGoalLimit(const VsGame *s,bool native){
     unsigned size=s->size<VS_SIZE_COUNT?s->size:VS_SMALL;
     unsigned level=s->goals>12?12:s->goals;

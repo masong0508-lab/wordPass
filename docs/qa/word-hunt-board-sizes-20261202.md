@@ -317,3 +317,18 @@ integrated emulator execution remain unverified. No prior vocabulary,
 achievement or save format has been removed. The earlier Greek failure
 still needs actual DS emulator confirmation; a successful host load alone
 does not demonstrate a fix.
+
+## Follow-up: explore the same shelf after bonus words
+
+All Word Hunt frontends now continue on the same board after a side-word
+result. A/NEXT dismisses that result without changing the tiles, target,
+planted solution, RNG, score, side-word history, streak, or hints used.
+The next target is still generated only after the current target is cleared.
+X remains an explicit same-target redeal when no result is pending, and
+repeated side words remain rejected. No new saved fields or dictionary
+changes are introduced. The host reward regression checks exact live state
+preservation, native tile preservation, repeated resume rejection and
+protection against resuming a cleared target. New CI results are required.
+The combined ROM workflow also serializes builds by ref, retaining the
+active run and replacing obsolete pending runs rather than cancelling
+active verification.
