@@ -6,9 +6,10 @@
 
 static const char *const compact="electroencephalography";
 static const char *const longWord="osseocarnisanguineoviscericartilaginonervomedullary";
+static const char *const grandWord="lentokonesuihkuturbiinimoottoriapumekaanikkoaliupseerioppilas";
 static bool known(const char *word,unsigned len,void *context){
     (void)context;
-    return len==strlen(word)&&(!strcmp(word,compact)||!strcmp(word,longWord)||!strcmp(word,"quartz")||!strcmp(word,"book"));
+    return len==strlen(word)&&(!strcmp(word,compact)||!strcmp(word,longWord)||!strcmp(word,grandWord)||!strcmp(word,"quartz")||!strcmp(word,"book"));
 }
 static VsRules rules(void){
     VsRules r={0};r.qu=true;
@@ -61,6 +62,16 @@ int main(void){
     assert(vsDeal(&g,"book"));complete(&g);
     g.chain[1]=g.chain[0];assert(vsSubmit(&g,known,NULL)==VS_REJECTED&&!g.waiting);
     vsClear(&g);assert(!g.len&&!g.rejected);
+    // A genuine 61-letter challenge requires the unlockable Grand field.
+    assert(strlen(grandWord)==61);
+    for(unsigned seed=0;seed<256;seed++){
+        assert(vsBegin(&g,VS_STANDARD,seed,&r)&&!vsFit(&g,grandWord)&&!vsDeal(&g,grandWord));
+        assert(vsBegin(&g,VS_LARGE,seed,&r)&&vsFit(&g,grandWord)==61);
+        assert(vsDeal(&g,grandWord));complete(&g);
+        char word[VS_SPELL_BUF];
+        assert(vsSpell(&g,word)==61&&!strcmp(word,grandWord));
+        assert(vsSubmit(&g,known,NULL)==VS_TARGET&&g.goals==1&&!strcmp(g.last,grandWord));
+    }
     // Full 100-cell selection and the worst-case two-letter tile expansion.
     assert(vsBegin(&g,VS_LARGE,123,&r)&&vsDeal(&g,longWord));
     for(unsigned i=0;i<g.cells;i++)g.tile[i]='q'-'a';
