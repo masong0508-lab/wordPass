@@ -1100,13 +1100,20 @@ static bool variantEnter(unsigned size,uint32_t seed)
     G.chainLen=0;G.state=ST_VARIANT;G.msg[0]=0;G.msgTimer=0;gfxFadeIn();musicMenu();
     return true;
 }
-static void variantTraceInput(VsGame *v,u32 down,u32 held,const touchPosition *t,bool left)
+static void variantTraceInput(VsGame *v,u32 down,u32 held,const touchPosition *t,bool left,bool native)
 {
+    (void)native;
     if(down&KEY_UP)(void)vsCursorMove(v,0,-1);
     else if(down&KEY_DOWN)(void)vsCursorMove(v,0,1);
     else if(down&KEY_LEFT)(void)vsCursorMove(v,-1,0);
     else if(down&KEY_RIGHT)(void)vsCursorMove(v,1,0);
-    else if(down&KEY_SELECT){if(v->cursorActive)(void)vsCursorSelect(v);else (void)vsHint(v);}
+    else if(down&KEY_SELECT){
+        if(v->cursorActive)(void)vsCursorSelect(v);
+#ifdef WP_NATIVE_HUNT
+        else if(native)(void)nhHint(&cyrHunt.game);
+#endif
+        else (void)vsHint(v);
+    }
     else (void)vsTouch(v,(down&KEY_TOUCH)!=0,(held&KEY_TOUCH)!=0,t->px,t->py,left);
 }
 static void variantAction(void)
@@ -1291,7 +1298,7 @@ int main(void)
                     }
                     break;
                 }
-                if(tap&&t.py>=78&&t.py<93){(void)vsHint(v);break;}
+                if(tap&&t.py>=78&&t.py<93){(void)nhHint(&cyrHunt.game);break;}
                 if(down&KEY_X){vsInputCancel(v);if(!v->waiting)(void)chRedeal(&cyrHunt);break;}
                 if(down&KEY_B){vsInputCancel(v);(void)vsBack(v);}
                 else if((down&KEY_Y)||(tap&&t.py>=131&&t.py<160)){vsInputCancel(v);vsClear(v);}
@@ -1312,7 +1319,7 @@ int main(void)
                             musicWord((int)cyrHunt.game.lastLen,(int)v->points,false);gfxFlash();
                         }else musicSfx(SFX_INVALID,0);
                     }
-                }else variantTraceInput(v,down,held,&t,left);
+                }else variantTraceInput(v,down,held,&t,left,true);
                 break;
             }
 #endif
@@ -1334,7 +1341,7 @@ int main(void)
                 else if((down&KEY_Y)||(panelTap&&t.py>=131&&t.py<160)){vsInputCancel(v);vsClear(v);}
                 else if((down&KEY_A)||(panelTap&&t.py>=94&&t.py<123)){
                     vsInputCancel(v);variantAction();
-                }else variantTraceInput(v,down,held,&t,left);
+                }else variantTraceInput(v,down,held,&t,left,false);
                 break;
             }
             case ST_GUIDE: {     // eight pages: LEFT/RIGHT or L/R or the buttons or a page dot flip them; B, START or BACK leaves

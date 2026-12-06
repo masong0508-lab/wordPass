@@ -480,7 +480,7 @@ static bool huntInput(u32 down,u32 held,const touchPosition *t){
         uint32_t seed=vsRandom(v);
         if(nhBegin(&cjkHunt,size,seed))(void)huntPick();
     }else if(tap&&t->py>=78&&t->py<93){
-        (void)vsHint(v);
+        (void)nhHint(&cjkHunt);
     }else if(down&KEY_X){
         vsInputCancel(v);
         if(!v->waiting)(void)huntDeal(cjkHunt.target,v->targetTiles);
@@ -507,7 +507,7 @@ static bool huntInput(u32 down,u32 held,const touchPosition *t){
         else if(down&KEY_DOWN)(void)vsCursorMove(v,0,1);
         else if(down&KEY_LEFT)(void)vsCursorMove(v,-1,0);
         else if(down&KEY_RIGHT)(void)vsCursorMove(v,1,0);
-        else if(down&KEY_SELECT){if(v->cursorActive)(void)vsCursorSelect(v);else (void)vsHint(v);}
+        else if(down&KEY_SELECT){if(v->cursorActive)(void)vsCursorSelect(v);else (void)nhHint(&cjkHunt);}
         else (void)vsTouch(v,(down&KEY_TOUCH)!=0,(held&KEY_TOUCH)!=0,t->px,t->py,huntLeft);
     }
     if(v->epoch!=epoch)cjkEpoch++;

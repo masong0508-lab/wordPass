@@ -59,6 +59,7 @@ unsigned nhTargetPrefix(const NhGame *g){
     }
     return n;
 }
+bool nhHint(NhGame *g){return g&&vsHintPrefix(&g->grid,nhTargetPrefix(g));}
 int nhSubmit(NhGame *g,NhLookup lookup,void *context){
     if(!g||g->grid.waiting)return VS_REJECTED;
     VsGame *v=&g->grid;uint16_t keys[VS_CELLS];

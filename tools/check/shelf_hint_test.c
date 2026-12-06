@@ -15,7 +15,7 @@ static int lookup(const uint16_t *word,unsigned len,void *ctx){
 }
 static void firstHint(VsGame *v){
     unsigned wrong=(v->solution[0]+1)%v->cells;
-    assert(vsAdd(v,wrong)&&vsHint(v));
+    assert(vsAdd(v,wrong)&&vsHintPrefix(v,0));
     assert(!v->len&&v->hintUses==1&&v->hintShown&&v->hintCell==v->solution[0]);
     unsigned epoch=v->epoch;
     assert(vsHint(v)&&v->hintUses==1&&v->epoch==epoch);
@@ -57,6 +57,28 @@ int main(void){
         assert(nhDeal(&nh,nh.target,5,draw,NULL)&&nh.grid.hintUses==1);
         cases++;
     }
+    // Fixed alternate path: both starts reach the same remaining three tiles.
+    // The hint must retain the correct alternate start and not charge twice.
+    assert(vsBegin(&g,VS_SMALL,1,&rules)&&vsDeal(&g,"book"));
+    const uint8_t original[]={0,1,2,3},alternative[]={5,1,2,3};
+    memcpy(g.solution,original,sizeof original);
+    for(unsigned i=0;i<4;i++)g.tile[original[i]]=(uint8_t)("book"[i]-'a');
+    g.tile[5]='b'-'a';
+    assert(vsAdd(&g,5)&&vsTargetPrefix(&g)==1);
+    assert(vsHint(&g)&&g.len==1&&g.hintCell==1&&g.solution[0]==5&&g.hintUses==1);
+    assert(vsHint(&g)&&g.hintUses==1);
+    for(unsigned i=1;i<4;i++)assert(vsAdd(&g,alternative[i]));
+    assert(!vsHint(&g)&&g.hintUses==1);
+    assert(vsSubmit(&g,latin,NULL)==VS_TARGET);
+    assert(nhBegin(&nh,VS_SMALL,1)&&nhDeal(&nh,target,5,draw,NULL));
+    const uint8_t nr[]={0,1,2,3,4};
+    memcpy(nh.grid.solution,nr,sizeof nr);
+    for(unsigned i=0;i<5;i++)nh.tiles[nr[i]]=target[i];
+    nh.tiles[5]=target[0];
+    assert(vsAdd(&nh.grid,5)&&nhHint(&nh)&&nh.grid.len==1&&nh.grid.solution[0]==5);
+    assert(nh.grid.hintCell==1&&nh.grid.hintUses==1);
+    for(unsigned i=1;i<5;i++)assert(vsAdd(&nh.grid,nr[i]));
+    assert(!nhHint(&nh)&&nhSubmit(&nh,lookup,NULL)==VS_TARGET);
     const unsigned starts[]={8,20,40},ends[]={25,56,64},nativeStarts[]={4,6,12},nativeEnds[]={8,14,20};
     for(unsigned size=0;size<VS_SIZE_COUNT;size++){
         assert(vsGridBegin(&g,size,0));

@@ -62,6 +62,8 @@ bool vsCursorSelect(VsGame *s);
 void vsMarks(const VsGame *s,uint8_t out[VS_CELLS]);
 // Explicit help reveals the next planted route tile; it never selects it.
 bool vsHint(VsGame *s);
+// Reuse a spelling-valid alternate prefix if it can safely join the planted suffix.
+bool vsHintPrefix(VsGame *s,unsigned spelledPrefix);
 unsigned vsTargetBonus(const VsGame *s,unsigned letters);
 // A byte key is ASCII spelling or a native uint16_t path (up to 40 bytes).
 bool vsClaimSide(VsGame *s,const void *word,unsigned bytes);

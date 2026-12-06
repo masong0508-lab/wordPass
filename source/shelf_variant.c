@@ -232,16 +232,44 @@ reject:
 // A hint aligns the selection to the known valid route. The player must
 // still select the revealed tile. Repeat requests for a visible hint are free.
 bool vsHint(VsGame *s){
+    return vsHintPrefix(s,vsTargetPrefix(s));
+}
+bool vsHintPrefix(VsGame *s,unsigned spelledPrefix){
     if(!s||s->waiting||!s->targetTiles||s->targetTiles>s->cells||
        s->cells>VS_CELLS||s->len>s->cells)return false;
     unsigned prefix=0;
     while(prefix<s->len&&prefix<s->targetTiles&&s->chain[prefix]==s->solution[prefix])prefix++;
-    if(prefix==s->targetTiles)return false;
-    unsigned cell=s->solution[prefix];
-    if(cell>=s->cells||(prefix&&!vsAdjacent(s,s->solution[prefix-1],cell)))return false;
-    if(s->hintShown&&s->hintCell==cell&&prefix==s->len)return true;
+    // A complete correctly spelled selection needs no hint, even if it
+    // follows an entirely different path. An overlong chain can still be
+    // aligned to a shorter valid prefix below.
+    if(prefix==s->targetTiles||(spelledPrefix==s->targetTiles&&s->len==s->targetTiles))return false;
+    unsigned candidate=spelledPrefix;
+    if(candidate>=s->targetTiles)candidate=s->targetTiles-1;
+    if(candidate>s->len)candidate=s->len;
+    unsigned keep=prefix;
+    // Try the longest spelling-valid prefix first. A direct join to the
+    // planted suffix guarantees a complete unique route without DFS.
+    for(;candidate>prefix;candidate--){
+        bool used[VS_CELLS]={false},valid=true;
+        for(unsigned i=0;i<candidate;i++){
+            unsigned p=s->chain[i];
+            if(p>=s->cells||used[p]||(i&&!vsAdjacent(s,s->chain[i-1],p))){valid=false;break;}
+            used[p]=true;
+        }
+        if(!valid||!vsAdjacent(s,s->chain[candidate-1],s->solution[candidate]))continue;
+        for(unsigned i=candidate;i<s->targetTiles;i++){
+            unsigned p=s->solution[i];
+            if(p>=s->cells||used[p]||(i>candidate&&!vsAdjacent(s,s->solution[i-1],p))){valid=false;break;}
+            used[p]=true;
+        }
+        if(valid){keep=candidate;break;}
+    }
+    unsigned cell=s->solution[keep];
+    if(cell>=s->cells||(keep&&!vsAdjacent(s,s->chain[keep-1],cell)))return false;
+    if(s->hintShown&&s->hintCell==cell&&keep==s->len)return true;
     if(s->hintUses>=VS_HINT_MAX)return false;
-    s->len=prefix;s->hintCell=(uint8_t)cell;s->hintShown=true;s->hintUses++;
+    if(keep>prefix)memcpy(s->solution,s->chain,keep);
+    s->len=keep;s->hintCell=(uint8_t)cell;s->hintShown=true;s->hintUses++;
     s->rejected=false;s->sideBlocked=VS_SIDE_OK;s->dragActive=false;s->epoch++;return true;
 }
 unsigned vsTargetBonus(const VsGame *s,unsigned letters){
