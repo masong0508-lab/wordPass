@@ -185,5 +185,17 @@ static const struct { int language; const char *word; } longWords[] = {
     { LANG_EN, "undemonstrativenesses" },
     { LANG_EN, "unexceptionablenesses" },
     { LANG_EN, "unrepresentativenesses" },
+    // Additional attested long-word challenges; no artificial padding.
+    { LANG_DA, "arbejdsmarkedsuddannelse" }, // arbejdsmarkedsuddannelse | https://www.ordnet.dk/ddo/ordbog/arbejdsmarkedsuddannelse?entry_id=11002339
+    { LANG_DA, "erhvervsgrunduddannelse" }, // erhvervsgrunduddannelse | https://www.ordnet.dk/ddo/ordbog/egu?entry_id=11011660
+    { LANG_DE, "geschwindigkeitsbeschrankung" }, // Geschwindigkeitsbeschränkung | https://www.duden.de/rechtschreibung/Geschwindigkeitsbeschraenkung
+    { LANG_DE, "geschwindigkeitskontrolle" }, // Geschwindigkeitskontrolle | https://www.duden.de/rechtschreibung/Geschwindigkeitskontrolle
+    { LANG_DE, "kraftfahrzeugversicherung" }, // Kraftfahrzeugversicherung | https://www.duden.de/rechtschreibung/Kraftfahrzeugversicherung
+    { LANG_DE, "geschwindigkeitsbegrenzung" }, // Geschwindigkeitsbegrenzung | https://edl.ecml.at/cy/Fun/Longest-words
+    { LANG_FR, "intergouvernementalisation" }, // intergouvernementalisation | https://edl.ecml.at/cy/Fun/Longest-words
+    { LANG_NL, "kindercarnavalsoptochtvoorbereidingswerkzaamheden" }, // kindercarnavalsoptochtvoorbereidingswerkzaamheden | https://edl.ecml.at/cy/Fun/Longest-words (attested compound challenge)
+    { LANG_FI, "lentokonesuihkuturbiinimoottoriapumekaanikkoaliupseerioppilas" }, // lentokonesuihkuturbiinimoottoriapumekaanikkoaliupseerioppilas | https://edl.ecml.at/cy/Fun/Longest-words (technical compound challenge)
+    { LANG_EN, "pseudopseudohypoparathyroidism" }, // pseudopseudohypoparathyroidism | https://edl.ecml.at/cy/Fun/Longest-words
+    { LANG_ES, "contrarrevolucionario" }, // contrarrevolucionario | https://edl.ecml.at/cy/Fun/Longest-words
 };
 #endif
