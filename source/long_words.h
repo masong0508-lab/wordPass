@@ -219,5 +219,49 @@ static const struct { int language; const char *word; } longWords[] = {
     { LANG_IT, "elettrocardiograficamente" }, // elettrocardiograficamente | https://www.treccani.it/enciclopedia/cadavere_%28Universo-del-Corpo%29/
     { LANG_IT, "elettroencefalografico" }, // elettroencefalografico | https://www.treccani.it/vocabolario/elettroencefalografico/
     { LANG_IT, "elettroencefalografici" }, // elettroencefalografici | https://www.treccani.it/vocabolario/elettroencefalografico/
+    // Exact compound and inflected forms attested in Swedish/Finnish public legislation.
+    { LANG_SV, "arbetsloshetsforsakring" }, // arbetslöshetsförsäkring | https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/lag-2024506-om-arbetsloshetsforsakring_sfs-2024-506/
+    { LANG_SV, "arbetsloshetsforsakringens" }, // arbetslöshetsförsäkringens | https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/lag-2024506-om-arbetsloshetsforsakring_sfs-2024-506/
+    { LANG_SV, "arbetsloshetsforsakringen" }, // arbetslöshetsförsäkringen | https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/lag-2024506-om-arbetsloshetsforsakring_sfs-2024-506/
+    { LANG_SV, "inkomstbortfallsforsakring" }, // inkomstbortfallsförsäkring | https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/lag-2024506-om-arbetsloshetsforsakring_sfs-2024-506/
+    { LANG_SV, "arbetsloshetsersattning" }, // arbetslöshetsersättning | https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/lag-2024506-om-arbetsloshetsforsakring_sfs-2024-506/
+    { LANG_SV, "socialforsakringsbalken" }, // socialförsäkringsbalken | https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/lag-2024506-om-arbetsloshetsforsakring_sfs-2024-506/
+    { LANG_SV, "arbetsloshetskassorna" }, // arbetslöshetskassorna | https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/lag-2024506-om-arbetsloshetsforsakring_sfs-2024-506/
+    { LANG_SV, "socialforsakringsskyddet" }, // socialförsäkringsskyddet | https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/socialforsakringsbalk-2010110_sfs-2010-110/
+    { LANG_SV, "rehabiliteringsersattning" }, // rehabiliteringsersättning | https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/socialforsakringsbalk-2010110_sfs-2010-110/
+    { LANG_SV, "merkostnadsersattning" }, // merkostnadsersättning | https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/socialforsakringsbalk-2010110_sfs-2010-110/
+    { LANG_SV, "aldreforsorjningsstod" }, // äldreförsörjningsstöd | https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/socialforsakringsbalk-2010110_sfs-2010-110/
+    { LANG_SV, "miljobedomningsforordning" }, // miljöbedömningsförordning | https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/miljobedomningsforordning-2017966_sfs-2017-966/
+    { LANG_SV, "miljokonsekvensbeskrivningen" }, // miljökonsekvensbeskrivningen | https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/miljobedomningsforordning-2017966_sfs-2017-966/
+    { LANG_SV, "miljokonsekvensbeskrivningens" }, // miljökonsekvensbeskrivningens | https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/miljobedomningsforordning-2017966_sfs-2017-966/
+    { LANG_SV, "miljokonsekvensbeskrivning" }, // miljökonsekvensbeskrivning | https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/forordning-1991738-om_sfs-1991-738/
+    { LANG_SV, "miljokonsekvensbeskrivningar" }, // miljökonsekvensbeskrivningar | https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/forordning-1991738-om_sfs-1991-738/
+    { LANG_FI, "tyottomyysvakuutusmaksu" }, // työttömyysvakuutusmaksu | https://www.finlex.fi/fi/lainsaadanto/1998/555
+    { LANG_FI, "tyottomyysvakuutusmaksun" }, // työttömyysvakuutusmaksun | https://www.finlex.fi/fi/lainsaadanto/1998/555
+    { LANG_FI, "tyottomyysvakuutusmaksujen" }, // työttömyysvakuutusmaksujen | https://www.finlex.fi/fi/lainsaadanto/1998/555
+    { LANG_FI, "verovahennyskelpoisuus" }, // verovähennyskelpoisuus | https://www.finlex.fi/fi/lainsaadanto/1998/555
+    { LANG_FI, "sairausvakuutusmaksujen" }, // sairausvakuutusmaksujen | https://www.finlex.fi/fi/lainsaadanto/2025/1026
+    { LANG_FI, "sairausvakuutusmaksun" }, // sairausvakuutusmaksun | https://www.finlex.fi/fi/lainsaadanto/2025/1026
+    { LANG_FI, "kunnallisverotuksessa" }, // kunnallisverotuksessa | https://www.finlex.fi/fi/lainsaadanto/2025/1026
+    { LANG_FI, "ymparistovaikutuksista" }, // ympäristövaikutuksista | https://www.finlex.fi/fi/lainsaadanto/2017/252
+    { LANG_FI, "arviointimenettelyssa" }, // arviointimenettelyssä | https://www.finlex.fi/fi/lainsaadanto/2017/252
+    { LANG_FI, "ammattikorkeakoulututkinto" }, // ammattikorkeakoulututkinto | https://www.finlex.fi/fi/lainsaadanto/2014/932
+    { LANG_FI, "ammattikorkeakoulututkinnon" }, // ammattikorkeakoulututkinnon | https://www.finlex.fi/fi/lainsaadanto/2014/932
+    { LANG_FI, "ammattikorkeakoulututkintoon" }, // ammattikorkeakoulututkintoon | https://www.finlex.fi/fi/lainsaadanto/2014/932
+    { LANG_FI, "ammattikorkeakoulututkintoja" }, // ammattikorkeakoulututkintoja | https://www.finlex.fi/fi/lainsaadanto/2014/932
+    { LANG_FI, "ammattikorkeakoulututkinnot" }, // ammattikorkeakoulututkinnot | https://www.finlex.fi/fi/lainsaadanto/2014/932
+    { LANG_FI, "ammattikorkeakouluopetuksena" }, // ammattikorkeakouluopetuksena | https://www.finlex.fi/fi/lainsaadanto/2014/932
+    { LANG_FI, "erikoistumiskoulutusta" }, // erikoistumiskoulutusta | https://www.finlex.fi/fi/lainsaadanto/2014/932
+    { LANG_FI, "taydennyskoulutuksena" }, // täydennyskoulutuksena | https://www.finlex.fi/fi/lainsaadanto/2014/932
+    { LANG_FI, "opettajankoulutukseen" }, // opettajankoulutukseen | https://www.finlex.fi/fi/lainsaadanto/2014/932
+    { LANG_FI, "terveydenhoitajakoulutuksen" }, // terveydenhoitajakoulutuksen | https://www.finlex.fi/fi/lainsaadanto/2014/932
+    { LANG_FI, "terveydenhoitajakoulutusta" }, // terveydenhoitajakoulutusta | https://www.finlex.fi/fi/lainsaadanto/2014/932
+    { LANG_FI, "korkeakoulututkintojen" }, // korkeakoulututkintojen | https://www.finlex.fi/fi/lainsaadanto/2014/932
+    { LANG_FI, "opettajankoulutusopintoihin" }, // opettajankoulutusopintoihin | https://www.finlex.fi/fi/lainsaadanto/2003/352
+    { LANG_FI, "opettajankoulutusopintojen" }, // opettajankoulutusopintojen | https://www.finlex.fi/fi/lainsaadanto/2003/352
+    { LANG_FI, "ammattikorkeakoulututkinnoista" }, // ammattikorkeakoulututkinnoista | https://www.finlex.fi/fi/lainsaadanto/saadoskokoelma/1995/255
+    { LANG_FI, "ammattikorkeakouluopintojen" }, // ammattikorkeakouluopintojen | https://www.finlex.fi/fi/lainsaadanto/saadoskokoelma/1995/255
+    { LANG_FI, "ammattikorkeakouluopinnoilla" }, // ammattikorkeakouluopinnoilla | https://www.finlex.fi/fi/lainsaadanto/saadoskokoelma/1995/255
+    { LANG_FI, "ammattikorkeakouluopintoja" }, // ammattikorkeakouluopintoja | https://www.finlex.fi/fi/lainsaadanto/saadoskokoelma/1995/255
 };
 #endif

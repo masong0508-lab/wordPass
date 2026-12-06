@@ -68,6 +68,60 @@ int main(void)
     assert(g.chainLen==56);boardChainWord(&g,spelled);
     assert(strlen(spelled)==112&&!boardSubmit(&g));
     init();place("");assert(!boardHasWords(&g));
+    // Validate every new curated compound through the actual locale lookup.
+    static const struct { int lang; const char *word; } added[]={
+        { LANG_SV, "arbetsloshetsforsakring" },
+        { LANG_SV, "arbetsloshetsforsakringens" },
+        { LANG_SV, "arbetsloshetsforsakringen" },
+        { LANG_SV, "inkomstbortfallsforsakring" },
+        { LANG_SV, "arbetsloshetsersattning" },
+        { LANG_SV, "socialforsakringsbalken" },
+        { LANG_SV, "arbetsloshetskassorna" },
+        { LANG_SV, "socialforsakringsskyddet" },
+        { LANG_SV, "rehabiliteringsersattning" },
+        { LANG_SV, "merkostnadsersattning" },
+        { LANG_SV, "aldreforsorjningsstod" },
+        { LANG_SV, "miljobedomningsforordning" },
+        { LANG_SV, "miljokonsekvensbeskrivningen" },
+        { LANG_SV, "miljokonsekvensbeskrivningens" },
+        { LANG_SV, "miljokonsekvensbeskrivning" },
+        { LANG_SV, "miljokonsekvensbeskrivningar" },
+        { LANG_FI, "tyottomyysvakuutusmaksu" },
+        { LANG_FI, "tyottomyysvakuutusmaksun" },
+        { LANG_FI, "tyottomyysvakuutusmaksujen" },
+        { LANG_FI, "verovahennyskelpoisuus" },
+        { LANG_FI, "sairausvakuutusmaksujen" },
+        { LANG_FI, "sairausvakuutusmaksun" },
+        { LANG_FI, "kunnallisverotuksessa" },
+        { LANG_FI, "ymparistovaikutuksista" },
+        { LANG_FI, "arviointimenettelyssa" },
+        { LANG_FI, "ammattikorkeakoulututkinto" },
+        { LANG_FI, "ammattikorkeakoulututkinnon" },
+        { LANG_FI, "ammattikorkeakoulututkintoon" },
+        { LANG_FI, "ammattikorkeakoulututkintoja" },
+        { LANG_FI, "ammattikorkeakoulututkinnot" },
+        { LANG_FI, "ammattikorkeakouluopetuksena" },
+        { LANG_FI, "erikoistumiskoulutusta" },
+        { LANG_FI, "taydennyskoulutuksena" },
+        { LANG_FI, "opettajankoulutukseen" },
+        { LANG_FI, "terveydenhoitajakoulutuksen" },
+        { LANG_FI, "terveydenhoitajakoulutusta" },
+        { LANG_FI, "korkeakoulututkintojen" },
+        { LANG_FI, "opettajankoulutusopintoihin" },
+        { LANG_FI, "opettajankoulutusopintojen" },
+        { LANG_FI, "ammattikorkeakoulututkinnoista" },
+        { LANG_FI, "ammattikorkeakouluopintojen" },
+        { LANG_FI, "ammattikorkeakouluopinnoilla" },
+        { LANG_FI, "ammattikorkeakouluopintoja" },
+    };
+    for(unsigned i=0;i<sizeof added/sizeof *added;i++){
+        int n=(int)strlen(added[i].word);
+        assert(n>MAX_WORD&&n<=LIVE_WORD_MAX);
+        assert(dictSetForLanguage(dict,sizeof dict,added[i].lang));
+        assert(dictLookup(added[i].word,n)==2);
+        assert(dictSetForLanguage(dict,sizeof dict,LANG_EN));
+        assert(!dictLookup(added[i].word,n));
+    }
     puts("LONG CLASSIC QA: 51-tile scoring, full live ledger, repeat, mode exclusions, Qu buffer and legacy record safety");
     return 0;
 }
