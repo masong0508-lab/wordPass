@@ -70,6 +70,13 @@ def main(rom,elf,out):
         solve();assert num('goals')==i+1
         if i<2:e.press('A',settle=20)
     e.shot(str(out/'grand-unlocked.png'))
+    prior=word('target')
+    e.press('A',settle=20)
+    assert num('goals')==3 and not raw('waiting',1)[0]
+    assert 3<=num('targetTiles')<=10,'fourth Compact round should be a shorter recovery goal'
+    assert word('target')!=prior,'recovery round repeated the preceding word'
+    solve();assert num('goals')==4
+    e.shot(str(out/'recovery-round.png'))
     e.press('R',settle=20);assert num('cells')==56
     e.press('R',settle=20);assert num('cells')==100
     probe_input();e.shot(str(out/'grand.png'));solve()
