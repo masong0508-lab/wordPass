@@ -93,6 +93,7 @@ bool chBegin(CyrHunt *h,unsigned size,uint32_t seed,const V4Dict *dict,const V4T
     }
     if(total!=WPL2_BAG_SIZE||!nhBegin(&h->game,size,seed))return false;
     h->dict=dict;h->tiles=tiles;h->targetMask=h->lastMask=0;
+    memset(h->sideMasks,0,sizeof h->sideMasks);
     return chNext(h);
 }
 bool chRedeal(CyrHunt *h){
@@ -100,5 +101,8 @@ bool chRedeal(CyrHunt *h){
 }
 int chSubmit(CyrHunt *h){
     if(!h||!h->dict||!h->tiles)return VS_REJECTED;
-    return nhSubmit(&h->game,lookup,h);
+    int result=nhSubmit(&h->game,lookup,h);
+    unsigned count=h->game.grid.sideCount;
+    if(result==VS_SCORED&&count&&count<=VS_SIDE_LIMIT)h->sideMasks[count-1]=h->lastMask;
+    return result;
 }

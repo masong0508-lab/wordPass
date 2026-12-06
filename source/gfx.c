@@ -3541,9 +3541,14 @@ static void drawCyrHuntTop(void)
             unsigned n=bytes/sizeof *key;
             int y=30+(int)i*17;
             if(!n||bytes%sizeof *key){drawTextCenter(128,y,"-",DIM_TEXT,1);continue;}
-            int x=128-(int)n*5;
-            for(unsigned j=0;j<n;j++)
-                drawGlyph(x+(int)j*10,y,fontGlyphCodepoint(key[j]),WHITE,1);
+            unsigned count=n;
+            uint32_t mask=cyrHunt.sideMasks[i];
+            for(unsigned j=0;j<n;j++)if(mask&(1u<<j))count++;
+            int x=128-(int)count*3;
+            for(unsigned j=0;j<n;j++){
+                if(mask&(1u<<j)){drawGlyph(x,y,fontGlyphCodepoint(0x02bc),GOLD_LT,1);x+=6;}
+                drawGlyph(x,y,fontGlyphCodepoint(key[j]),WHITE,1);x+=6;
+            }
         }
         drawTextCenter(128,175,"B / A / START",ACCENT,1);
         return;
@@ -3636,15 +3641,12 @@ static void drawVariantTop(void)
             char raw[VS_WORD_MAX],line[33];
             unsigned n=vsReadSide(v,i,raw,sizeof raw);
             if(!n){drawTextCenter(128,30+(int)i*17,"-",DIM_TEXT,1);continue;}
-            unsigned shown=n>32?32:n;
-            for(unsigned j=0;j<shown;j++){
-                if(n>32&&j>=14&&j<17)line[j]='.';
-                else{
-                    unsigned at=n>32&&j>=17?n-32+j:j;
-                    line[j]=(char)(raw[at]-'a'+'A');
-                }
+            for(unsigned offset=0;offset<n;offset+=32){
+                unsigned count=n-offset;if(count>32)count=32;
+                for(unsigned j=0;j<count;j++)line[j]=(char)(raw[offset+j]-'a'+'A');
+                line[count]=0;
+                drawTextCenter(128,30+(int)i*17+(int)(offset/32)*8,line,WHITE,1);
             }
-            line[shown]=0;drawTextCenter(128,30+(int)i*17,line,WHITE,1);
         }
         drawTextCenter(128,175,"B / A / START",ACCENT,1);
         return;

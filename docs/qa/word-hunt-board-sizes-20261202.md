@@ -353,9 +353,9 @@ verification remain pending for this revision.
 
 Tap the top of the Word Hunt side panel (LOG / СЛОВА), or hold DOWN and
 press SELECT, to review up to eight accepted side words. The upper screen
-shows all eight slots. Long Latin spellings use an abbreviated display;
-Unicode paths show the stored tile sequence (including the base Ukrainian
-letter sequence, not the apostrophe metadata). B, A, START, the panel or
+shows all eight slots. Latin spellings up to 64 letters wrap onto two lines;
+Unicode paths show the stored tile sequence, with Ukrainian apostrophe
+positions preserved in transient round metadata. B, A, START, the panel or
 the same chord closes the overlay without advancing the round. The board,
 selected chain, score, target, hint allowance and history are unchanged;
 only a pending stylus drag is cancelled. The log is transient and does

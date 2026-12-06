@@ -43,6 +43,13 @@ static void exercise(const V4Dict *d,const V4Tiles *t,bool uk){
         memcpy(h.game.target,keys,sizeof keys);h.game.grid.targetTiles=4;h.targetMask=2;
         for(unsigned i=0;i<4;i++){h.game.tiles[i]=keys[i];assert(vsAdd(&h.game.grid,i));}
         assert(chSubmit(&h)==VS_TARGET&&h.game.lastLen==4&&h.lastMask==2);
+        assert(nhBegin(&h.game,VS_SMALL,9));
+        h.game.grid.targetTiles=3;
+        for(unsigned i=0;i<4;i++){h.game.tiles[i]=keys[i];assert(vsAdd(&h.game.grid,i));}
+        assert(chSubmit(&h)==VS_SCORED&&h.game.grid.sideCount==1&&h.sideMasks[0]==2);
+        assert(vsResumeSide(&h.game.grid));
+        for(unsigned i=0;i<4;i++)assert(vsAdd(&h.game.grid,i));
+        assert(chSubmit(&h)==VS_REJECTED&&h.sideMasks[0]==2&&h.game.grid.sideCount==1);
     }
     printf("CYR HUNT %s: %u boards, exact WPD4 target, score, same-target redeal and orthography\n",uk?"UK":"RU",tested);
 }
