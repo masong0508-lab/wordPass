@@ -197,5 +197,27 @@ static const struct { int language; const char *word; } longWords[] = {
     { LANG_FI, "lentokonesuihkuturbiinimoottoriapumekaanikkoaliupseerioppilas" }, // lentokonesuihkuturbiinimoottoriapumekaanikkoaliupseerioppilas | https://edl.ecml.at/cy/Fun/Longest-words (technical compound challenge)
     { LANG_EN, "pseudopseudohypoparathyroidism" }, // pseudopseudohypoparathyroidism | https://edl.ecml.at/cy/Fun/Longest-words
     { LANG_ES, "contrarrevolucionario" }, // contrarrevolucionario | https://edl.ecml.at/cy/Fun/Longest-words
+    // Dictionary-listed headwords and explicitly listed inflections.
+    { LANG_DA, "menneskerettighedskonvention" }, // menneskerettighedskonvention | https://ordnet.dk/ddo/ordbog/i/konvention?entry_id=40003176
+    { LANG_DA, "menneskerettighedskonventionen" }, // menneskerettighedskonventionen | https://ordnet.dk/ddo/ordbog/i/konvention?entry_id=40003176
+    { LANG_DA, "menneskerettighedskonventioner" }, // menneskerettighedskonventioner | https://ordnet.dk/ddo/ordbog/i/konvention?entry_id=40003176
+    { LANG_DA, "menneskerettighedskonventionerne" }, // menneskerettighedskonventionerne | https://ordnet.dk/ddo/ordbog/i/konvention?entry_id=40003176
+    { LANG_DA, "menneskerettighedserklaering" }, // menneskerettighedserklæring | https://www.ordnet.dk/ddo/ordbog/st%C3%A5/menneskerettighed?def_id=21052314&entry_id=11033219
+    { LANG_DA, "menneskerettighedsforkaemper" }, // menneskerettighedsforkæmper | https://www.ordnet.dk/ddo/ordbog/st%C3%A5/menneskerettighed?def_id=21052314&entry_id=11033219
+    { LANG_DA, "menneskerettighedsorganisation" }, // menneskerettighedsorganisation | https://www.ordnet.dk/ddo/ordbog/st%C3%A5/menneskerettighed?def_id=21052314&entry_id=11033219
+    { LANG_PL, "elektroencefalograficzny" }, // elektroencefalograficzny | https://wsjp.pl/haslo/podglad/64846/elektroencefalograficzny
+    { LANG_PL, "elektroencefalograficzne" }, // elektroencefalograficzne | https://wsjp.pl/haslo/podglad/64846/elektroencefalograficzny
+    { LANG_PL, "elektroencefalograficzna" }, // elektroencefalograficzna | https://wsjp.pl/haslo/podglad/64846/elektroencefalograficzny
+    { LANG_PL, "elektroencefalograficznego" }, // elektroencefalograficznego | https://wsjp.pl/haslo/podglad/64846/elektroencefalograficzny
+    { LANG_PL, "elektroencefalograficznej" }, // elektroencefalograficznej | https://wsjp.pl/haslo/podglad/64846/elektroencefalograficzny
+    { LANG_PL, "elektroencefalograficznemu" }, // elektroencefalograficznemu | https://wsjp.pl/haslo/podglad/64846/elektroencefalograficzny
+    { LANG_PL, "elektroencefalograficznym" }, // elektroencefalograficznym | https://wsjp.pl/haslo/podglad/64846/elektroencefalograficzny
+    { LANG_PL, "elektroencefalograficzni" }, // elektroencefalograficzni | https://wsjp.pl/haslo/podglad/64846/elektroencefalograficzny
+    { LANG_PL, "elektroencefalograficznych" }, // elektroencefalograficznych | https://wsjp.pl/haslo/podglad/64846/elektroencefalograficzny
+    { LANG_PL, "elektroencefalograficznymi" }, // elektroencefalograficznymi | https://wsjp.pl/haslo/podglad/64846/elektroencefalograficzny
+    { LANG_SV, "arbetsmarknadsutbildning" }, // arbetsmarknadsutbildning | https://svenska.se/?activeTab=alla&q=studiebekant
+    { LANG_IT, "elettrocardiograficamente" }, // elettrocardiograficamente | https://www.treccani.it/enciclopedia/cadavere_%28Universo-del-Corpo%29/
+    { LANG_IT, "elettroencefalografico" }, // elettroencefalografico | https://www.treccani.it/vocabolario/elettroencefalografico/
+    { LANG_IT, "elettroencefalografici" }, // elettroencefalografici | https://www.treccani.it/vocabolario/elettroencefalografico/
 };
 #endif
