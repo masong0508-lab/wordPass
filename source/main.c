@@ -994,7 +994,7 @@ static bool variantPick(void)
 {
     char previous[VS_WORD_MAX+1],chosen[VS_WORD_MAX+1]={0},sample[MAX_WORD+1];
     strcpy(previous,variantShelf.target);
-    unsigned eligible=0,limit=vsGoalLimit(&variantShelf,false);
+    unsigned eligible=0,limit=vsRoundLimit(&variantShelf,false);
     unsigned minimum=21,bestTiles=0;
     // Three ordinary rounds followed by a shorter recovery round. On the
     // third round prioritize the longest eligible goal (reservoir ties).
@@ -1016,7 +1016,6 @@ static bool variantPick(void)
     // Recovery rounds use approximately half the ordinary target length,
     // without changing board size, scoring, or accepted word length.
     unsigned baseLimit=limit>MAX_WORD?MAX_WORD:limit;
-    if(phase==3u&&baseLimit>6)baseLimit=(baseLimit+1)/2;
     int wanted=(int)baseLimit-(int)((variantRandom()>>8)%3);
 #ifdef WP_LATIN_GROWTH
     // One in three eligible goals samples the active source-backed supplement

@@ -196,6 +196,8 @@ void vsFinishScore(VsGame *s,unsigned base,unsigned letters,bool matched){
         if(s->hintUses)s->streak=0;
         else if(s->streak<VS_STREAK_MAX)s->streak++;
         bonus=vsTargetBonus(s,letters);
+        // A complete shelf sweep rewards exploration before the target clear.
+        if(s->sideCount==VS_SIDE_LIMIT)bonus+=VS_SWEEP_BONUS;
         if(s->streak>1)bonus+=100u*(s->streak-1);
         if(s->goals<9999)s->goals++;
     }
@@ -212,6 +214,13 @@ unsigned vsGoalLimit(const VsGame *s,bool native){
     unsigned cap=native?nativeMax[size]:latinMax[size];
     unsigned n=native?nativeStart[size]+level*nativeStep[size]:latinStart[size]+level*latinStep[size];
     return n<cap?n:cap;
+}
+unsigned vsRoundLimit(const VsGame *s,bool native){
+    unsigned cap=vsGoalLimit(s,native);
+    if(s->goals%4u!=3u)return cap;
+    if(!native&&cap>20)cap=20;
+    if(cap>6||native)cap=(cap+1)/2;
+    return cap<3?3:cap;
 }
 static bool markerPath(const char *cfg,char out[128],bool temp){
     if(!cfg||!*cfg)return false;

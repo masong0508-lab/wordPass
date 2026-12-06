@@ -53,8 +53,8 @@ int main(void){
         for(unsigned clear=1;clear<=7;clear++){
             path(&g);path(&nh.grid);
             unsigned streak=clear<VS_STREAK_MAX?clear:VS_STREAK_MAX;
-            assert(vsSubmit(&g,known,NULL)==VS_TARGET&&g.streak==streak&&g.points==720+100*(streak-1));
-            assert(nhSubmit(&nh,lookup,NULL)==VS_TARGET&&nh.grid.streak==streak&&nh.grid.points==975+100*(streak-1));
+            assert(vsSubmit(&g,known,NULL)==VS_TARGET&&g.streak==streak&&g.points==720+100*(streak-1)+(clear==1?VS_SWEEP_BONUS:0));
+            assert(nhSubmit(&nh,lookup,NULL)==VS_TARGET&&nh.grid.streak==streak&&nh.grid.points==975+100*(streak-1)+(clear==1?VS_SWEEP_BONUS:0));
             assert(vsDeal(&g,g.target)&&!g.sideCount&&g.streak==streak);
             assert(nhDeal(&nh,nh.target,5,draw,NULL)&&!nh.grid.sideCount&&nh.grid.streak==streak);
         }
@@ -68,6 +68,10 @@ int main(void){
     assert(vsClaimSide(&g,a,sizeof a)&&vsClaimSide(&g,b,sizeof b));
     assert(!vsClaimSide(&g,a,sizeof a)&&g.sideBlocked==VS_SIDE_REPEAT);
     assert(!vsClaimSide(&g,a,sizeof a+1));
+    // Bonus is granted only on target completion, not on a side word or redeal.
+    g.sideCount=VS_SIDE_LIMIT;g.hintUses=3;g.streak=2;
+    vsFinishScore(&g,100,5,false);assert(g.points==100&&!g.matched);
+    vsFinishScore(&g,100,5,true);assert(g.points==100+150+VS_SWEEP_BONUS&&!g.streak);
     printf("WORD HUNT REWARD QA: %u seeded Latin/native runs, exact side-word limits, clean streaks and hint reset\n",cases);
     return 0;
 }

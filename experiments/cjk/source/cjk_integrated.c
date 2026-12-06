@@ -317,7 +317,7 @@ static bool huntPick(void){
     uint16_t chosen[NH_MAX],key[NH_MAX];
     unsigned best=0,previous=cjkHunt.grid.targetTiles;
     if(!nativePack.lex.words||!nativePack.lex.count){cjkLaunchStatus[1]=10;return false;}
-    unsigned limit=vsGoalLimit(&cjkHunt.grid,true);
+    unsigned limit=vsRoundLimit(&cjkHunt.grid,true);
     if(limit>3)limit-=(vsRandom(&cjkHunt.grid)>>8)%2;
     for(unsigned i=0;i<32&&best<limit;i++){
         const CjWord *w=&nativePack.lex.words[(vsRandom(&cjkHunt.grid)>>8)%nativePack.lex.count];

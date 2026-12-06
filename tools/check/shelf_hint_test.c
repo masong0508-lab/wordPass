@@ -65,6 +65,12 @@ int main(void){
         for(unsigned goals=0;goals<100;goals++){
             g.goals=goals;unsigned x=vsGoalLimit(&g,false),y=vsGoalLimit(&g,true);
             assert(x>=a&&y>=b&&x<=ends[size]&&y<=nativeEnds[size]);a=x;b=y;
+            unsigned rx=vsRoundLimit(&g,false),ry=vsRoundLimit(&g,true);
+            if(goals%4u==3u){
+                unsigned shortCap=x>20?20:x;
+                assert(rx==(shortCap>6?(shortCap+1)/2:shortCap));
+                assert(ry==((y+1)/2<3?3:(y+1)/2));
+            }else assert(rx==x&&ry==y);
         }
         assert(a==ends[size]&&b==nativeEnds[size]);
     }

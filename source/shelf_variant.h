@@ -3,7 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 enum { VS_SMALL,VS_STANDARD,VS_LARGE,VS_SIZE_COUNT };
-enum { VS_CELLS=100,VS_WORD_MAX=64,VS_SPELL_BUF=2*VS_CELLS+1,VS_UNLOCK_GOALS=3, VS_HINT_MAX=3, VS_SIDE_LIMIT=8, VS_STREAK_MAX=5 };
+enum { VS_CELLS=100,VS_WORD_MAX=64,VS_SPELL_BUF=2*VS_CELLS+1,VS_UNLOCK_GOALS=3, VS_HINT_MAX=3, VS_SIDE_LIMIT=8, VS_STREAK_MAX=5, VS_SWEEP_BONUS=400 };
 enum { VS_SIDE_OK,VS_SIDE_REPEAT,VS_SIDE_FULL };
 enum { VS_REJECTED,VS_SCORED,VS_TARGET };
 typedef struct {
@@ -61,6 +61,8 @@ unsigned vsTargetBonus(const VsGame *s,unsigned letters);
 bool vsClaimSide(VsGame *s,const void *word,unsigned bytes);
 void vsFinishScore(VsGame *s,unsigned base,unsigned letters,bool matched);
 unsigned vsGoalLimit(const VsGame *s,bool native);
+// Fourth round eases the target length, without restricting side words.
+unsigned vsRoundLimit(const VsGame *s,bool native);
 int vsOrder(const VsGame *s,unsigned cell);
 bool vsAdd(VsGame *s,unsigned cell);
 bool vsBack(VsGame *s);
