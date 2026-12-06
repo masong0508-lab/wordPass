@@ -401,7 +401,10 @@ static void drawHunt(bool upper){
     if(upper){
         box(4,4,248,184,BG,GOLD);
         centered(10,vsName(v->size),GOLD);
-        sniprintf(msg,sizeof msg,"%uX%u SIDE %u/%u STK %u",v->cols,v->rows,v->sideCount,VS_SIDE_LIMIT,v->streak);centered(23,msg,TEAL);
+        bool sweep=v->sideCount==VS_SIDE_LIMIT;
+        if(sweep)sniprintf(msg,sizeof msg,"SIDE %u/%u +%u STK %u",v->sideCount,VS_SIDE_LIMIT,VS_SWEEP_BONUS,v->streak);
+        else sniprintf(msg,sizeof msg,"%uX%u SIDE %u/%u STK %u",v->cols,v->rows,v->sideCount,VS_SIDE_LIMIT,v->streak);
+        centered(23,msg,sweep?GOLD:TEAL);
         huntRows(cjkHunt.target,v->targetTiles,37,WHITE);
         sniprintf(msg,sizeof msg,"SCORE %lu / GOALS %u",(unsigned long)v->score,v->goals);centered(75,msg,GOLD);
         if(v->waiting){

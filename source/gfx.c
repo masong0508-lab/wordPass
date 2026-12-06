@@ -3534,7 +3534,10 @@ static void drawCyrHuntTop(void)
     static const char *const titles[2][VS_SIZE_COUNT]={{"МАЛАЯ ПОЛКА","ОБЫЧНАЯ ПОЛКА","БОЛЬШАЯ ПОЛКА"},{"МАЛА ПОЛИЦЯ","ЗВИЧАЙНА ПОЛИЦЯ","ВЕЛИКА ПОЛИЦЯ"}};
     char info[48];fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);rectOutline(5,5,246,182,GOLD_DK);
     drawTextCenter(128,10,titles[uk][v->size],GOLD_LT,1);
-    siprintf(info,"%uX%u  %s %u/%u  %s %u",v->cols,v->rows,uk?"БОНУС":"БОНУС",v->sideCount,VS_SIDE_LIMIT,uk?"СЕРІЯ":"СЕРИЯ",v->streak);drawTextCenter(128,22,info,ACCENT,1);
+    bool sweep=v->sideCount==VS_SIDE_LIMIT;
+    if(sweep)sniprintf(info,sizeof info,"БОНУС %u/%u +%u  %s %u",v->sideCount,VS_SIDE_LIMIT,VS_SWEEP_BONUS,uk?"СЕРІЯ":"СЕРИЯ",v->streak);
+    else sniprintf(info,sizeof info,"%uX%u  БОНУС %u/%u  %s %u",v->cols,v->rows,v->sideCount,VS_SIDE_LIMIT,uk?"СЕРІЯ":"СЕРИЯ",v->streak);
+    drawTextCenter(128,22,info,sweep?GOLD_LT:ACCENT,1);
     drawTextCenter(128,34,uk?"ЦІЛЬ":"ЦЕЛЬ",DIM_TEXT,1);
     cyrHuntWord(h->target,v->targetTiles,cyrHunt.targetMask,44,WHITE);
     siprintf(info,"%s %lu  /  %u",uk?"БАЛИ":"ОЧКИ",(unsigned long)v->score,v->goals);
@@ -3610,8 +3613,10 @@ static void drawVariantTop(void)
     rectOutline(5,5,246,182,GOLD_DK);
     unsigned language=(unsigned)langCur();
     drawTextCenter(128,12,vhLabel(language,v->size),GOLD_LT,1);
-    siprintf(info,"%uX%u  %s %u/%u  %s %u",v->cols,v->rows,vhLabel(language,VH_SIDE),v->sideCount,VS_SIDE_LIMIT,vhLabel(language,VH_STREAK),v->streak);
-    drawTextCenter(128,24,info,ACCENT,1);
+    bool sweep=v->sideCount==VS_SIDE_LIMIT;
+    if(sweep)sniprintf(info,sizeof info,"%s %u/%u +%u  %s %u",vhLabel(language,VH_SIDE),v->sideCount,VS_SIDE_LIMIT,VS_SWEEP_BONUS,vhLabel(language,VH_STREAK),v->streak);
+    else sniprintf(info,sizeof info,"%uX%u  %s %u/%u  %s %u",v->cols,v->rows,vhLabel(language,VH_SIDE),v->sideCount,VS_SIDE_LIMIT,vhLabel(language,VH_STREAK),v->streak);
+    drawTextCenter(128,24,info,sweep?GOLD_LT:ACCENT,1);
     siprintf(info,"%s - %u %s",vhLabel(language,VH_TARGET),v->targetTiles,vhLabel(language,VH_TILES));
     drawTextCenter(128,41,info,DIM_TEXT,1);variantWordRows(v->target,53,WHITE);
     siprintf(info,"%s %lu  %s %u",vhLabel(language,VH_SCORE),(unsigned long)v->score,vhLabel(language,VH_GOALS),v->goals);
