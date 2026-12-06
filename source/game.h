@@ -436,7 +436,7 @@ bool poolsSet(const u8 *p, size_t bytes);                         // activate a 
 int  poolCount(int theme, int len);                           // words of that length in the theme
 void poolWord(int theme, int len, int idx, char *out);        // out holds len + 1 bytes
 bool dictSampleWord(int len,u32 seed,char out[MAX_WORD+1]); // exact base word, not generated spelling
-const char *dictLongEntry(unsigned index);       // NULL at end; other locales return empty string
+const char *dictLongEntry(unsigned index);       // Active locale, source order; NULL at end
 int  dictLookup(const char *word, int len);   // 0 none, 1 common, 2 rare
 #ifdef WP_LATIN_GROWTH
 // Optional file-backed expansion; base lookup and hint prefix index stay unchanged.

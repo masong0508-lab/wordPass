@@ -6,6 +6,8 @@ on:
       - '.github/workflows/complete-growth-rom.yml'
       - 'source/dict.c'
       - 'source/long_words.h'
+      - 'source/long_index.h'
+      - 'tools/lang/index_long_words.py'
       - 'source/gfx.c'
       - 'source/main.c'
       - 'source/game.h'

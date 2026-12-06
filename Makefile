@@ -228,6 +228,7 @@ variants:
 CHECK_SRC := tools/check/board_test.c tools/check/stubs.c source/board.c source/dict.c source/pools.c source/lang.c source/langload.c source/music.c source/songs.c source/guide.c source/font.c source/ui.c source/ui_strings.c
 LANG_SRC  := tools/check/lang_test.c tools/check/stubs.c source/dict.c source/pools.c
 check: check-lockdown-ramp
+	python3 tools/lang/index_long_words.py --check
 	python3 tools/lang/compact_latin.py --selftest
 	python3 tools/check/cjk_staging_test.py
 	mkdir -p $(BUILD)

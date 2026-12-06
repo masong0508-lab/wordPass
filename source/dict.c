@@ -23,13 +23,19 @@ typedef struct { const u8 *base[MAX_LEN + 1]; u32 count[MAX_LEN + 1]; const u8 *
 static Table dict, variants;
 static int longLanguage = -1;
 #include "long_words.h"
+#include "long_index.h"
+#define LONG_COUNT (sizeof longWords/sizeof *longWords)
+_Static_assert(sizeof longStable/sizeof *longStable==LONG_COUNT,"long-word index stale");
+_Static_assert(sizeof longSorted/sizeof *longSorted==LONG_COUNT,"long-word sort stale");
+_Static_assert(sizeof longOffsets/sizeof *longOffsets==LANG_COUNT+1,"long-word locale index stale");
 
-// Expose one candidate at a time to the bounded long-word dead-shelf
-// check, without allocating a second table or mixing language identities.
+// Iterate only the active language, retaining the original source order.
 const char *dictLongEntry(unsigned index)
 {
-    if(index>=sizeof longWords/sizeof *longWords)return NULL;
-    return longWords[index].language==longLanguage?longWords[index].word:"";
+    if(longLanguage<0||longLanguage>=LANG_COUNT)return NULL;
+    unsigned start=longOffsets[longLanguage],end=longOffsets[longLanguage+1];
+    if(index>=end-start)return NULL;
+    return longWords[longStable[start+index]].word;
 }
 
 
@@ -45,8 +51,13 @@ static int longLookup(const char *word, int len)
         normalized[i] = (char)ch;
     }
     normalized[len] = 0;
-    for (size_t i = 0; i < sizeof longWords / sizeof *longWords; i++)
-        if (longWords[i].language == longLanguage && !strcmp(normalized, longWords[i].word)) return 2;
+    unsigned lo=longOffsets[longLanguage],hi=longOffsets[longLanguage+1];
+    while(lo<hi){
+        unsigned mid=lo+(hi-lo)/2;
+        int cmp=strcmp(normalized,longWords[longSorted[mid]].word);
+        if(!cmp)return 2;
+        if(cmp<0)hi=mid;else lo=mid+1;
+    }
     return 0;
 }
 

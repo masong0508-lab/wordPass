@@ -411,6 +411,19 @@ int main(void)
                       !dictSetForLanguage(b, 2, examples[i].language) &&
                       !dictLookup(examples[i].word, length));
             }
+            // Every compiled entry must be reachable in source order and
+            // resolve to its original tier; changing locale must end enumeration.
+            for(int lang=0;lang<LANG_COUNT;lang++){
+                CHECK("long locale loads",dictSetForLanguage(b,n,lang));
+                unsigned count=0;
+                const char *entry;
+                while((entry=dictLongEntry(count))!=NULL){
+                    CHECK("indexed long lookup preserves rare tier",dictLookup(entry,(int)strlen(entry))==2);
+                    count++;
+                    if(count>65535u)break;
+                }
+                CHECK("locale index terminates safely",!dictLongEntry(count)&&!dictLongEntry(~0u));
+            }
             CHECK("English long recognition restored",
                   dictSet(dict_bin, IMAGE_TRUSTED) && dictLookup(nearFull, 51) == 2);
         }
