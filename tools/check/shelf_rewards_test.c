@@ -48,11 +48,22 @@ int main(void){
         assert(nhBegin(&nh,size,seed)&&nhDeal(&nh,target,5,draw,NULL));
         for(unsigned i=0;i<VS_SIDE_LIMIT;i++){
             latinSide(&g,i);assert(vsSubmit(&g,known,NULL)==VS_SCORED&&g.sideCount==i+1);
+            char logWord[VS_WORD_MAX];
+            assert(vsReadSide(&g,i,logWord,sizeof logWord)==4&&!memcmp(logWord,side[i],4));
+            assert(!vsReadSide(&g,i,logWord,3)&&!vsReadSide(&g,i+1,logWord,sizeof logWord));
+            VsGame logBefore;memcpy(&logBefore,&g,sizeof g);
+            vsToggleLog(&g);assert(g.logOpen);
+            vsToggleLog(&g);assert(!g.logOpen);
+            logBefore.epoch+=2;logBefore.dragActive=false;
+            assert(!memcmp(&logBefore,&g,sizeof g));
             resumeSide(&g);
             // Explicit redeals still work, and preserve the earned side-word history.
             assert(vsDeal(&g,g.target)&&g.sideCount==i+1);
             nativeSide(&nh,i);assert(nhSubmit(&nh,lookup,NULL)==VS_SCORED&&nh.grid.sideCount==i+1);
             uint16_t before[VS_CELLS];memcpy(before,nh.tiles,sizeof before);
+            uint16_t nativeLog[NH_MAX];
+            assert(vsReadSide(&nh.grid,i,nativeLog,sizeof nativeLog)==4);
+            assert(nativeLog[0]==0x4e00&&nativeLog[1]==0x4e10+i);
             resumeSide(&nh.grid);
             assert(!memcmp(before,nh.tiles,sizeof before));
             assert(nhDeal(&nh,nh.target,5,draw,NULL)&&nh.grid.sideCount==i+1);
@@ -84,6 +95,9 @@ int main(void){
     assert(vsClaimSide(&g,a,sizeof a)&&vsClaimSide(&g,b,sizeof b));
     assert(!vsClaimSide(&g,a,sizeof a)&&g.sideBlocked==VS_SIDE_REPEAT);
     assert(!vsClaimSide(&g,a,sizeof a+1));
+    unsigned char log[VS_WORD_MAX];
+    assert(vsReadSide(&g,1,log,sizeof log)==sizeof b&&!memcmp(log,b,sizeof b));
+    assert(!vsReadSide(&g,VS_SIDE_LIMIT,log,sizeof log)&&!vsReadSide(&g,0,NULL,sizeof log));
     // Bonus is granted only on target completion, not on a side word or redeal.
     g.sideCount=VS_SIDE_LIMIT;g.hintUses=3;g.streak=2;
     vsFinishScore(&g,100,5,false);assert(g.points==100&&!g.matched);

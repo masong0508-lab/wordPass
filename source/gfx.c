@@ -3519,7 +3519,7 @@ static void drawCyrHuntBoard(void)
     }
     char info[18];siprintf(info,"%u/%u",v->len,v->cells);
     drawTextCenter(panel+23,20,info,GOLD_LT,1);
-    drawTextCenter(panel+23,36,uk?"КЛІТКИ":"КЛЕТКИ",DIM_TEXT,1);
+    drawTextCenter(panel+23,36,uk?"СЛОВА":"СЛОВА",v->logOpen?GOLD_LT:ACCENT,1);
     variantButton(panel,48,uk?"РОЗМІР":"РАЗМЕР",ACCENT);
     variantHintButton(v,panel);
     variantButton(panel,94,v->waiting?(uk?"ДАЛІ":"ДАЛЕЕ"):"OK",ACCENT);
@@ -3533,6 +3533,21 @@ static void drawCyrHuntTop(void)
     const NhGame *h=&cyrHunt.game;const VsGame *v=&h->grid;bool uk=S.language==LANG_UK;
     static const char *const titles[2][VS_SIZE_COUNT]={{"МАЛАЯ ПОЛКА","ОБЫЧНАЯ ПОЛКА","БОЛЬШАЯ ПОЛКА"},{"МАЛА ПОЛИЦЯ","ЗВИЧАЙНА ПОЛИЦЯ","ВЕЛИКА ПОЛИЦЯ"}};
     char info[48];fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);rectOutline(5,5,246,182,GOLD_DK);
+    if(v->logOpen){
+        drawTextCenter(128,10,uk?"ЗНАЙДЕНІ СЛОВА":"НАЙДЕННЫЕ СЛОВА",GOLD_LT,1);
+        for(unsigned i=0;i<VS_SIDE_LIMIT;i++){
+            uint16_t key[NH_MAX];
+            unsigned bytes=vsReadSide(v,i,key,sizeof key);
+            unsigned n=bytes/sizeof *key;
+            int y=30+(int)i*17;
+            if(!n||bytes%sizeof *key){drawTextCenter(128,y,"-",DIM_TEXT,1);continue;}
+            int x=128-(int)n*5;
+            for(unsigned j=0;j<n;j++)
+                drawGlyph(x+(int)j*10,y,fontGlyphCodepoint(key[j]),WHITE,1);
+        }
+        drawTextCenter(128,175,"B / A / START",ACCENT,1);
+        return;
+    }
     drawTextCenter(128,10,titles[uk][v->size],GOLD_LT,1);
     bool sweep=v->sideCount==VS_SIDE_LIMIT;
     if(sweep)sniprintf(info,sizeof info,"БОНУС %u/%u +%u  %s %u",v->sideCount,VS_SIDE_LIMIT,VS_SWEEP_BONUS,uk?"СЕРІЯ":"СЕРИЯ",v->streak);
@@ -3584,7 +3599,7 @@ static void drawVariantBoard(void)
     }
     char info[18];siprintf(info,"%u/%u",v->len,v->cells);
     drawTextCenter(panel+23,20,info,GOLD_LT,1);
-    drawTextCenter(panel+23,36,vhLabel(language,VH_TILES),DIM_TEXT,1);
+    drawTextCenter(panel+23,36,"LOG",v->logOpen?GOLD_LT:ACCENT,1);
     variantButton(panel,48,vhLabel(language,VH_SIZE),ACCENT);
     variantHintButton(v,panel);
     variantButton(panel,94,vhLabel(language,v->waiting?VH_NEXT:VH_SUBMIT),ACCENT);
@@ -3614,6 +3629,26 @@ static void drawVariantTop(void)
     fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);
     rectOutline(5,5,246,182,GOLD_DK);
     unsigned language=(unsigned)langCur();
+    if(v->logOpen){
+        sniprintf(info,sizeof info,"%s %u/%u",vhLabel(language,VH_SIDE),v->sideCount,VS_SIDE_LIMIT);
+        drawTextCenter(128,12,info,GOLD_LT,1);
+        for(unsigned i=0;i<VS_SIDE_LIMIT;i++){
+            char raw[VS_WORD_MAX],line[33];
+            unsigned n=vsReadSide(v,i,raw,sizeof raw);
+            if(!n){drawTextCenter(128,30+(int)i*17,"-",DIM_TEXT,1);continue;}
+            unsigned shown=n>32?32:n;
+            for(unsigned j=0;j<shown;j++){
+                if(n>32&&j>=14&&j<17)line[j]='.';
+                else{
+                    unsigned at=n>32&&j>=17?n-32+j:j;
+                    line[j]=(char)(raw[at]-'a'+'A');
+                }
+            }
+            line[shown]=0;drawTextCenter(128,30+(int)i*17,line,WHITE,1);
+        }
+        drawTextCenter(128,175,"B / A / START",ACCENT,1);
+        return;
+    }
     drawTextCenter(128,12,vhLabel(language,v->size),GOLD_LT,1);
     bool sweep=v->sideCount==VS_SIDE_LIMIT;
     if(sweep)sniprintf(info,sizeof info,"%s %u/%u +%u  %s %u",vhLabel(language,VH_SIDE),v->sideCount,VS_SIDE_LIMIT,VS_SWEEP_BONUS,vhLabel(language,VH_STREAK),v->streak);

@@ -418,6 +418,20 @@ static void drawHunt(bool upper){
     char msg[32];
     if(upper){
         box(4,4,248,184,BG,GOLD);
+        if(v->logOpen){
+            sniprintf(msg,sizeof msg,"SIDE WORDS %u/%u",v->sideCount,VS_SIDE_LIMIT);
+            centered(10,msg,GOLD);
+            for(unsigned i=0;i<VS_SIDE_LIMIT;i++){
+                uint16_t key[NH_MAX];
+                unsigned bytes=vsReadSide(v,i,key,sizeof key),n=bytes/sizeof *key;
+                int y=30+(int)i*17;
+                if(!n||bytes%sizeof *key){centered(y,"-",TEAL);continue;}
+                int x=128-(int)n*6;
+                for(unsigned j=0;j<n;j++)huntGlyph(x+(int)j*12,y,key[j],10,WHITE);
+            }
+            centered(175,"B / A / START",TEAL);
+            return;
+        }
         centered(10,vsName(v->size),GOLD);
         bool sweep=v->sideCount==VS_SIDE_LIMIT;
         if(sweep)sniprintf(msg,sizeof msg,"SIDE %u/%u +%u STK %u",v->sideCount,VS_SIDE_LIMIT,VS_SWEEP_BONUS,v->streak);
@@ -459,7 +473,8 @@ static void drawHunt(bool upper){
         int side=v->size==VS_LARGE?12:16;
         huntGlyph(x+((int)l.w-side)/2,y+((int)l.h-side)/2,cjkHunt.tiles[cell],side,selected?GOLD:WHITE);
     }
-    sniprintf(msg,sizeof msg,"%u",v->len);ascii(panel+23-(int)strlen(msg)*4,20,msg,GOLD);
+    sniprintf(msg,sizeof msg,"%u",v->len);ascii(panel+23-(int)strlen(msg)*4,16,msg,GOLD);
+    ascii(panel+11,31,"LOG",v->logOpen?GOLD:TEAL);
     huntButton(panel,48,"SIZE");
     sniprintf(msg,sizeof msg,"? %u",VS_HINT_MAX-v->hintUses);
     box(panel,78,46,15,PANEL,(!v->waiting&&v->hintUses<VS_HINT_MAX)?TEAL:RGB(8,8,8));
@@ -470,9 +485,14 @@ static void drawHunt(bool upper){
 }
 static bool huntInput(u32 down,u32 held,const touchPosition *t){
     VsGame *v=&cjkHunt.grid;
-    if(down&KEY_START){if(vhPersistent())(void)vhFlush();return false;}
     int panel=vsPanelX(huntLeft);
     bool tap=(down&KEY_TOUCH)&&t->px>=panel&&t->px<panel+46;
+    if((tap&&t->py<44)||((down&KEY_SELECT)&&(held&KEY_DOWN))||
+       (v->logOpen&&(down&(KEY_B|KEY_START|KEY_A)))){
+        vsToggleLog(v);cjkEpoch++;return true;
+    }
+    if(v->logOpen)return true;
+    if(down&KEY_START){if(vhPersistent())(void)vhFlush();return false;}
     unsigned epoch=v->epoch;
     if((down&(KEY_L|KEY_R))||(tap&&t->py>=48&&t->py<77)){
         unsigned count=variantLargeAvailable?VS_SIZE_COUNT:VS_LARGE;

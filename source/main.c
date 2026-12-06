@@ -1280,6 +1280,13 @@ int main(void)
 #ifdef WP_NATIVE_HUNT
             case ST_CYR_HUNT: {
                 VsGame *v=&cyrHunt.game.grid;
+                int logPanel=vsPanelX(S.hand==HAND_LEFT);
+                bool logTap=(down&KEY_TOUCH)&&t.px>=logPanel&&t.px<logPanel+46&&t.py<44;
+                if(logTap||((down&KEY_SELECT)&&(held&KEY_DOWN))||
+                   (v->logOpen&&(down&(KEY_B|KEY_START|KEY_A)))){
+                    vsToggleLog(v);break;
+                }
+                if(v->logOpen)break;
                 if(down&KEY_START){
                     if(vhPersistent())(void)vhFlush();
                     cyrHunt.dict=NULL;cyrHunt.tiles=NULL;scriptPreviewClose();
@@ -1324,6 +1331,13 @@ int main(void)
             }
 #endif
             case ST_VARIANT: {
+                int logPanel=vsPanelX(S.hand==HAND_LEFT);
+                bool logTap=(down&KEY_TOUCH)&&t.px>=logPanel&&t.px<logPanel+46&&t.py<44;
+                if(logTap||((down&KEY_SELECT)&&(held&KEY_DOWN))||
+                   (variantShelf.logOpen&&(down&(KEY_B|KEY_START|KEY_A)))){
+                    vsToggleLog(&variantShelf);break;
+                }
+                if(variantShelf.logOpen)break;
                 if(down&KEY_START){if(vhPersistent())(void)vhFlush();G.state=ST_TITLE;gfxFadeIn();break;}
                 bool left=S.hand==HAND_LEFT;
                 int panel=vsPanelX(left);

@@ -28,6 +28,7 @@ typedef struct {
     bool hintShown;
     // Exact side-word history, scoped to the current target. Never persisted.
     uint8_t sideCount,sideBlocked,streak;
+    bool logOpen; // transient overlay; never persisted
     uint8_t sideLengths[VS_SIDE_LIMIT],sideWords[VS_SIDE_LIMIT][VS_WORD_MAX];
 } VsGame;
 typedef bool (*VsAccept)(const char *word,unsigned len,void *context);
@@ -49,6 +50,8 @@ bool vsBonusMask(const VsGame *s,uint8_t reserved[VS_CELLS]);
 bool vsBonusRoute(VsGame *s,uint8_t reserved[VS_CELLS],unsigned n,uint8_t route[VS_BONUS_MAX]);
 bool vsPlantBonus(VsGame *s,uint8_t reserved[VS_CELLS],const char *word);
 bool vsSideSeen(const VsGame *s,const void *word,unsigned bytes);
+void vsToggleLog(VsGame *s);
+unsigned vsReadSide(const VsGame *s,unsigned index,void *out,unsigned capacity);
 bool vsAdjacent(const VsGame *s,unsigned a,unsigned b);
 int vsHit(const VsGame *s,int x,int y);
 int vsBoardOffset(bool left);

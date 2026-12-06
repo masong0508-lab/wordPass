@@ -56,7 +56,7 @@ bool vsPlant(VsGame *s,unsigned n){
     uint8_t route[VS_CELLS];
     s->targetTiles=n;s->len=0;s->waiting=s->matched=s->rejected=false;
     s->dragActive=s->cursorActive=false;
-    s->hintUses=0;s->hintShown=false;s->sideBlocked=VS_SIDE_OK;
+    s->hintUses=0;s->hintShown=false;s->sideBlocked=VS_SIDE_OK;s->logOpen=false;
     unsigned flags=vsRandom(s)>>29;
     for(unsigned i=0;i<s->cells;i++){
         unsigned c,r;
@@ -145,6 +145,17 @@ bool vsSideSeen(const VsGame *s,const void *word,unsigned bytes){
     for(unsigned i=0;i<s->sideCount;i++)
         if(s->sideLengths[i]==bytes&&!memcmp(s->sideWords[i],word,bytes))return true;
     return false;
+}
+void vsToggleLog(VsGame *s){
+    if(!s)return;
+    s->logOpen=!s->logOpen;s->dragActive=false;s->epoch++;
+}
+unsigned vsReadSide(const VsGame *s,unsigned index,void *out,unsigned capacity){
+    if(!s||!out||index>=s->sideCount||index>=VS_SIDE_LIMIT)return 0;
+    unsigned n=s->sideLengths[index];
+    if(!n||n>VS_WORD_MAX||n>capacity)return 0;
+    memcpy(out,s->sideWords[index],n);
+    return n;
 }
 bool vsPlantBonus(VsGame *s,uint8_t reserved[VS_CELLS],const char *word){
     if(!s||!word||!strcmp(word,s->target))return false;

@@ -348,3 +348,17 @@ Host tests cover Latin and Unicode placement and score preservation; an
 independent JavaScript geometry model found a disjoint four-tile path in all
 768 tested seeded boards with a five-tile target. Compiled C and DS emulator
 verification remain pending for this revision.
+
+## Follow-up: per-round side-word log
+
+Tap the top of the Word Hunt side panel (LOG / СЛОВА), or hold DOWN and
+press SELECT, to review up to eight accepted side words. The upper screen
+shows all eight slots. Long Latin spellings use an abbreviated display;
+Unicode paths show the stored tile sequence (including the base Ukrainian
+letter sequence, not the apostrophe metadata). B, A, START, the panel or
+the same chord closes the overlay without advancing the round. The board,
+selected chain, score, target, hint allowance and history are unchanged;
+only a pending stylus drag is cancelled. The log is transient and does
+not change the existing career/save format. Host coverage checks exact
+side-word retrieval, bounds and overlay open/close state preservation.
+Native display and controller behavior still require emulator verification.
