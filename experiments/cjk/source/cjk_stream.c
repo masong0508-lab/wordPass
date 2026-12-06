@@ -1,5 +1,6 @@
 #include "cjk_stream.h"
 #include <string.h>
+#include <stdlib.h>
 
 enum { HEAD=20, ENTRY_MAX=2*CJ_STREAM_MAX+8, MAX_COUNT=250000, MAX_SIZE=32*1024*1024 };
 static unsigned r16(const unsigned char *p){return p[0]|((unsigned)p[1]<<8);}
@@ -39,7 +40,9 @@ bool cjStreamOpen(CjStream *s,const char *path,const CjPack *base,uint32_t stamp
     cjStreamClose(s);
     if(!base||!base->lex.words||!base->glyphs||locale>7)return false;
     FILE *f=s->file=fopen(path,"rb");if(!f)return false;
-    unsigned char raw[ENTRY_MAX],chunk[960];
+    unsigned char raw[ENTRY_MAX],fallback[960];
+    unsigned char *scratch=NULL,*chunk=fallback;
+    size_t capacity=sizeof fallback;
     if(fseek(f,0,SEEK_END))goto fail;
     long size=ftell(f);
     if(size<HEAD||size>MAX_SIZE||fseek(f,0,SEEK_SET)||!readAll(f,raw,HEAD))goto fail;
@@ -52,6 +55,10 @@ bool cjStreamOpen(CjStream *s,const char *path,const CjPack *base,uint32_t stamp
     unsigned fields=2*width,stride=fields+8;
     if(!width||r32(raw+8)!=stamp||!n||n>MAX_COUNT||!text||
        text>MAX_SIZE||HEAD+stride*n+text!=(uint32_t)size)goto fail;
+    // A multiple of both on-disk record widths (20/48). Keep the
+    // small stack buffer as a fallback when the DS heap is tight.
+    scratch=malloc(7680);
+    if(scratch){chunk=scratch;capacity=7680;}
     uint32_t h=2166136261u,at=0;
     uint16_t prev[CJ_STREAM_MAX]={0},validated[128]={0};
     unsigned step=(n+CJ_STREAM_FENCES-1)/CJ_STREAM_FENCES,nextFence=step;
@@ -65,7 +72,7 @@ bool cjStreamOpen(CjStream *s,const char *path,const CjPack *base,uint32_t stamp
     for(uint32_t i=0;i<n;i++){
         if(!batch){
             batch=(unsigned)(n-i);
-            if(batch>sizeof chunk/stride)batch=sizeof chunk/stride;
+            if(batch>capacity/stride)batch=(unsigned)(capacity/stride);
             unsigned bytes=batch*stride;
             if(!readAll(f,chunk,bytes))goto fail;
             h=hash(h,chunk,bytes);offset=0;
@@ -112,11 +119,11 @@ bool cjStreamOpen(CjStream *s,const char *path,const CjPack *base,uint32_t stamp
         at+=bytes;
     }
     if(at!=text)goto fail;
-    while(at){size_t bytes=at<sizeof chunk?at:sizeof chunk;if(!readAll(f,chunk,bytes))goto fail;h=hash(h,chunk,bytes);at-=bytes;}
+    while(at){size_t bytes=at<capacity?at:capacity;if(!readAll(f,chunk,bytes))goto fail;h=hash(h,chunk,bytes);at-=bytes;}
     if(h!=expected||fgetc(f)!=EOF||ferror(f))goto fail;
-    s->base=base;s->count=n;s->width=width;s->textStart=HEAD+stride*n;s->textBytes=text;s->textIndex=n;return true;
+    s->base=base;s->count=n;s->width=width;s->textStart=HEAD+stride*n;s->textBytes=text;s->textIndex=n;free(scratch);return true;
 fail:
-    cjStreamClose(s);return false;
+    free(scratch);cjStreamClose(s);return false;
 }
 bool cjStreamOpenMatching(CjStream *s,const char *path,const CjPack *base,const char *basePath,unsigned locale){
     cjStreamClose(s);
