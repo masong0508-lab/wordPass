@@ -43,6 +43,12 @@ bool vsPlant(VsGame *s,unsigned n);
 bool vsBegin(VsGame *s,unsigned size,uint32_t seed,const VsRules *rules);
 unsigned vsFit(const VsGame *s,const char *word);
 bool vsDeal(VsGame *s,const char *target);
+// Temporary reservation mask belongs to one deal. The target is always protected.
+enum { VS_BONUS_MAX=5 };
+bool vsBonusMask(const VsGame *s,uint8_t reserved[VS_CELLS]);
+bool vsBonusRoute(VsGame *s,uint8_t reserved[VS_CELLS],unsigned n,uint8_t route[VS_BONUS_MAX]);
+bool vsPlantBonus(VsGame *s,uint8_t reserved[VS_CELLS],const char *word);
+bool vsSideSeen(const VsGame *s,const void *word,unsigned bytes);
 bool vsAdjacent(const VsGame *s,unsigned a,unsigned b);
 int vsHit(const VsGame *s,int x,int y);
 int vsBoardOffset(bool left);

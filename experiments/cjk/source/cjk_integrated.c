@@ -313,6 +313,24 @@ static uint16_t huntDrawTile(uint32_t seed,void *context){
     if(!tile){cjkLaunchStatus[1]=12;cjkLaunchStatus[4]=id;}
     return tile;
 }
+static bool huntDeal(const uint16_t *key,unsigned n){
+    if(!nhDeal(&cjkHunt,key,n,huntDrawTile,NULL))return false;
+    uint8_t reserved[VS_CELLS];
+    if(!vsBonusMask(&cjkHunt.grid,reserved))return true;
+    unsigned ids[4],planted=0,goal=2u+cjkHunt.grid.size;
+    for(unsigned i=0;i<24&&planted<goal;i++){
+        unsigned id=(vsRandom(&cjkHunt.grid)>>8)%nativePack.lex.count;
+        const CjWord *w=&nativePack.lex.words[id];
+        if(w->len<2||w->len>VS_BONUS_MAX)continue;
+        bool duplicate=false;
+        for(unsigned j=0;j<planted;j++){
+            const CjWord *prior=&nativePack.lex.words[ids[j]];
+            if(prior->len==w->len&&!memcmp(prior->text,w->text,w->len*sizeof *w->text))duplicate=true;
+        }
+        if(!duplicate&&nhPlantBonus(&cjkHunt,reserved,w->text,w->len))ids[planted++]=id;
+    }
+    return true;
+}
 static bool huntPick(void){
     uint16_t chosen[NH_MAX],key[NH_MAX];
     unsigned best=0,previous=cjkHunt.grid.targetTiles;
@@ -364,7 +382,7 @@ static bool huntPick(void){
         if(best<2||best>CJ_MAX){cjkLaunchStatus[1]=11;cjkLaunchStatus[4]=0;cjkLaunchStatus[2]=best;return false;}
         memcpy(chosen,w->text,best*sizeof *chosen);
     }
-    return nhDeal(&cjkHunt,chosen,best,huntDrawTile,NULL);
+    return huntDeal(chosen,best);
 }
 static void huntGlyph(int x,int y,uint16_t cp,int side,u16 color){
     if(side==16){glyph(lang,x,y,cp,color);return;}
@@ -465,7 +483,7 @@ static bool huntInput(u32 down,u32 held,const touchPosition *t){
         (void)vsHint(v);
     }else if(down&KEY_X){
         vsInputCancel(v);
-        if(!v->waiting)(void)nhDeal(&cjkHunt,cjkHunt.target,v->targetTiles,huntDrawTile,NULL);
+        if(!v->waiting)(void)huntDeal(cjkHunt.target,v->targetTiles);
     }else{
         if(down&KEY_B){vsInputCancel(v);(void)vsBack(v);}
         else if((down&KEY_Y)||(tap&&t->py>=131&&t->py<160)){vsInputCancel(v);vsClear(v);}

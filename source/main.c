@@ -990,6 +990,23 @@ static uint32_t variantRandom(void)
     variantShelf.rng=variantShelf.rng*1664525u+1013904223u;
     return variantShelf.rng;
 }
+static bool variantDeal(const char *target)
+{
+    if(!vsDeal(&variantShelf,target))return false;
+    uint8_t reserved[VS_CELLS];char words[4][6],sample[MAX_WORD+1];
+    if(!vsBonusMask(&variantShelf,reserved))return true;
+    unsigned planted=0,goal=2u+variantShelf.size;
+    for(unsigned i=0;i<24&&planted<goal;i++){
+        int len=3+(int)((variantRandom()>>8)%3);
+        if(!dictSampleWord(len,variantRandom()>>8,sample)||
+           !variantAccept(sample,(unsigned)len,NULL))continue;
+        bool duplicate=false;
+        for(unsigned j=0;j<planted;j++)if(!strcmp(words[j],sample))duplicate=true;
+        if(!duplicate&&vsPlantBonus(&variantShelf,reserved,sample))
+            memcpy(words[planted++],sample,(size_t)len+1);
+    }
+    return true;
+}
 static bool variantPick(void)
 {
     char previous[VS_WORD_MAX+1],chosen[VS_WORD_MAX+1]={0},sample[MAX_WORD+1];
@@ -1011,7 +1028,7 @@ static bool variantPick(void)
             }
             if((variantRandom()>>8)%++eligible==0)strcpy(chosen,word);
         }
-        if(chosen[0])return vsDeal(&variantShelf,chosen);
+        if(chosen[0])return variantDeal(chosen);
     }
     // Recovery rounds use approximately half the ordinary target length,
     // without changing board size, scoring, or accepted word length.
@@ -1025,7 +1042,7 @@ static bool variantPick(void)
             for(unsigned tries=0;tries<3;tries++){
                 if(dictExtraSampleWord(len,variantRandom()>>8,sample)&&strcmp(sample,previous)&&
                    vsFit(&variantShelf,sample)&&variantAccept(sample,(unsigned)len,NULL))
-                    return vsDeal(&variantShelf,sample);
+                    return variantDeal(sample);
             }
         }
     }
@@ -1034,7 +1051,7 @@ static bool variantPick(void)
         for(int tries=0;tries<16;tries++){
             if(dictSampleWord(len,variantRandom()>>8,sample)&&strcmp(sample,previous)&&
                vsFit(&variantShelf,sample)&&variantAccept(sample,(unsigned)len,NULL))
-                return vsDeal(&variantShelf,sample);
+                return variantDeal(sample);
         }
     }
     // A validated theme/password is the deterministic fallback.
@@ -1047,10 +1064,10 @@ static bool variantPick(void)
                 poolWord(theme,len,(int)((start+k)%(unsigned)count),sample);
                 unsigned tiles=vsFit(&variantShelf,sample);
                 if(tiles&&tiles<=limit&&strcmp(sample,previous)&&variantAccept(sample,(unsigned)len,NULL))
-                    return vsDeal(&variantShelf,sample);
+                    return variantDeal(sample);
             }
         }
-    return previous[0]&&vsDeal(&variantShelf,previous);
+    return previous[0]&&variantDeal(previous);
 }
 static bool variantEnter(unsigned size,uint32_t seed)
 {
@@ -1095,7 +1112,7 @@ static void variantTraceInput(VsGame *v,u32 down,u32 held,const touchPosition *t
 static void variantAction(void)
 {
     if(variantShelf.waiting){
-        if(variantShelf.matched){if(!variantPick())vsDeal(&variantShelf,variantShelf.target);}
+        if(variantShelf.matched){if(!variantPick())variantDeal(variantShelf.target);}
         else (void)vsResumeSide(&variantShelf);
         return;
     }
@@ -1312,7 +1329,7 @@ int main(void)
                 }
                 VsGame *v=&variantShelf;
                 if(panelTap&&t.py>=78&&t.py<93){(void)vsHint(v);break;}
-                if(down&KEY_X){vsInputCancel(v);if(!v->waiting)(void)vsDeal(v,v->target);break;}
+                if(down&KEY_X){vsInputCancel(v);if(!v->waiting)(void)variantDeal(v->target);break;}
                 if(down&KEY_B){vsInputCancel(v);(void)vsBack(v);}
                 else if((down&KEY_Y)||(panelTap&&t.py>=131&&t.py<160)){vsInputCancel(v);vsClear(v);}
                 else if((down&KEY_A)||(panelTap&&t.py>=94&&t.py<123)){

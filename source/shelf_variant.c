@@ -101,6 +101,60 @@ bool vsDeal(VsGame *s,const char *target){
     for(unsigned i=0;i<n;i++)s->tile[s->solution[i]]=keys[i];
     return true;
 }
+bool vsBonusMask(const VsGame *s,uint8_t reserved[VS_CELLS]){
+    if(!s||!reserved||s->size>=VS_SIZE_COUNT||s->cols!=columns[s->size]||
+       s->rows!=rows[s->size]||s->cells!=vsCapacity(s->size)||!s->targetTiles||
+       s->targetTiles>s->cells)return false;
+    memset(reserved,0,VS_CELLS);
+    for(unsigned i=0;i<s->targetTiles;i++){
+        unsigned cell=s->solution[i];
+        if(cell>=s->cells||reserved[cell]||(i&&!vsAdjacent(s,s->solution[i-1],cell)))return false;
+        reserved[cell]=1;
+    }
+    return true;
+}
+bool vsBonusRoute(VsGame *s,uint8_t reserved[VS_CELLS],unsigned n,uint8_t route[VS_BONUS_MAX]){
+    if(!s||!reserved||!route||n<2||n>VS_BONUS_MAX||s->size>=VS_SIZE_COUNT||
+       s->cols!=columns[s->size]||s->rows!=rows[s->size]||s->cells!=vsCapacity(s->size))return false;
+    // At most four straight paths from each cell; no recursion, heap or unbounded search.
+    unsigned start=(vsRandom(s)>>8)%s->cells,dir=(vsRandom(s)>>8)&3u;
+    static const int dc[]={0,1,0,-1},dr[]={1,0,-1,0};
+    for(unsigned k=0;k<s->cells;k++){
+        unsigned cell=(start+k)%s->cells;
+        if(reserved[cell])continue;
+        for(unsigned d=0;d<4;d++){
+            unsigned heading=(dir+d)&3u;
+            int col=(int)(cell/s->rows),row=(int)(cell%s->rows);
+            unsigned i=0;
+            for(;i<n;i++,col+=dc[heading],row+=dr[heading]){
+                if(col<0||row<0||col>=(int)s->cols||row>=(int)s->rows)break;
+                unsigned next=(unsigned)col*s->rows+(unsigned)row;
+                if(reserved[next])break;
+                route[i]=(uint8_t)next;
+            }
+            if(i==n){
+                for(i=0;i<n;i++)reserved[route[i]]=1;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+bool vsSideSeen(const VsGame *s,const void *word,unsigned bytes){
+    if(!s||!word||!bytes||bytes>VS_WORD_MAX||s->sideCount>VS_SIDE_LIMIT)return true;
+    for(unsigned i=0;i<s->sideCount;i++)
+        if(s->sideLengths[i]==bytes&&!memcmp(s->sideWords[i],word,bytes))return true;
+    return false;
+}
+bool vsPlantBonus(VsGame *s,uint8_t reserved[VS_CELLS],const char *word){
+    if(!s||!word||!strcmp(word,s->target))return false;
+    uint8_t keys[VS_CELLS],route[VS_BONUS_MAX];
+    unsigned n=tokenize(s,word,keys);
+    if(n<3||n>VS_BONUS_MAX||vsSideSeen(s,word,(unsigned)strlen(word))||
+       !vsBonusRoute(s,reserved,n,route))return false;
+    for(unsigned i=0;i<n;i++)s->tile[route[i]]=keys[i];
+    return true;
+}
 int vsHit(const VsGame *s,int x,int y){
     VsLayout l=vsLayout(s->size);int dx=x-(int)l.x;
     if(dx<0)return -1;

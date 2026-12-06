@@ -34,6 +34,28 @@ static bool sample(CyrHunt *h,int len,uint32_t id,uint16_t out[NH_MAX],uint32_t 
     }
     return true;
 }
+static bool deal(CyrHunt *h,const uint16_t *key,unsigned n){
+    if(!nhDeal(&h->game,key,n,drawTile,h))return false;
+    uint8_t reserved[VS_CELLS];
+    if(!vsBonusMask(&h->game.grid,reserved))return true;
+    uint16_t words[4][VS_BONUS_MAX],candidate[NH_MAX];
+    unsigned lengths[4],planted=0,goal=2u+h->game.grid.size;
+    uint32_t mask;
+    for(unsigned i=0;i<24&&planted<goal;i++){
+        int len=3+(int)((vsRandom(&h->game.grid)>>8)%3);
+        unsigned count=h->dict->count[len];if(!count)continue;
+        unsigned id=(vsRandom(&h->game.grid)>>8)%count;
+        if(!sample(h,len,id,candidate,&mask))continue;
+        bool duplicate=false;
+        for(unsigned j=0;j<planted;j++)
+            if(lengths[j]==(unsigned)len&&!memcmp(words[j],candidate,(size_t)len*sizeof *candidate))duplicate=true;
+        if(!duplicate&&nhPlantBonus(&h->game,reserved,candidate,(unsigned)len)){
+            lengths[planted]=(unsigned)len;
+            memcpy(words[planted++],candidate,(size_t)len*sizeof *candidate);
+        }
+    }
+    return true;
+}
 bool chNext(CyrHunt *h){
     if(!h||!h->dict||!h->tiles)return false;
     unsigned previous=h->game.grid.targetTiles;
@@ -52,7 +74,7 @@ bool chNext(CyrHunt *h){
                 uint32_t id=(start+k)%count;
                 if(!sample(h,len,id,key,&mask))continue;
                 if(!pass&&previous==(unsigned)len&&!memcmp(key,h->game.target,(size_t)len*sizeof *key))continue;
-                if(!nhDeal(&h->game,key,(unsigned)len,drawTile,h))return false;
+                if(!deal(h,key,(unsigned)len))return false;
                 h->targetMask=mask;return true;
             }
         }
@@ -74,7 +96,7 @@ bool chBegin(CyrHunt *h,unsigned size,uint32_t seed,const V4Dict *dict,const V4T
     return chNext(h);
 }
 bool chRedeal(CyrHunt *h){
-    return h&&h->dict&&nhDeal(&h->game,h->game.target,h->game.grid.targetTiles,drawTile,h);
+    return h&&h->dict&&deal(h,h->game.target,h->game.grid.targetTiles);
 }
 int chSubmit(CyrHunt *h){
     if(!h||!h->dict||!h->tiles)return VS_REJECTED;

@@ -56,6 +56,23 @@ int main(void){
         assert(vsDeal(&g,g.target)&&g.score==score&&g.goals==1&&!g.waiting);
         tested++;
     }
+    // Hidden bonus placement must preserve every planted target cell.
+    unsigned bonusCases=0;
+    for(unsigned size=0;size<VS_SIZE_COUNT;size++)for(unsigned seed=0;seed<256;seed++){
+        assert(vsBegin(&g,size,seed,&r)&&vsDeal(&g,"quartz"));
+        uint8_t reserved[VS_CELLS],before[VS_CELLS];
+        assert(vsBonusMask(&g,reserved));memcpy(before,g.tile,sizeof before);
+        assert(vsPlantBonus(&g,reserved,"book"));
+        unsigned marked=0;
+        for(unsigned i=0;i<g.cells;i++)marked+=reserved[i]!=0;
+        assert(marked==g.targetTiles+4);
+        for(unsigned i=0;i<g.targetTiles;i++)assert(g.tile[g.solution[i]]==before[g.solution[i]]);
+        assert(!vsPlantBonus(&g,reserved,"quartz"));
+        assert(vsClaimSide(&g,"book",4)&&!vsPlantBonus(&g,reserved,"book"));
+        complete(&g);assert(vsSubmit(&g,known,NULL)==VS_TARGET);
+        bonusCases++;
+    }
+    printf("BONUS BOARD QA: %u target-preserving seeded boards\n",bonusCases);
     assert(vsBegin(&g,VS_SMALL,10,&r)&&!vsDeal(&g,longWord));
     assert(!vsFit(&g,"qatar")&&vsFit(&g,"quartz")==5);
     assert(vsDeal(&g,"quartz"));

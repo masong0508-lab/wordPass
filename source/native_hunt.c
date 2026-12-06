@@ -24,6 +24,16 @@ bool nhDeal(NhGame *g,const uint16_t *target,unsigned len,NhDraw draw,void *cont
     for(unsigned i=0;i<len;i++)g->tiles[g->grid.solution[i]]=keys[i];
     return true;
 }
+bool nhPlantBonus(NhGame *g,uint8_t reserved[VS_CELLS],const uint16_t *word,unsigned n){
+    if(!g||!word||n<2||n>VS_BONUS_MAX||
+       (n==g->grid.targetTiles&&!memcmp(word,g->target,n*sizeof *word))||
+       vsSideSeen(&g->grid,word,n*sizeof *word))return false;
+    for(unsigned i=0;i<n;i++)if(!word[i])return false;
+    uint8_t route[VS_BONUS_MAX];
+    if(!vsBonusRoute(&g->grid,reserved,n,route))return false;
+    for(unsigned i=0;i<n;i++)g->tiles[route[i]]=word[i];
+    return true;
+}
 unsigned nhSpell(const NhGame *g,uint16_t out[VS_CELLS]){
     if(!g||!out||g->grid.len>g->grid.cells||g->grid.cells>VS_CELLS)return 0;
     bool used[VS_CELLS]={false};
