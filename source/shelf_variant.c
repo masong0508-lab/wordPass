@@ -43,11 +43,27 @@ static unsigned tokenize(const VsGame *s,const char *word,uint8_t *tiles){
 }
 unsigned vsFit(const VsGame *s,const char *word){return tokenize(s,word,NULL);}
 bool vsAdjacent(const VsGame *s,unsigned a,unsigned b){
-    if(a>=s->cells||b>=s->cells||a==b)return false;
-    int ac=(int)(a/s->rows),ar=(int)(a%s->rows),bc=(int)(b/s->rows),br=(int)(b%s->rows);
-    int dc=bc-ac,dr=br-ar;
-    if(!dc)return dr==1||dr==-1;
-    return (dc==1||dc==-1)&&(dr==0||dr==((ac&1)?1:-1));
+    if(!s||a>=s->cells||b>=s->cells||a==b)return false;
+    if(!s->rows||s->rows>VS_CELLS||s->cells>VS_CELLS)return false;
+    // The column-major hex grid can only connect cells one row apart
+    // or in the immediately adjacent column. Eliminate distant pairs
+    // before decoding coordinates. Use constant divisors on real fields,
+    // so ARM9 does not need general division on this frequent path.
+    int delta=(int)b-(int)a;
+    int stride=(int)s->rows;
+    if(delta>stride+1||delta<-(stride+1))return false;
+    unsigned ac,ar;
+    switch(s->rows){
+        case 5: ac=a/5u;ar=a%5u;break;
+        case 8: ac=a>>3;ar=a&7u;break;
+        case 10: ac=a/10u;ar=a%10u;break;
+        default: ac=a/s->rows;ar=a%s->rows;break;
+    }
+    if(delta==1&&ar+1<s->rows)return true;
+    if(delta==-1&&ar>0)return true;
+    if(delta==stride||delta==-stride)return true;
+    if(ac&1u)return ar+1<s->rows&&(delta==stride+1||delta==-stride+1);
+    return ar>0&&(delta==stride-1||delta==-stride-1);
 }
 static void reverse(uint8_t *p,unsigned lo,unsigned hi){while(lo<hi){uint8_t t=p[lo];p[lo++]=p[hi];p[hi--]=t;}}
 bool vsPlant(VsGame *s,unsigned n){

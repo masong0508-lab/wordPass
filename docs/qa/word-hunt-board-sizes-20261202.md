@@ -362,3 +362,20 @@ only a pending stylus drag is cancelled. The log is transient and does
 not change the existing career/save format. Host coverage checks exact
 side-word retrieval, bounds and overlay open/close state preservation.
 Native display and controller behavior still require emulator verification.
+
+## Follow-up: indexed long-word lookup and board adjacency
+
+The 252-entry curated long-word list and source comments remain intact.
+Generated locale ranges and two compact ordinal arrays cost 528 bytes of
+read-only table data; the active locale is searched by binary search and
+enumerated in its original source order. This reduces a worst-case full
+252-entry scan to at most eight spelling comparisons in the largest locale.
+The index is checked in make check; after editing long_words.h run
+python3 tools/lang/index_long_words.py. Independent model tests compared
+11,088 lookup cases with the previous scan.
+The shared Word Hunt hex adjacency test now rejects distant pairs before
+coordinate decoding and uses constant divisors for the 5/8/10-row fields.
+An independent model checked 147456 pairs across 2-10 rows and columns;
+the host regression covers every pair on the three real fields. Seeded
+adjacency and path rules remain identical. No hardware timing or full
+post-change build is claimed until CI/emulator verification finishes.

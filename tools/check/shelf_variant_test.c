@@ -29,7 +29,19 @@ static void complete(VsGame *g){
 int main(void){
     VsGame g={0};VsRules r=rules();
     const unsigned capacities[]={25,56,100};
-    unsigned tested=0;
+    unsigned tested=0,adjacencyCases=0;
+    for(unsigned size=0;size<VS_SIZE_COUNT;size++){
+        assert(vsGridBegin(&g,size,0));
+        for(unsigned from=0;from<g.cells;from++)for(unsigned to=0;to<g.cells;to++){
+            int ac=(int)(from/g.rows),ar=(int)(from%g.rows);
+            int bc=(int)(to/g.rows),br=(int)(to%g.rows),dc=bc-ac,dr=br-ar;
+            bool expected=from!=to&&(!dc?(dr==1||dr==-1):
+                (dc==1||dc==-1)&&(dr==0||dr==((ac&1)?1:-1)));
+            assert(vsAdjacent(&g,from,to)==expected);adjacencyCases++;
+        }
+        assert(!vsAdjacent(&g,g.cells,0)&&!vsAdjacent(&g,0,g.cells));
+    }
+    printf("ADJACENCY QA: %u exhaustive cell pairs\\n",adjacencyCases);
     for(unsigned size=0;size<VS_SIZE_COUNT;size++)for(unsigned seed=0;seed<256;seed++){
         const char *word=size==VS_SMALL?compact:longWord;
         assert(vsBegin(&g,size,seed,&r)&&g.cells==capacities[size]);
