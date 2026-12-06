@@ -225,10 +225,19 @@ static bool prepareAssets(CjPack *pack, const Header *header, unsigned char *ass
             for (; j < 15; j++) if (label[j]) return false;
         }
     }
+    // Repeated characters share validation within this immutable pack.
+    // Direct-mapped cache stores the exact code, never just a hash match.
+    // Collisions fall back to the full visible-glyph check.
+    uint16_t checked[128] = {0};
     for (unsigned i = 0; i < header->count; i++) {
         const CjWord *word = &pack->lex.words[i];
-        for (unsigned j = 0; j < word->len; j++)
-            if (!hasGlyph(pack, word->text[j], true)) return false;
+        for (unsigned j = 0; j < word->len; j++) {
+            unsigned cp = word->text[j], slot = cp & 127u;
+            if (!cp) return false;
+            if (checked[slot] == cp) continue;
+            if (!hasGlyph(pack, cp, true)) return false;
+            checked[slot] = (uint16_t)cp;
+        }
     }
     return true;
 }
