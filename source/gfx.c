@@ -1793,6 +1793,7 @@ static void drawTopTitle(void)
     drawText(16, 175, WP_BUILD_LABEL, DIM_TEXT, 1);
     drawText(192, 175, WP_BUILD_FLAVOR, DIM_TEXT, 1);
     if (G.msg[0]) drawTextCenter(128, 158, G.msg, GOLD_LT, 1);   // e.g. SET THE DS CLOCK FOR DAILY
+    else if (!S.tutorDone) drawTextCenter(128,158,menuLabel(UI_T_NEWHERE),ACCENT,1);
 #ifdef WP_NATIVE_HUNT
     else if(scriptMenu()&&(S.tutorDone||S.shelvesCleared||scriptCareer[S.language-LANG_COUNT].cleared))
         drawTextCenter(128,158,S.language==LANG_UK?"L+R+SEL: ПОШУК СЛІВ":"L+R+SEL: ПОИСК СЛОВ",ACCENT,1);
@@ -1802,7 +1803,7 @@ static void drawTopTitle(void)
         char hunt[48];siprintf(hunt,"L+R+SEL: %s",vhLabel((unsigned)langCur(),VH_HUNT));
         drawTextCenter(128,158,hunt,ACCENT,1);
     }
-    else if (!S.tutorDone) drawTextCenter(128,158,menuLabel(UI_T_NEWHERE),ACCENT,1);   // until the first guided shelf is done
+
 }
 
 // accent dot grid over the whole top screen, restricted to the slice being drawn
