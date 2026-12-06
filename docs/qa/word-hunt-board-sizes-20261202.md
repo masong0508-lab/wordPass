@@ -332,3 +332,19 @@ protection against resuming a cleared target. New CI results are required.
 The combined ROM workflow also serializes builds by ref, retaining the
 active run and replacing obsolete pending runs rather than cancelling
 active verification.
+
+## Follow-up: hidden bonus paths
+
+New Word Hunt deals attempt to plant up to two, three or four additional
+short words on Compact, Standard or Grand boards respectively. Candidates
+come from the active validated base dictionary and respect language tile
+rules. A temporary reservation mask protects the main route and earlier
+bonus paths; candidates cannot match the target, earlier planted words or
+already scored side words. Placement is bounded, so tightly packed boards
+or sparse dictionaries can receive fewer bonus words. Ordinary random tiles
+remain where no bonus word is planted. No new vocabulary files or save
+fields are added. Classic, Daily and training generation are unchanged.
+Host tests cover Latin and Unicode placement and score preservation; an
+independent JavaScript geometry model found a disjoint four-tile path in all
+768 tested seeded boards with a five-tile target. Compiled C and DS emulator
+verification remain pending for this revision.

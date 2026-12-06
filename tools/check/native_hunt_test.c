@@ -41,6 +41,33 @@ int main(void){
         if(f.len>2)assert(nhSubmit(&g,lookup,&f)==VS_SCORED&&g.grid.goals==1&&g.lastId==0);
         tested++;
     }
+    // Exercise planted native side words through actual scoring and resume.
+    unsigned bonusCases=0;
+    for(unsigned size=0;size<VS_SIZE_COUNT;size++)for(unsigned seed=0;seed<256;seed++){
+        Fixture bonus={.word={0x4e00,0x4e01,0x4e02,0x4e03,0x4e04},.len=5};
+        assert(nhBegin(&g,size,seed)&&nhDeal(&g,bonus.word,5,draw,&bonus));
+        uint8_t reserved[VS_CELLS],prior[VS_CELLS];uint16_t tiles[VS_CELLS];
+        assert(vsBonusMask(&g.grid,reserved));memcpy(prior,reserved,sizeof prior);
+        memcpy(tiles,g.tiles,sizeof tiles);
+        assert(nhPlantBonus(&g,reserved,bonus.word,2));
+        unsigned first=VS_CELLS,second=VS_CELLS,added=0;
+        for(unsigned i=0;i<g.grid.cells;i++){
+            if(prior[i])assert(g.tiles[i]==tiles[i]);
+            if(reserved[i]&&!prior[i]){
+                added++;
+                if(g.tiles[i]==bonus.word[0])first=i;
+                if(g.tiles[i]==bonus.word[1])second=i;
+            }
+        }
+        assert(added==2&&first<g.grid.cells&&second<g.grid.cells);
+        assert(vsAdjacent(&g.grid,first,second)&&vsAdd(&g.grid,first)&&vsAdd(&g.grid,second));
+        assert(nhSubmit(&g,lookup,&bonus)==VS_SCORED&&g.grid.sideCount==1);
+        assert(vsResumeSide(&g.grid)&&!nhPlantBonus(&g,reserved,bonus.word,2));
+        for(unsigned i=0;i<g.grid.targetTiles;i++)assert(vsAdd(&g.grid,g.grid.solution[i]));
+        assert(nhSubmit(&g,lookup,&bonus)==VS_TARGET&&g.grid.goals==1);
+        bonusCases++;
+    }
+    printf("NATIVE BONUS QA: %u seeded placements, score, resume and target preservation\\n",bonusCases);
     Fixture f={.word={0x4e00,0x4e01},.len=2};
     assert(nhBegin(&g,VS_LARGE,7)&&nhDeal(&g,f.word,2,draw,&f));
     unsigned alternate=(g.grid.solution[0]+1)%g.grid.cells;
