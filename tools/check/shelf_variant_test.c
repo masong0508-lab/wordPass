@@ -23,6 +23,7 @@ static void complete(VsGame *g){
         assert(cell<g->cells&&!seen[cell]);
         if(i)assert(vsAdjacent(g,g->solution[i-1],cell));
         seen[cell]=true;assert(vsAdd(g,cell));
+        assert(vsTargetPrefix(g)==i+1);
     }
 }
 int main(void){
@@ -57,8 +58,13 @@ int main(void){
     }
     assert(vsBegin(&g,VS_SMALL,10,&r)&&!vsDeal(&g,longWord));
     assert(!vsFit(&g,"qatar")&&vsFit(&g,"quartz")==5);
+    assert(vsDeal(&g,"quartz"));
+    // Different cell identity, same spelling: count QU as one physical tile.
+    unsigned alternate=(g.solution[0]+1)%g.cells;g.tile[alternate]='q'-'a';
+    assert(vsAdd(&g,alternate)&&vsTargetPrefix(&g)==1);
+    assert(vsBack(&g)&&!vsTargetPrefix(&g));
     assert(vsDeal(&g,"quartz"));complete(&g);
-    assert(vsSubmit(&g,known,NULL)==VS_TARGET&&!strcmp(g.last,"quartz"));
+    assert(vsSubmit(&g,known,NULL)==VS_TARGET&&!strcmp(g.last,"quartz")&&vsTargetPrefix(&g)==5);
     assert(vsDeal(&g,"book"));complete(&g);
     g.chain[1]=g.chain[0];assert(vsSubmit(&g,known,NULL)==VS_REJECTED&&!g.waiting);
     vsClear(&g);assert(!g.len&&!g.rejected);

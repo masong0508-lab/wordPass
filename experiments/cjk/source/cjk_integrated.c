@@ -381,14 +381,14 @@ static void huntGlyph(int x,int y,uint16_t cp,int side,u16 color){
         }
     }
 }
-static void huntRows(const uint16_t *tiles,unsigned n,int y,u16 color){
+static void huntRows(const uint16_t *tiles,unsigned n,int y,u16 color,unsigned prefix){
     // The large board permits 100 selections, but only up to 20 are valid
     // dictionary keys. Show a bounded prefix with a count, not overdraw.
     if(n>NH_MAX)n=NH_MAX;
     for(unsigned offset=0;offset<n;offset+=10){
         unsigned count=n-offset;if(count>10)count=10;
         int x=128-(int)count*9;
-        for(unsigned i=0;i<count;i++)glyph(lang,x+(int)i*18,y+(int)(offset/10)*18,tiles[offset+i],color);
+        for(unsigned i=0;i<count;i++)glyph(lang,x+(int)i*18,y+(int)(offset/10)*18,tiles[offset+i],offset+i<prefix?TEAL:color);
     }
 }
 static void huntButton(int panel,int y,const char *label){
@@ -405,11 +405,11 @@ static void drawHunt(bool upper){
         if(sweep)sniprintf(msg,sizeof msg,"SIDE %u/%u +%u STK %u",v->sideCount,VS_SIDE_LIMIT,VS_SWEEP_BONUS,v->streak);
         else sniprintf(msg,sizeof msg,"%uX%u SIDE %u/%u STK %u",v->cols,v->rows,v->sideCount,VS_SIDE_LIMIT,v->streak);
         centered(23,msg,sweep?GOLD:TEAL);
-        huntRows(cjkHunt.target,v->targetTiles,37,WHITE);
+        huntRows(cjkHunt.target,v->targetTiles,37,WHITE,nhTargetPrefix(&cjkHunt));
         sniprintf(msg,sizeof msg,"SCORE %lu / GOALS %u",(unsigned long)v->score,v->goals);centered(75,msg,GOLD);
         if(v->waiting){
             centered(88,v->matched?"TARGET FOUND":"ACCEPTED",TEAL);
-            huntRows(cjkHunt.last,cjkHunt.lastLen,100,GOLD);
+            huntRows(cjkHunt.last,cjkHunt.lastLen,100,GOLD,0);
             if(cjkHunt.lastId>=0)displayWord((unsigned)cjkHunt.lastId,-1,138,1);
         }else{
             sniprintf(msg,sizeof msg,"CHAIN %u/%u",v->len,(unsigned)NH_MAX);
@@ -417,7 +417,7 @@ static void drawHunt(bool upper){
             else if(v->sideBlocked)centered(88,v->sideBlocked==VS_SIDE_REPEAT?"ALREADY SCORED":"SIDE LIMIT - FIND TARGET",RED);
             else if(v->rejected)nativeCenter(87,UI_UNKNOWN,RED);else centered(88,msg,TEAL);
             uint16_t keys[VS_CELLS];unsigned n=nhSpell(&cjkHunt,keys);
-            huntRows(keys,n,105,v->rejected?RED:WHITE);
+            huntRows(keys,n,105,v->rejected?RED:WHITE,0);
         }
         const VhRecord *r=vhGet((unsigned)(lang+13),v->size);
         if(r){

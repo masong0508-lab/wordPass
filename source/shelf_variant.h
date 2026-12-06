@@ -68,6 +68,8 @@ bool vsAdd(VsGame *s,unsigned cell);
 bool vsBack(VsGame *s);
 void vsClear(VsGame *s);
 unsigned vsSpell(const VsGame *s,char out[VS_SPELL_BUF]);
+// Number of selected tiles spelling the target prefix (not route identity).
+unsigned vsTargetPrefix(const VsGame *s);
 int vsSubmit(VsGame *s,VsAccept accept,void *context);
 bool vsUnlockRead(const char *cfg);
 bool vsUnlockWrite(const char *cfg);

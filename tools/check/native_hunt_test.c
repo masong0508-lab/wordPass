@@ -28,10 +28,11 @@ int main(void){
             unsigned cell=g.grid.solution[i];assert(cell<g.grid.cells&&!used[cell]);used[cell]=true;
             if(i)assert(vsAdjacent(&g.grid,g.grid.solution[i-1],cell));
             assert(g.tiles[cell]==f.word[i]&&vsAdd(&g.grid,cell));
+            assert(nhTargetPrefix(&g)==i+1);
         }
         uint16_t word[VS_CELLS];assert(nhSpell(&g,word)==f.len&&!memcmp(word,f.word,f.len*sizeof *word));
         assert(vsBack(&g.grid)&&vsAdd(&g.grid,g.grid.solution[f.len-1]));
-        assert(nhSubmit(&g,lookup,&f)==VS_TARGET&&g.lastId==100000&&g.grid.goals==1);
+        assert(nhSubmit(&g,lookup,&f)==VS_TARGET&&g.lastId==100000&&g.grid.goals==1&&nhTargetPrefix(&g)==f.len);
         assert(g.lastLen==f.len&&!memcmp(g.last,f.word,f.len*sizeof *word));
         unsigned score=g.grid.score;assert(score==15*f.len*f.len+500+20*f.len);
         assert(nhSubmit(&g,lookup,&f)==VS_REJECTED&&g.grid.score==score&&f.calls==1);
@@ -42,6 +43,9 @@ int main(void){
     }
     Fixture f={.word={0x4e00,0x4e01},.len=2};
     assert(nhBegin(&g,VS_LARGE,7)&&nhDeal(&g,f.word,2,draw,&f));
+    unsigned alternate=(g.grid.solution[0]+1)%g.grid.cells;
+    g.tiles[alternate]=f.word[0];assert(vsAdd(&g.grid,alternate)&&nhTargetPrefix(&g)==1);
+    assert(vsBack(&g.grid)&&!nhTargetPrefix(&g));
     for(unsigned c=0;c<g.grid.cols;c++)for(unsigned row=0;row<g.grid.rows;row++)
         assert(vsAdd(&g.grid,c*g.grid.rows+((c&1)?g.grid.rows-1-row:row)));
     uint16_t word[VS_CELLS];assert(nhSpell(&g,word)==100);

@@ -35,6 +35,20 @@ unsigned nhSpell(const NhGame *g,uint16_t out[VS_CELLS]){
     }
     return g->grid.len;
 }
+unsigned nhTargetPrefix(const NhGame *g){
+    if(!g)return 0;
+    const VsGame *v=&g->grid;
+    if(v->cells>VS_CELLS||v->len>v->cells||!v->targetTiles||
+       v->targetTiles>NH_MAX||v->targetTiles>v->cells)return 0;
+    if(v->waiting&&v->matched)return v->targetTiles;
+    unsigned n=0;
+    while(n<v->len&&n<v->targetTiles){
+        unsigned cell=v->chain[n];
+        if(cell>=v->cells||!g->target[n]||g->tiles[cell]!=g->target[n])break;
+        n++;
+    }
+    return n;
+}
 int nhSubmit(NhGame *g,NhLookup lookup,void *context){
     if(!g||g->grid.waiting)return VS_REJECTED;
     VsGame *v=&g->grid;uint16_t keys[VS_CELLS];

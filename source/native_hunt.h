@@ -13,5 +13,6 @@ typedef int (*NhLookup)(const uint16_t *word,unsigned len,void *context);
 bool nhBegin(NhGame *g,unsigned size,uint32_t seed);
 bool nhDeal(NhGame *g,const uint16_t *target,unsigned len,NhDraw draw,void *context);
 unsigned nhSpell(const NhGame *g,uint16_t out[VS_CELLS]);
+unsigned nhTargetPrefix(const NhGame *g);
 int nhSubmit(NhGame *g,NhLookup lookup,void *context);
 #endif

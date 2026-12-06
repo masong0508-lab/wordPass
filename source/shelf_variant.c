@@ -136,6 +136,25 @@ unsigned vsSpell(const VsGame *s,char out[VS_SPELL_BUF]){
     }
     out[n]=0;return n;
 }
+unsigned vsTargetPrefix(const VsGame *s){
+    if(!s||s->cells>VS_CELLS||s->len>s->cells||!s->targetTiles||
+       s->targetTiles>s->cells)return 0;
+    if(s->waiting&&s->matched)return s->targetTiles;
+    unsigned letters=0,tiles=0;
+    while(tiles<s->len&&tiles<s->targetTiles){
+        unsigned cell=s->chain[tiles];
+        if(cell>=s->cells||s->tile[cell]>=26||letters>=VS_WORD_MAX)break;
+        unsigned ch=s->tile[cell];
+        if(s->target[letters]!=(char)('a'+ch))break;
+        letters++;
+        if(ch=='q'-'a'&&s->rules.qu){
+            if(letters>=VS_WORD_MAX||s->target[letters]!='u')break;
+            letters++;
+        }
+        tiles++;
+    }
+    return tiles;
+}
 int vsSubmit(VsGame *s,VsAccept accept,void *context){
     if(s->waiting)return VS_REJECTED;
     char word[VS_SPELL_BUF];unsigned n=vsSpell(s,word);

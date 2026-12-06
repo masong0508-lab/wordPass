@@ -3484,7 +3484,7 @@ static void variantHintButton(const VsGame *v,int panel)
     drawTextCenter(panel+23,82,label,edge,1);
 }
 #ifdef WP_NATIVE_HUNT
-static void cyrHuntWord(const uint16_t *key,unsigned n,uint32_t mask,int y,u16 color)
+static void cyrHuntWord(const uint16_t *key,unsigned n,uint32_t mask,int y,u16 color,unsigned prefix)
 {
     if(n>NH_MAX)n=NH_MAX;
     if(!n){drawTextCenter(128,y,"-",DIM_TEXT,1);return;}
@@ -3494,7 +3494,7 @@ static void cyrHuntWord(const uint16_t *key,unsigned n,uint32_t mask,int y,u16 c
         for(unsigned i=0;i<count;i++){
             unsigned index=offset+i;
             if(mask&(1u<<index))drawGlyph(x+(int)i*20-2,y,fontGlyphCodepoint(0x02bc),GOLD_LT,1);
-            drawGlyph(x+(int)i*20+5,y,fontGlyphCodepoint(key[index]),color,2);
+            drawGlyph(x+(int)i*20+5,y,fontGlyphCodepoint(key[index]),index<prefix?ACCENT:color,2);
         }
         y+=17;
     }
@@ -3538,18 +3538,20 @@ static void drawCyrHuntTop(void)
     if(sweep)sniprintf(info,sizeof info,"БОНУС %u/%u +%u  %s %u",v->sideCount,VS_SIDE_LIMIT,VS_SWEEP_BONUS,uk?"СЕРІЯ":"СЕРИЯ",v->streak);
     else sniprintf(info,sizeof info,"%uX%u  БОНУС %u/%u  %s %u",v->cols,v->rows,v->sideCount,VS_SIDE_LIMIT,uk?"СЕРІЯ":"СЕРИЯ",v->streak);
     drawTextCenter(128,22,info,sweep?GOLD_LT:ACCENT,1);
-    drawTextCenter(128,34,uk?"ЦІЛЬ":"ЦЕЛЬ",DIM_TEXT,1);
-    cyrHuntWord(h->target,v->targetTiles,cyrHunt.targetMask,44,WHITE);
+    unsigned prefix=nhTargetPrefix(h);
+    sniprintf(info,sizeof info,"%s %u/%u",uk?"ЦІЛЬ":"ЦЕЛЬ",prefix,v->targetTiles);
+    drawTextCenter(128,34,info,DIM_TEXT,1);
+    cyrHuntWord(h->target,v->targetTiles,cyrHunt.targetMask,44,WHITE,prefix);
     siprintf(info,"%s %lu  /  %u",uk?"БАЛИ":"ОЧКИ",(unsigned long)v->score,v->goals);
     drawTextCenter(128,79,info,GOLD_LT,1);
     if(v->waiting){
         drawTextCenter(128,91,v->matched?(uk?"ЦІЛЬ ЗНАЙДЕНО":"ЦЕЛЬ НАЙДЕНА"):(uk?"СЛОВО ПРИЙНЯТО":"СЛОВО ПРИНЯТО"),ACCENT,1);
-        cyrHuntWord(h->last,h->lastLen,cyrHunt.lastMask,102,WHITE);
+        cyrHuntWord(h->last,h->lastLen,cyrHunt.lastMask,102,WHITE,0);
     }else{
         if(v->hintShown){siprintf(info,"%s -%u%%",uk?"ПІДКАЗКА":"ПОДСКАЗКА",25u*v->hintUses);drawTextCenter(128,91,info,ACCENT,1);}
         else drawTextCenter(128,91,v->sideBlocked==VS_SIDE_REPEAT?(uk?"ВЖЕ ЗАРАХОВАНО":"УЖЕ ЗАСЧИТАНО"):v->sideBlocked==VS_SIDE_FULL?(uk?"ЛІМІТ: ЗНАЙДІТЬ ЦІЛЬ":"ЛИМИТ: НАЙДИТЕ ЦЕЛЬ"):v->rejected?(uk?"НЕМАЄ В СЛОВНИКУ":"НЕТ В СЛОВАРЕ"):"ВАШЕ СЛОВО",v->rejected?FIRE2:ACCENT,1);
         uint16_t key[VS_CELLS];unsigned n=nhSpell(h,key);
-        cyrHuntWord(key,n,0,102,WHITE);
+        cyrHuntWord(key,n,0,102,WHITE,0);
     }
     const VhRecord *r=vhGet((unsigned)S.language,v->size);
     if(r){siprintf(info,"%s %lu",uk?"РЕКОРД":"РЕКОРД",(unsigned long)r->bestRun);drawTextCenter(128,138,info,GOLD_LT,1);}
@@ -3617,8 +3619,11 @@ static void drawVariantTop(void)
     if(sweep)sniprintf(info,sizeof info,"%s %u/%u +%u  %s %u",vhLabel(language,VH_SIDE),v->sideCount,VS_SIDE_LIMIT,VS_SWEEP_BONUS,vhLabel(language,VH_STREAK),v->streak);
     else sniprintf(info,sizeof info,"%uX%u  %s %u/%u  %s %u",v->cols,v->rows,vhLabel(language,VH_SIDE),v->sideCount,VS_SIDE_LIMIT,vhLabel(language,VH_STREAK),v->streak);
     drawTextCenter(128,24,info,sweep?GOLD_LT:ACCENT,1);
-    siprintf(info,"%s - %u %s",vhLabel(language,VH_TARGET),v->targetTiles,vhLabel(language,VH_TILES));
-    drawTextCenter(128,41,info,DIM_TEXT,1);variantWordRows(v->target,53,WHITE);
+    unsigned prefix=vsTargetPrefix(v);
+    sniprintf(info,sizeof info,"%s %u/%u %s",vhLabel(language,VH_TARGET),prefix,v->targetTiles,vhLabel(language,VH_TILES));
+    drawTextCenter(128,41,info,prefix?ACCENT:DIM_TEXT,1);variantWordRows(v->target,53,WHITE);
+    // Small meter does not overlap either of the two target spelling rows.
+    if(v->targetTiles){fillRect(64,74,128,3,DIM);fillRect(64,74,(int)(128u*prefix/v->targetTiles),3,ACCENT);}
     siprintf(info,"%s %lu  %s %u",vhLabel(language,VH_SCORE),(unsigned long)v->score,vhLabel(language,VH_GOALS),v->goals);
     drawTextCenter(128,80,info,GOLD_LT,1);
     if(v->waiting){
