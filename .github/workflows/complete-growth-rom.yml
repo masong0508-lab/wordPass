@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/complete-growth-rom.yml'
       - 'source/dict.c'
+      - 'source/long_words.h'
+      - 'source/gfx.c'
       - 'source/main.c'
       - 'source/game.h'
       - 'source/shelf*'
@@ -23,6 +25,9 @@ on:
       - 'tools/check/audit_latin_growth.py'
       - 'tools/check/rom_budget.py'
       - 'tools/emu/test_native_hunt.py'
+      - 'tools/emu/test_shelf_variants.py'
+      - 'tools/check/shelf_variant_test.c'
+      - 'experiments/cjk/test_stream.c'
       - 'tools/emu/test_latin_growth.py'
       - 'tools/emu/fatimg.py'
       - 'tools/emu/fatrig.py'
