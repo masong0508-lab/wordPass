@@ -7,11 +7,21 @@
 #include <unistd.h>
 
 extern CjGame cjkGame;
+extern uint32_t cjkExtraStatus[2];
 static u16 screen[256*192], saved[256*192];
 static void input(u32 down,int x,int y){
     touchPosition t={.px=(u16)x,.py=(u16)y};
     assert(cjkInput(down,down,0,&t));
     assert(cjkInput(0,0,down&KEY_TOUCH,&t));
+}
+static void awaitExtras(void){
+    touchPosition t={0};unsigned progress=cjkExtraStatus[1];
+    for(unsigned i=0;i<12000&&cjkExtraStatus[0]==1;i++){
+        assert(cjkInput(0,0,0,&t));
+        assert(cjkExtraStatus[1]>=progress);
+        progress=cjkExtraStatus[1];
+    }
+    assert(cjkExtraStatus[0]==2&&cjkExtraStatus[1]==100);
 }
 static void selectExtra(void){
     // Ordinal 99999 of the sorted four-letter QA fixture. It deliberately
@@ -33,6 +43,16 @@ int main(int argc,char **argv){
     assert(argc==2&&!chdir(argv[1]));cjkProbe();assert(cjkAvailable(5));
     assert(cjkEnter(5,123,0,false,CJ_FIRE_NORMAL,NULL));
     CjGame initial=cjkGame;
+    assert(cjkExtraStatus[0]==1&&cjkExtraStatus[1]==0);
+    // The base board and scoring must work while the supplement is pending.
+    selectBase();submit();
+    assert(cjkGame.words==1&&cjkGame.turns==1&&cjkGame.lastWord==0);
+    assert(cjkExtraStatus[0]==1);
+    cjkLeave();
+    assert(cjkExtraStatus[0]==0);
+    assert(cjkEnter(5,123,0,false,CJ_FIRE_NORMAL,NULL));
+    assert(!memcmp(&initial,&cjkGame,sizeof initial));
+    awaitExtras();
     selectExtra();cjkGame.flame[1]=1;
     CjGame selected=cjkGame;draw(true);memcpy(saved,screen,sizeof saved);draw(true);
     assert(!memcmp(screen,saved,sizeof screen)&&!memcmp(&selected,&cjkGame,sizeof selected));
@@ -60,6 +80,7 @@ int main(int argc,char **argv){
     assert(!rename("long-game.cjx","nitro:/cjk/5.cjx"));
     const int route[20]={0,1,2,3,4,5,11,10,9,8,7,6,12,13,14,15,16,17,23,22};
     assert(cjkEnter(5,123,0,false,CJ_FIRE_NORMAL,NULL));
+    awaitExtras();
     for(unsigned i=0;i<20;i++){
         int cell=route[i],col=cell/CJ_ROWS,row=cell%CJ_ROWS;
         cjkGame.tile[cell]=(uint16_t)('a'+i);

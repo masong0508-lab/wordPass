@@ -397,3 +397,18 @@ The emulator regression retains its original launch deadline, exercises
 base-board selection during validation, and requires full supplemental
 counts before testing stable rendering. New integrated build results and
 hardware timing are not yet known.
+
+## Follow-up: complete vocabulary edition input priority
+
+Revision f566ea5 built the full 4,369,958-entry packed edition; the
+standard and integrated builds passed, as did five combined emulator
+suites. The remaining legacy suite failed its new selection-during-load
+assertion. Native Classic now advances four 960-byte validation batches
+only when no input is pending, held or released. Host coverage explicitly
+submits a base word before validation and verifies the full supplemental
+word and long-chain paths after readiness. Combined CI includes that
+frontend regression and packages the curated 252-entry source list and
+index with the existing packed-vocabulary audit. The original entry
+frame limit remains; the separate validation deadline is increased to
+account for smaller idle batches. No packed vocabulary counts or game
+modes are changed. The new revision still requires CI confirmation.

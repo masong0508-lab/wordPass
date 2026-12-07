@@ -758,9 +758,12 @@ bool cjkInput(u32 down,u32 held,u32 up,const touchPosition *t){
     dirty=false;
     if(down&(KEY_B|KEY_START))return false;
 #ifdef WP_NATIVE_GROWTH
-    if(nativeExtra.load.file){
-        // 16 small batches: no extra allocation or larger read buffer.
-        int result=cjStreamAdvance(&nativeExtra,16);
+    // Input has priority. Do not spend cartridge I/O or ARM9 time on
+    // optional validation during a button press, stylus trace, or release.
+    // Four bounded 960-byte batches per idle call also reduce the chance
+    // of missing a brief tap between consecutive input polls.
+    if(nativeExtra.load.file&&!(down|held|up)){
+        int result=cjStreamAdvance(&nativeExtra,4);
         cjkExtraStatus[1]=cjStreamProgress(&nativeExtra);
         if(result!=CJ_STREAM_LOADING){
             cjkExtraStatus[0]=result==CJ_STREAM_READY?2:3;

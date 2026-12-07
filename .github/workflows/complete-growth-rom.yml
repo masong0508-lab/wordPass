@@ -4,6 +4,11 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/complete-growth-rom.yml'
+      - 'source/**'
+      - 'experiments/cjk/test_stream_game.c'
+      - 'tools/check/**'
+      - 'tools/emu/**'
+      - 'data/**'
       - 'source/dict.c'
       - 'source/long_words.h'
       - 'source/long_index.h'
@@ -60,6 +65,10 @@ jobs:
           python3 experiments/cjk/stream_pack.py --fixtures /tmp/cjx-fixtures
           gcc -std=c11 -O2 -Wall -Wextra -Werror -DWP_NATIVE_LONG_WORDS -Iexperiments/cjk/source experiments/cjk/test_stream.c experiments/cjk/source/cjk_stream.c experiments/cjk/source/cjk_core.c experiments/cjk/source/cjk_pack.c -o /tmp/cjx-check
           /tmp/cjx-check /tmp/cjx-fixtures
+      - name: Manual Classic input during incremental vocabulary loading
+        run: |
+          gcc -std=gnu11 -O2 -Wall -Wextra -Wshadow -Werror -DWP_CJK_MAIN -DWP_20_MAIN -DWP_21_MAIN -DWP_NATIVE_GROWTH -DWP_NATIVE_LONG_WORDS -Itools/check/stub/cjk_input -Iexperiments/cjk/source experiments/cjk/test_stream_game.c experiments/cjk/source/cjk_integrated.c experiments/cjk/source/cjk_core.c experiments/cjk/source/cjk_pack.c experiments/cjk/source/cjk_text.c experiments/cjk/source/cjk_stream.c source/script_career.c source/script_daily.c -o /tmp/cjx-game-check
+          /tmp/cjx-game-check /tmp/cjx-fixtures
       - name: Enlarged FAT16 test-card geometry
         run: |
           PYTHONPATH=tools/emu python3 - <<'PY'
@@ -180,6 +189,9 @@ jobs:
             wordPass.elf
             wordPass.nds.sha256
             SOURCE-REVISION.txt
+            source/long_words.h
+            source/long_index.h
+            docs/qa/word-hunt-board-sizes-20261202.md
             build/language-packed-audit.json
             build/combined-language-audit.json
             build/rom-budget-combined.json

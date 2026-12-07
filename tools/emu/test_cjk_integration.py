@@ -78,11 +78,18 @@ def main(rom,elf,output,flavor="16"):
                 return tuple(int.from_bytes(bytes(e.mem.unsigned[extra+4*j:extra+4*j+4]),'little') for j in range(2))
             state,progress=extra_status()
             if state==1:
-                e.tap(18,20,settle=5)
-                assert read("len")==1 and read("turns",4)==0
-                e.tap(215,77,settle=5)
-                assert read("len")==0
-            for _ in range(12000):
+                # Wait for the actual front-end input rather than a fixed
+                # five emulated frames during a cartridge read. Keep the
+                # original launch deadline and require a real selection.
+                e.tap(18,20,hold=12,settle=12)
+                assert read("len")==1 and read("turns",4)==0,(i,extra_status(),read("len"),read("turns",4),chain())
+                e.tap(215,77,hold=12,settle=12)
+                assert read("len")==0,(i,extra_status(),chain())
+            # A maximum 32 MiB CJX payload requires at most 34953
+            # batches of 960 bytes (plus a partial record batch). At four
+            # per idle input tick, 20000 emulator frames leaves room for
+            # slow I/O without relaxing the initial 3000-frame launch gate.
+            for _ in range(20000):
                 state,next_progress=extra_status()
                 assert next_progress>=progress and e.state()['state']==10
                 progress=next_progress
