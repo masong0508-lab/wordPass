@@ -379,3 +379,21 @@ An independent model checked 147456 pairs across 2-10 rows and columns;
 the host regression covers every pair on the three real fields. Seeded
 adjacency and path rules remain identical. No hardware timing or full
 post-change build is claimed until CI/emulator verification finishes.
+
+## Follow-up: incremental manual Classic supplement validation
+
+Native manual Classic now opens the validated base board before processing
+its optional CJX supplement. The same complete checksum, sorted-key,
+glyph, disjointness and metadata-offset checks are applied in bounded
+960-byte batches. The unverified file is separate from the published
+stream, so no lookup or long-chain acceptance uses it before validation
+finishes. The loader also compares and decodes each key in one pass,
+without copying the individual records. The lower screen identifies
+loading or unavailable expansion data. Leaving Classic closes an in-flight
+file. Daily and training remain base-only; Word Hunt keeps its synchronous
+validation and full target sampling behavior. Host tests cover incremental
+progress, cancellation, exact results, and corrupted-checksum rejection.
+The emulator regression retains its original launch deadline, exercises
+base-board selection during validation, and requires full supplemental
+counts before testing stable rendering. New integrated build results and
+hardware timing are not yet known.

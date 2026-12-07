@@ -69,6 +69,29 @@ def main(rom,elf,output,flavor="16"):
         lang=i-11
         assert records("scriptCareer",lang)==(0,)*8
         select(i);e.tap(52,147,settle=18);wait(10)
+        # The base Classic board must be accessible before the optional
+        # supplement finishes. Wait for verified extras before comparisons
+        # of settled VRAM banks; keep the original 3000-frame entry gate.
+        if f'cjk/{i-13}.cjx' in packed:
+            extra=symbol(elf,'cjkExtraStatus')
+            def extra_status():
+                return tuple(int.from_bytes(bytes(e.mem.unsigned[extra+4*j:extra+4*j+4]),'little') for j in range(2))
+            state,progress=extra_status()
+            if state==1:
+                e.tap(18,20,settle=5)
+                assert read("len")==1 and read("turns",4)==0
+                e.tap(215,77,settle=5)
+                assert read("len")==0
+            for _ in range(12000):
+                state,next_progress=extra_status()
+                assert next_progress>=progress and e.state()['state']==10
+                progress=next_progress
+                if state!=1:break
+                e.run(1)
+            assert (state,progress)==(2,100),(i,state,progress)
+            count=int.from_bytes(packed[f'cjk/{i-13}.cjx'][4:8],'little')
+            launch=symbol(elf,'cjkLaunchStatus')
+            assert int.from_bytes(bytes(e.mem.unsigned[launch+20:launch+24]),'little')==count
         cp=read("tile",2)
         if i==16:assert 0xac00<=cp<=0xd7a3
         elif i==17:assert 0xe000<=cp<0xf000

@@ -34,12 +34,17 @@ static int compare(const unsigned char *a,const uint16_t *b,unsigned width){
     }
     return 0;
 }
-void cjStreamClose(CjStream *s){if(s->file)fclose(s->file);memset(s,0,sizeof *s);}
-bool cjStreamOpen(CjStream *s,const char *path,const CjPack *base,uint32_t stamp,unsigned locale){
+void cjStreamClose(CjStream *s){
+    if(s->file)fclose(s->file);
+    if(s->load.file)fclose(s->load.file);
+    memset(s,0,sizeof *s);
+}
+bool cjStreamBegin(CjStream *s,const char *path,const CjPack *base,uint32_t stamp,unsigned locale){
     cjStreamClose(s);
     if(!base||!base->lex.words||!base->glyphs||locale>7)return false;
-    FILE *f=s->file=fopen(path,"rb");if(!f)return false;
-    unsigned char raw[ENTRY_MAX],chunk[960];
+    CjStreamLoad *l=&s->load;
+    FILE *f=l->file=fopen(path,"rb");if(!f)return false;
+    unsigned char raw[HEAD];
     if(fseek(f,0,SEEK_END))goto fail;
     long size=ftell(f);
     if(size<HEAD||size>MAX_SIZE||fseek(f,0,SEEK_SET)||!readAll(f,raw,HEAD))goto fail;
@@ -49,74 +54,109 @@ bool cjStreamOpen(CjStream *s,const char *path,const CjPack *base,uint32_t stamp
 #ifdef WP_NATIVE_LONG_WORDS
     else if(!memcmp(raw,"CJX2",4))width=CJ_STREAM_MAX;
 #endif
-    unsigned fields=2*width,stride=fields+8;
+    unsigned stride=2*width+8;
     if(!width||r32(raw+8)!=stamp||!n||n>MAX_COUNT||!text||
        text>MAX_SIZE||HEAD+stride*n+text!=(uint32_t)size)goto fail;
-    uint32_t h=2166136261u,at=0;
-    uint16_t prev[CJ_STREAM_MAX]={0},validated[128]={0};
-    unsigned step=(n+CJ_STREAM_FENCES-1)/CJ_STREAM_FENCES,nextFence=step;
-    s->fenceStep=step;
-    unsigned batch=0,offset=0,baseCursor=0;
-    // Both the supplement and the validated base index are sorted by tile
-    // sequence. Merge their short keys once instead of binary-searching
-    // the whole base for every record. Legacy unindexed packs still use
-    // the exact original lookup.
-    bool indexed=base->lex.order&&base->lex.orderCount==base->lex.count;
-    for(uint32_t i=0;i<n;i++){
-        if(!batch){
-            batch=(unsigned)(n-i);
+    s->base=base;
+    l->count=n;l->text=l->textLeft=text;l->expected=expected;
+    l->hash=2166136261u;l->width=width;l->locale=locale;
+    s->fenceStep=(n+CJ_STREAM_FENCES-1)/CJ_STREAM_FENCES;
+    l->nextFence=s->fenceStep;
+    l->indexed=base->lex.order&&base->lex.orderCount==base->lex.count;
+    return true;
+fail:
+    cjStreamClose(s);return false;
+}
+unsigned cjStreamProgress(const CjStream *s){
+    if(s->file)return 100;
+    const CjStreamLoad *l=&s->load;
+    if(!l->file)return 0;
+    uint32_t stride=2*l->width+8,total=l->count*stride+l->text;
+    uint32_t done=l->index*stride+l->text-l->textLeft;
+    unsigned percent=(unsigned)(100u*done/total);
+    return percent<100?percent:99;
+}
+int cjStreamAdvance(CjStream *s,unsigned batches){
+    CjStreamLoad *l=&s->load;
+    if(!l->file)return s->file?CJ_STREAM_READY:CJ_STREAM_FAILED;
+    FILE *f=l->file;
+    const CjPack *base=s->base;
+    unsigned char chunk[960];
+    unsigned width=l->width,fields=2*width,stride=fields+8;
+    while(batches--){
+        if(l->index<l->count){
+            unsigned batch=(unsigned)(l->count-l->index);
             if(batch>sizeof chunk/stride)batch=sizeof chunk/stride;
             unsigned bytes=batch*stride;
             if(!readAll(f,chunk,bytes))goto fail;
-            h=hash(h,chunk,bytes);offset=0;
-        }
-        memcpy(raw,chunk+offset,stride);offset+=stride;batch--;
-        if(i&&compare(raw,prev,width)<=0)goto fail;
-        unsigned len=0;
-        for(unsigned j=0;j<width;j++){
-            unsigned cp=r16(raw+2*j);prev[j]=(uint16_t)cp;
-            if(cp){
-                if(j!=len)goto fail;
-                unsigned slot=cp&127u;
-                if(validated[slot]!=cp){
-                    if(!tileOK(locale,cp)||!glyph(base,cp))goto fail;
-                    validated[slot]=(uint16_t)cp;
+            l->hash=hash(l->hash,chunk,bytes);
+            for(unsigned k=0;k<batch;k++,l->index++){
+                const unsigned char *raw=chunk+k*stride;
+                unsigned len=0;int cmp=0;
+                // Decode and compare the sorted key in one pass; the old
+                // validator decoded every key twice and copied every record.
+                for(unsigned j=0;j<width;j++){
+                    unsigned cp=r16(raw+2*j);
+                    if(!cmp&&cp!=l->prev[j])cmp=cp<l->prev[j]?-1:1;
+                    l->prev[j]=(uint16_t)cp;
+                    if(cp){
+                        if(j!=len)goto fail;
+                        unsigned slot=cp&127u;
+                        if(l->validated[slot]!=cp){
+                            if(!tileOK(l->locale,cp)||!glyph(base,cp))goto fail;
+                            l->validated[slot]=(uint16_t)cp;
+                        }
+                        len++;
+                    }
                 }
-                len++;
+                if((l->index&&cmp<=0)||len<2)goto fail;
+                if(len<=CJ_MAX){
+                    if(l->indexed){
+                        while(l->baseCursor<base->lex.orderCount){
+                            unsigned id=base->lex.order[l->baseCursor];
+                            if(id>=base->lex.count)goto fail;
+                            const CjWord *word=&base->lex.words[id];
+                            if(word->len<2||word->len>CJ_MAX)goto fail;
+                            unsigned common=word->len<len?word->len:len;
+                            int order=keyCompare(word->text,l->prev,common);
+                            if(!order)order=(int)word->len-(int)len;
+                            if(!order)goto fail;
+                            if(order>0)break;
+                            l->baseCursor++;
+                        }
+                    }else if(cjLookup(&base->lex,l->prev,(int)len)>=0)goto fail;
+                }
+                if(l->index==l->nextFence){
+                    if(s->fenceCount>=CJ_STREAM_FENCES)goto fail;
+                    memcpy(s->fences[s->fenceCount++],l->prev,sizeof l->prev);
+                    l->nextFence+=s->fenceStep;
+                }
+                unsigned length=r16(raw+fields+4);
+                if(r32(raw+fields)!=l->at||r16(raw+fields+6)||length<3||
+                   length>sizeof s->cache||length>l->text-l->at)goto fail;
+                l->at+=length;
             }
-        }
-        if(len<2)goto fail;
-        if(len<=CJ_MAX){
-            if(indexed){
-                while(baseCursor<base->lex.orderCount){
-                    unsigned id=base->lex.order[baseCursor];
-                    if(id>=base->lex.count)goto fail;
-                    const CjWord *word=&base->lex.words[id];
-                    if(word->len<2||word->len>CJ_MAX)goto fail;
-                    unsigned common=word->len<len?word->len:len;
-                    int cmp=keyCompare(word->text,prev,common);
-                    if(!cmp)cmp=(int)word->len-(int)len;
-                    if(cmp==0)goto fail;
-                    if(cmp>0)break;
-                    baseCursor++;
-                }
-            }else if(cjLookup(&base->lex,prev,(int)len)>=0)goto fail;
-        }
-        if(i==nextFence){
-            if(s->fenceCount>=CJ_STREAM_FENCES)goto fail;
-            memcpy(s->fences[s->fenceCount++],prev,sizeof prev);
-            nextFence+=step;
-        }
-        unsigned bytes=r16(raw+fields+4);
-        if(r32(raw+fields)!=at||r16(raw+fields+6)||bytes<3||bytes>sizeof s->cache||bytes>text-at)goto fail;
-        at+=bytes;
+            if(l->index==l->count&&l->at!=l->text)goto fail;
+        }else if(l->textLeft){
+            size_t bytes=l->textLeft<sizeof chunk?l->textLeft:sizeof chunk;
+            if(!readAll(f,chunk,bytes))goto fail;
+            l->hash=hash(l->hash,chunk,bytes);l->textLeft-=(uint32_t)bytes;
+        }else break;
     }
-    if(at!=text)goto fail;
-    while(at){size_t bytes=at<sizeof chunk?at:sizeof chunk;if(!readAll(f,chunk,bytes))goto fail;h=hash(h,chunk,bytes);at-=bytes;}
-    if(h!=expected||fgetc(f)!=EOF||ferror(f))goto fail;
-    s->base=base;s->count=n;s->width=width;s->textStart=HEAD+stride*n;s->textBytes=text;s->textIndex=n;return true;
+    if(l->index<l->count||l->textLeft)return CJ_STREAM_LOADING;
+    if(l->hash!=l->expected||fgetc(f)!=EOF||ferror(f))goto fail;
+    s->count=l->count;s->width=l->width;
+    s->textStart=HEAD+stride*l->count;s->textBytes=l->text;s->textIndex=l->count;
+    s->file=f;l->file=NULL;memset(l,0,sizeof *l);
+    return CJ_STREAM_READY;
 fail:
-    cjStreamClose(s);return false;
+    cjStreamClose(s);return CJ_STREAM_FAILED;
+}
+bool cjStreamOpen(CjStream *s,const char *path,const CjPack *base,uint32_t stamp,unsigned locale){
+    if(!cjStreamBegin(s,path,base,stamp,locale))return false;
+    int result;
+    do{result=cjStreamAdvance(s,64);}while(result==CJ_STREAM_LOADING);
+    return result==CJ_STREAM_READY;
 }
 bool cjStreamOpenMatching(CjStream *s,const char *path,const CjPack *base,const char *basePath,unsigned locale){
     cjStreamClose(s);

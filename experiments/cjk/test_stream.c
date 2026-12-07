@@ -8,7 +8,22 @@ int main(int argc,char **argv){
     assert(argc==2);char file[512];CjPack base={0};CjStream stream={0};
     path(file,argv[1],"base.bin");assert(cjPackOpen(&base,file,5,1));uint32_t sig=stamp(file);
     assert(base.sourceStamp==sig);
-    path(file,argv[1],"extra.cjx");assert(cjStreamOpen(&stream,file,&base,sig,5));assert(stream.count==100000);
+    path(file,argv[1],"extra.cjx");
+    assert(cjStreamBegin(&stream,file,&base,sig,5));
+    const uint16_t pendingKey[]={'a','a','a','a'};
+    assert(!stream.file&&!stream.count&&cjStreamProgress(&stream)==0);
+    assert(cjStreamAdvance(&stream,0)==CJ_STREAM_LOADING);
+    assert(cjStreamAdvance(&stream,1)==CJ_STREAM_LOADING);
+    assert(cjStreamFind(&stream,pendingKey,4)==-1&&!stream.file);
+    cjStreamClose(&stream);assert(!stream.load.file&&!stream.file);
+    assert(cjStreamBegin(&stream,file,&base,sig,5));
+    unsigned progress=0;int status;
+    do{
+        status=cjStreamAdvance(&stream,17);
+        unsigned next=cjStreamProgress(&stream);assert(next>=progress);progress=next;
+        if(status==CJ_STREAM_LOADING)assert(!stream.file&&!stream.count);
+    }while(status==CJ_STREAM_LOADING);
+    assert(status==CJ_STREAM_READY&&progress==100&&stream.count==100000);
     const char *r,*m;
     assert(stream.fenceStep==(100000+63)/64&&stream.fenceCount==63);
     for(unsigned i=0;i<100000;i++){
@@ -24,6 +39,12 @@ int main(int argc,char **argv){
     assert(!cjStreamOpen(&stream,file,&base,sig^1,5)&&!stream.file);
     const char *bad[]={"wrong-base.cjx","truncated.cjx","bad-checksum.cjx","duplicate.cjx","bad-offset.cjx"};
     for(unsigned i=0;i<sizeof bad/sizeof *bad;i++){path(file,argv[1],bad[i]);assert(!cjStreamOpen(&stream,file,&base,sig,5)&&!stream.file);}
+    // A bad checksum must never publish a usable dictionary, even after
+    // many successful partial batches.
+    path(file,argv[1],"bad-checksum.cjx");
+    assert(cjStreamBegin(&stream,file,&base,sig,5));
+    do{status=cjStreamAdvance(&stream,13);assert(!stream.file);}while(status==CJ_STREAM_LOADING);
+    assert(status==CJ_STREAM_FAILED&&!stream.load.file&&!stream.count);
     path(file,argv[1],"long.cjx");
 #ifdef WP_NATIVE_LONG_WORDS
     assert(cjStreamOpen(&stream,file,&base,sig,5)&&stream.width==20&&stream.count==3);

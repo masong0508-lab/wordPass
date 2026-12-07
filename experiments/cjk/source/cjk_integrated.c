@@ -30,6 +30,8 @@ static void launchPackStatus(void){
 }
 #ifdef WP_NATIVE_GROWTH
 static CjStream nativeExtra;
+// 0 absent, 1 validating, 2 ready, 3 unavailable; progress is 0..100.
+uint32_t cjkExtraStatus[2];
 // Supplement IDs can exceed 65535; never change the published game ABI.
 static int extraLastWord=-1;
 #endif
@@ -647,7 +649,12 @@ void cjkDraw(u16 *target,bool upper,int y0,int y1){
         ascii(5,178,"TRAINING",TEAL);
         sniprintf(msg,sizeof msg,"%d/4",lesson);ascii(216,178,msg,GOLD);
         box(78,178,130,8,PANEL,TEAL);rect(79,179,32*lesson,6,GOLD);
-    }else ascii(5,178,"B:MENU R:HINT L:OPEN SEL:CLUE",TEAL);
+    }
+#ifdef WP_NATIVE_GROWTH
+    else if(cjkExtraStatus[0]==1)ascii(5,178,"EXTRA WORDS LOADING",TEAL);
+    else if(cjkExtraStatus[0]==3)ascii(5,178,"EXTRA WORDS UNAVAILABLE",RED);
+#endif
+    else ascii(5,178,"B:MENU R:HINT L:OPEN SEL:CLUE",TEAL);
 }
 
 void cjkLeave(void){
@@ -658,6 +665,7 @@ void cjkLeave(void){
     recordPath=NULL;dailyDate=0;dailyMode=false;cjkDailyRanked=0;recorded=false;
 #ifdef WP_NATIVE_GROWTH
     cjStreamClose(&nativeExtra);extraLastWord=-1;
+    memset(cjkExtraStatus,0,sizeof cjkExtraStatus);
 #endif
     cjPackClose(&nativePack);cjkPack=NULL;glyphs=NULL;glyphCount=0;uiLabels=NULL;ascii8=NULL;
     memset(&cjkGame,0,sizeof cjkGame);memset(&lex,0,sizeof lex);lang=-1;armed=-1;drag=suppress=false;
@@ -696,7 +704,9 @@ bool cjkEnter(int locale,u32 initialSeed,int date,bool training,int difficulty,c
     // the exact published base vocabulary. Missing/invalid extras are optional.
     if(!daily&&!training){
         char path[32];sniprintf(path,sizeof path,"nitro:/cjk/%d.cjx",locale);
-        (void)cjStreamOpen(&nativeExtra,path,&nativePack,nativePack.sourceStamp,(unsigned)locale);
+        // Publish Classic immediately with its verified base dictionary.
+        // Supplemental validation is advanced in small batches during play.
+        cjkExtraStatus[0]=cjStreamBegin(&nativeExtra,path,&nativePack,nativePack.sourceStamp,(unsigned)locale)?1:3;
     }
 #endif
     cjkLaunchStatus[1]=4;
@@ -747,6 +757,18 @@ bool cjkInput(u32 down,u32 held,u32 up,const touchPosition *t){
 #endif
     dirty=false;
     if(down&(KEY_B|KEY_START))return false;
+#ifdef WP_NATIVE_GROWTH
+    if(nativeExtra.load.file){
+        // 16 small batches: no extra allocation or larger read buffer.
+        int result=cjStreamAdvance(&nativeExtra,16);
+        cjkExtraStatus[1]=cjStreamProgress(&nativeExtra);
+        if(result!=CJ_STREAM_LOADING){
+            cjkExtraStatus[0]=result==CJ_STREAM_READY?2:3;
+            cjkLaunchStatus[5]=nativeExtra.count;
+            cjkEpoch++;
+        }
+    }
+#endif
     if(cjEnded(&cjkGame)){
         if((down&KEY_A)||((down&KEY_TOUCH)&&t->px>=178&&t->px<252&&t->py>=149&&t->py<173))
             return nextOrRetry();

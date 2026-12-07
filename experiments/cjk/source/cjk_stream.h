@@ -8,6 +8,13 @@
 // Enabled in Classic manual play only by the optional native growth build.
 typedef struct {
     FILE *file;
+    uint32_t count,text,expected,hash,index,at,textLeft;
+    unsigned width,locale,baseCursor,nextFence;
+    bool indexed;
+    uint16_t prev[CJ_STREAM_MAX],validated[128];
+} CjStreamLoad;
+typedef struct {
+    FILE *file; // only published after the entire supplement validates
     uint32_t count, textStart, textBytes;
     unsigned width; // 6 for CJX1, 20 for optional CJX2
     const CjPack *base;
@@ -18,10 +25,15 @@ typedef struct {
     unsigned textIndex, meaningOffset;
     unsigned fenceStep, fenceCount;
     uint16_t fences[CJ_STREAM_FENCES][CJ_STREAM_MAX];
+    CjStreamLoad load;
 } CjStream;
 
 // Start zero-initialized. The base pack must outlive the stream.
 // stamp is the FNV-1a checksum of the exact validated base file.
+enum { CJ_STREAM_FAILED=-1,CJ_STREAM_LOADING=0,CJ_STREAM_READY=1 };
+bool cjStreamBegin(CjStream *s,const char *path,const CjPack *base,uint32_t stamp,unsigned locale);
+int cjStreamAdvance(CjStream *s,unsigned batches);
+unsigned cjStreamProgress(const CjStream *s);
 bool cjStreamOpen(CjStream *s,const char *path,const CjPack *base,uint32_t stamp,unsigned locale);
 void cjStreamClose(CjStream *s);
 // Read the exact base file stamp only if the optional supplement exists.
