@@ -819,12 +819,16 @@ int gfxCellAt(int pxl, int pyl, int *c, int *r)
     int best = 145, bc = -1, br = -1;
     for (int k = cc - 1; k <= cc + 1; k++) {
         if (k < 0 || k >= COLS) continue;
+        /* A column more than 12px away cannot win the radius test.
+           Share its horizontal distance across all candidate rows. */
+        int dx = pxl - (gridX + k * TILE_W + 12);
+        if (dx < -12 || dx > 12) continue;
+        int dx2 = dx * dx;
         int yy = pyl - GRID_Y - ((k & 1) ? ODD_SHIFT : 0);
         int rk = (yy + 2 * TILE_H) / TILE_H - 2;
         for (int rr = rk - 1; rr <= rk + 1; rr++) {
             if (rr < 0 || rr >= ROWS) continue;
-            int x, y; cellOrigin(k, rr, &x, &y);
-            int dx = pxl - (x + 12), dy = pyl - (y + 11), d2 = dx * dx + dy * dy;
+            int dy = yy - rr * TILE_H - 11, d2 = dx2 + dy * dy;
             if (d2 < best || (d2 == best && bc >= 0 && rr < br)) { best = d2; bc = k; br = rr; }
         }
     }
