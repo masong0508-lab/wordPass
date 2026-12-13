@@ -47,6 +47,7 @@ bool vsDeal(VsGame *s,const char *target);
 // Temporary reservation mask belongs to one deal. The target is always protected.
 enum { VS_BONUS_MAX=5 };
 bool vsBonusMask(const VsGame *s,uint8_t reserved[VS_CELLS]);
+unsigned vsBonusFree(const VsGame *s,const uint8_t reserved[VS_CELLS]);
 bool vsBonusRoute(VsGame *s,uint8_t reserved[VS_CELLS],unsigned n,uint8_t route[VS_BONUS_MAX]);
 bool vsPlantBonus(VsGame *s,uint8_t reserved[VS_CELLS],const char *word);
 bool vsSideSeen(const VsGame *s,const void *word,unsigned bytes);

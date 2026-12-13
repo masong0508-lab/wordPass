@@ -129,29 +129,52 @@ bool vsBonusMask(const VsGame *s,uint8_t reserved[VS_CELLS]){
     }
     return true;
 }
+// The free-cell mask is tiny (100 cells maximum). Avoid scanning
+// every possible path on a nearly full shelf.
+unsigned vsBonusFree(const VsGame *s,const uint8_t reserved[VS_CELLS]){
+    if(!s||!reserved||s->cells>VS_CELLS)return 0;
+    unsigned n=0;
+    for(unsigned i=0;i<s->cells;i++)n+=!reserved[i];
+    return n;
+}
 bool vsBonusRoute(VsGame *s,uint8_t reserved[VS_CELLS],unsigned n,uint8_t route[VS_BONUS_MAX]){
     if(!s||!reserved||!route||n<2||n>VS_BONUS_MAX||s->size>=VS_SIZE_COUNT||
        s->cols!=columns[s->size]||s->rows!=rows[s->size]||s->cells!=vsCapacity(s->size))return false;
-    // At most four straight paths from each cell; no recursion, heap or unbounded search.
+    if(vsBonusFree(s,reserved)<n)return false;
     unsigned start=(vsRandom(s)>>8)%s->cells,dir=(vsRandom(s)>>8)&3u;
     static const int dc[]={0,1,0,-1},dr[]={1,0,-1,0};
-    for(unsigned k=0;k<s->cells;k++){
-        unsigned cell=(start+k)%s->cells;
-        if(reserved[cell])continue;
-        for(unsigned d=0;d<4;d++){
-            unsigned heading=(dir+d)&3u;
-            int col=(int)(cell/s->rows),row=(int)(cell%s->rows);
-            unsigned i=0;
-            for(;i<n;i++,col+=dc[heading],row+=dr[heading]){
-                if(col<0||row<0||col>=(int)s->cols||row>=(int)s->rows)break;
-                unsigned next=(unsigned)col*s->rows+(unsigned)row;
-                if(reserved[next])break;
-                route[i]=(uint8_t)next;
+    // Keep the original four directions first, so successful old placements
+    // retain the same order. Bounds and reservation checks precede writes.
+    for(unsigned pass=0;pass<2;pass++){
+        unsigned cell=start;
+        for(unsigned k=0;k<s->cells;k++){
+            if(!reserved[cell]){
+                int startCol=(int)(cell/s->rows),startRow=(int)(cell%s->rows);
+                unsigned directions=pass?2u:4u;
+                for(unsigned d=0;d<directions;d++){
+                    unsigned heading=(dir+d)&3u;
+                    int stepCol=pass?((dir+d)&1u?1:-1):dc[heading];
+                    int stepRow=pass?0:dr[heading];
+                    int col=startCol,row=startRow;
+                    int next=(int)cell;
+                    unsigned i=0;
+                    for(;i<n;i++){
+                        if(col<0||row<0||col>=(int)s->cols||row>=(int)s->rows||
+                           reserved[next])break;
+                        route[i]=(uint8_t)next;
+                        // The slanted edge changes row according to column
+                        // parity on the existing offset hex geometry.
+                        int dy=pass?((col&1)?1:-1):stepRow;
+                        col+=stepCol;row+=dy;
+                        next+=stepCol*(int)s->rows+dy;
+                    }
+                    if(i==n){
+                        for(i=0;i<n;i++)reserved[route[i]]=1;
+                        return true;
+                    }
+                }
             }
-            if(i==n){
-                for(i=0;i<n;i++)reserved[route[i]]=1;
-                return true;
-            }
+            if(++cell==s->cells)cell=0;
         }
     }
     return false;

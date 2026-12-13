@@ -85,6 +85,20 @@ int main(void){
         bonusCases++;
     }
     printf("BONUS BOARD QA: %u target-preserving seeded boards\n",bonusCases);
+    // A diagonal-only corridor cannot fit a cardinal route. It must
+    // preserve every reserved cell and follow the staggered hex edges.
+    assert(vsGridBegin(&g,VS_SMALL,9));
+    uint8_t narrow[VS_CELLS],route[VS_BONUS_MAX];
+    memset(narrow,1,sizeof narrow);
+    const unsigned diag[]={2,6,12,16,22};
+    for(unsigned i=0;i<5;i++)narrow[diag[i]]=0;
+    assert(vsBonusFree(&g,narrow)==5&&vsBonusRoute(&g,narrow,5,route));
+    for(unsigned i=1;i<5;i++)assert(vsAdjacent(&g,route[i-1],route[i]));
+    assert(!vsBonusFree(&g,narrow)&&!vsBonusRoute(&g,narrow,2,route));
+    memset(narrow,1,sizeof narrow);narrow[0]=0;
+    uint32_t unchanged=g.rng;
+    assert(!vsBonusRoute(&g,narrow,2,route)&&g.rng==unchanged);
+
     assert(vsBegin(&g,VS_SMALL,10,&r)&&!vsDeal(&g,longWord));
     assert(!vsFit(&g,"qatar")&&vsFit(&g,"quartz")==5);
     assert(vsDeal(&g,"quartz"));
