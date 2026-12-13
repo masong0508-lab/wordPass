@@ -21,27 +21,7 @@ bool vsTouch(VsGame *s,bool down,bool held,int x,int y,bool left){
         return s->epoch!=epoch;
     }
     if(!s->dragActive)return false;
-    int ax=s->touchX,ay=s->touchY;
-    if(!screenPoint(ax,ay)){vsInputCancel(s);return false;}
-    int dx=x>ax?x-ax:ax-x,dy=y>ay?y-ay:ay-y;
-    int sx=ax<x?1:-1,sy=ay<y?1:-1,err=dx-dy;
-    int previous=vsHitHand(s,ax,ay,left);
-    while(ax!=x||ay!=y){
-        int twice=2*err;
-        if(twice>-dy){err-=dy;ax+=sx;}
-        if(twice<dx){err+=dx;ay+=sy;}
-        int cell=vsHitHand(s,ax,ay,left);
-        if(cell==previous)continue;
-        previous=cell;
-        if(cell<0)continue; // ordinary gutters between adjacent cells
-        if(s->len){
-            unsigned tail=s->chain[s->len-1];
-            if(tail==(unsigned)cell)continue;
-            if(!vsAdjacent(s,tail,(unsigned)cell)){vsInputCancel(s);break;}
-        }
-        (void)vsAdd(s,(unsigned)cell);
-    }
-    s->touchX=(int16_t)x;s->touchY=(int16_t)y;
+    vsTraceMotion(s,x,y,left);
     return s->epoch!=epoch;
 }
 bool vsCursorMove(VsGame *s,int dc,int dr){

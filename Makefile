@@ -263,7 +263,7 @@ check: check-lockdown-ramp
 	cd $(BUILD) && ./legendary_check
 	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/shelf_variant_test.c source/shelf_variant.c -o $(BUILD)/shelf_variant_check
 	cd $(BUILD) && ./shelf_variant_check
-	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/shelf_input_test.c source/shelf_variant.c source/shelf_input.c -o $(BUILD)/shelf_input_check
+	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -DVS_TRACE_QA -Isource tools/check/shelf_input_test.c source/shelf_variant.c source/shelf_input.c -o $(BUILD)/shelf_input_check
 	$(BUILD)/shelf_input_check
 	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/shelf_career_test.c source/shelf_career.c -o $(BUILD)/shelf_career_check
 	cd $(BUILD) && ./shelf_career_check

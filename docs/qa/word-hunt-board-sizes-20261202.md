@@ -592,3 +592,19 @@ added. Existing native test coverage now checks shared theme identity.
 All word, score, audio and save formats remain unchanged. The previous
 combined build's emulator result and full validation of this extension
 remain outstanding.
+
+## Follow-up: prepared stylus tracing
+
+The shared held-stroke input path now prepares its hit geometry once,
+translates handed coordinates once, and walks the original Bresenham
+line with direct cached row/column reads. Stationary input needs no
+hit probe; movement whose endpoints lie inside the same rectangular
+tile cannot cross another tile and skips the sweep. All other strokes
+retain the original adjacency, gutter, backtracking and cancellation
+rules. There is no new persistent runtime data; a probe counter exists
+only in the host QA build. The regression compares complete VsGame
+state against the old per-pixel implementation across 98,304 seeded
+motions, including local jitter, distant sweeps, gutters, canceled
+strokes and both hands. It retains the exhaustive existing pixel-map
+and full-board selection checks. Build and emulator verification are
+pending.

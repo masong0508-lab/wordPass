@@ -12,6 +12,87 @@ static bool touch(VsGame *g,unsigned cell,bool down,bool left){
     int x,y;center(g,cell,left,&x,&y);return vsTouch(g,down,true,x,y,left);
 }
 static void release(VsGame *g,bool left){(void)vsTouch(g,false,false,0,0,left);}
+// Frozen per-pixel held-stroke implementation, deliberately retaining
+// the original hit-test calls as the equivalence and probe-count oracle.
+static unsigned oldProbes;
+static int slowHit(const VsGame *g,int x,int y,bool left){
+    oldProbes++;return vsHitHand(g,x,y,left);
+}
+static bool slowTrace(VsGame *g,int x,int y,bool left){
+    unsigned epoch=g->epoch;
+    if(g->waiting||!g->dragActive||x<0||x>=256||y<0||y>=192){
+        vsInputCancel(g);return false;
+    }
+    int ax=g->touchX,ay=g->touchY;
+    if(ax<0||ax>=256||ay<0||ay>=192){vsInputCancel(g);return false;}
+    int dx=x>ax?x-ax:ax-x,dy=y>ay?y-ay:ay-y;
+    int sx=ax<x?1:-1,sy=ay<y?1:-1,err=dx-dy;
+    int previous=slowHit(g,ax,ay,left);
+    while(ax!=x||ay!=y){
+        int twice=2*err;
+        if(twice>-dy){err-=dy;ax+=sx;}
+        if(twice<dx){err+=dx;ay+=sy;}
+        int cell=slowHit(g,ax,ay,left);
+        if(cell==previous)continue;
+        previous=cell;
+        if(cell<0)continue;
+        if(g->len){
+            unsigned tail=g->chain[g->len-1];
+            if(tail==(unsigned)cell)continue;
+            if(!vsAdjacent(g,tail,(unsigned)cell)){vsInputCancel(g);break;}
+        }
+        (void)vsAdd(g,(unsigned)cell);
+    }
+    g->touchX=(int16_t)x;g->touchY=(int16_t)y;
+    return g->epoch!=epoch;
+}
+static unsigned randStep(uint32_t *seed,unsigned cap){
+    *seed=*seed*1664525u+1013904223u;return (*seed>>8)%cap;
+}
+static void traceRegression(void){
+    VsGame fast={0},slow={0};
+    uint32_t seed=0x6a09e667u;
+    unsigned cases=0,jitter=0;
+    for(unsigned size=0;size<VS_SIZE_COUNT;size++)for(unsigned hand=0;hand<2;hand++){
+        bool left=hand!=0;
+        assert(vsGridBegin(&fast,size,1)&&vsPlant(&fast,3));
+        VsLayout l=vsLayout(size);
+        for(unsigned sample=0;sample<1024;sample++){
+            vsClear(&fast);release(&fast,left);
+            unsigned first=randStep(&seed,fast.cells);
+            assert(touch(&fast,first,true,left));
+            slow=fast;
+            for(unsigned step=0;step<16;step++){
+                int x=fast.touchX,y=fast.touchY;
+                if(step<8){
+                    // Same-rectangle jitter, including extreme opposite
+                    // corners, must not add or truncate any tile.
+                    unsigned c=first/fast.rows,r=first%fast.rows;
+                    x=vsBoardOffset(left)+(int)(l.x+c*l.dx+randStep(&seed,l.w));
+                    y=(int)(l.y+r*l.dy+(c&1)*l.odd+randStep(&seed,l.h));
+                    jitter++;
+                }else if(step<12){
+                    unsigned cell=randStep(&seed,fast.cells);
+                    center(&fast,cell,left,&x,&y);
+                }else if(step<15){
+                    x=(int)randStep(&seed,256);y=(int)randStep(&seed,192);
+                }else{x=-1;y=100;}
+                bool expected=slowTrace(&slow,x,y,left);
+                assert(vsTouch(&fast,false,true,x,y,left)==expected);
+                assert(!memcmp(&fast,&slow,sizeof fast));
+                cases++;
+            }
+        }
+    }
+#ifdef VS_TRACE_QA
+    assert(vsTraceProbes<oldProbes);
+    printf("WORD HUNT TRACE QA: %u exact sweeps (%u local jitter); %u cached pixel probes vs %u original probes\n",
+           cases,jitter,vsTraceProbes,oldProbes);
+#else
+    printf("WORD HUNT TRACE QA: %u exact sweeps (%u local jitter)\n",cases,jitter);
+#endif
+}
+
 int main(void){
     VsGame g={0};unsigned cases=0;
     for(unsigned size=0;size<VS_SIZE_COUNT;size++)for(unsigned hand=0;hand<2;hand++){
@@ -84,6 +165,10 @@ int main(void){
         assert(vsHit(&g,-1,20)==-1&&vsHit(&g,20,-1)==-1);
         assert(vsHit(&g,256,20)==-1&&vsHit(&g,20,192)==-1);
     }
+#ifdef VS_TRACE_QA
+    vsTraceProbes=0;
+#endif
+    traceRegression();
     printf("WORD HUNT HIT MAP QA: %u exhaustive pixels across layouts and hands\n",pixels);
     printf("WORD HUNT INPUT QA: %u stroke cases, both hands, controller, full-board selection and canceled strokes\n",cases);
     return 0;

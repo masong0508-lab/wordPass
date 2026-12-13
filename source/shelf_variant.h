@@ -61,6 +61,11 @@ int vsHitHand(const VsGame *s,int x,int y,bool left);
 // Shared touch/physical-button input for all 21 language paths.
 void vsInputCancel(VsGame *s);
 bool vsTouch(VsGame *s,bool down,bool held,int x,int y,bool left);
+// Internal held-stroke path: caller has checked the gesture is active.
+void vsTraceMotion(VsGame *s,int x,int y,bool left);
+#ifdef VS_TRACE_QA
+extern unsigned vsTraceProbes;
+#endif
 bool vsCursorMove(VsGame *s,int dc,int dr);
 bool vsCursorSelect(VsGame *s);
 void vsMarks(const VsGame *s,uint8_t out[VS_CELLS]);

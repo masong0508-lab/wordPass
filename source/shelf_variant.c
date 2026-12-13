@@ -258,16 +258,23 @@ static void hitBuild(unsigned size){
     }
     hitSize=size;
 }
-int vsHit(const VsGame *s,int x,int y){
-    if(!s||s->size>=VS_SIZE_COUNT||s->cols!=columns[s->size]||s->rows!=rows[s->size]||
-       x<0||x>=HIT_WIDTH||y<0||y>=HIT_HEIGHT)return -1;
+static bool hitPrepare(const VsGame *s){
+    if(!s||s->size>=VS_SIZE_COUNT||s->cols!=columns[s->size]||s->rows!=rows[s->size])return false;
     if(hitSize!=s->size)hitBuild(s->size);
+    return true;
+}
+static inline int hitCached(int x,int y,unsigned stride,unsigned odd){
+    if((unsigned)x>=HIT_WIDTH||(unsigned)y>=HIT_HEIGHT)return -1;
     unsigned c=hitColumns[x];if(!c)return -1;
     c--;
-    int dy=y-(int)((c&1)*layouts[s->size].odd);
+    int dy=y-(int)((c&1)*odd);
     if(dy<0)return -1;
     unsigned r=hitRows[dy];if(!r)return -1;
-    return (int)(c*s->rows+r-1);
+    return (int)(c*stride+r-1);
+}
+int vsHit(const VsGame *s,int x,int y){
+    if((unsigned)x>=HIT_WIDTH||(unsigned)y>=HIT_HEIGHT||!hitPrepare(s))return -1;
+    return hitCached(x,y,s->rows,layouts[s->size].odd);
 }
 int vsBoardOffset(bool left){return left?52:0;}
 int vsPanelX(bool left){return left?4:206;}
@@ -275,6 +282,51 @@ int vsHitHand(const VsGame *s,int x,int y,bool left){
     if(x<0||x>=256||y<0||y>=192)return -1;
     return vsHit(s,x-vsBoardOffset(left),y);
 }
+#ifdef VS_TRACE_QA
+unsigned vsTraceProbes;
+#define TRACE_PROBE() (++vsTraceProbes)
+#else
+#define TRACE_PROBE() ((void)0)
+#endif
+static inline int traceHit(int x,int y,unsigned stride,unsigned odd){
+    TRACE_PROBE();
+    return hitCached(x,y,stride,odd);
+}
+// A held stroke uses one prepared layout. Coordinates are translated
+// to board space once, rather than revalidating the layout and hand for
+// every pixel in the Bresenham line.
+void vsTraceMotion(VsGame *s,int x,int y,bool left){
+    int ax=s->touchX,ay=s->touchY;
+    if((unsigned)ax>=256||(unsigned)ay>=192||
+       (unsigned)x>=256||(unsigned)y>=192){s->dragActive=false;return;}
+    s->touchX=(int16_t)x;s->touchY=(int16_t)y;
+    if((ax==x&&ay==y)||!hitPrepare(s))return;
+    int bx=vsBoardOffset(left);ax-=bx;x-=bx;
+    unsigned stride=s->rows,odd=layouts[s->size].odd;
+    int previous=traceHit(ax,ay,stride,odd);
+    // Tile hit boxes are rectangles. A line whose two endpoints lie
+    // within the same box cannot cross any other tile or gutter.
+    // No-op stylus jitter is therefore safe to skip completely.
+    if(previous>=0&&traceHit(x,y,stride,odd)==previous)return;
+    int dx=x>ax?x-ax:ax-x,dy=y>ay?y-ay:ay-y;
+    int sx=ax<x?1:-1,sy=ay<y?1:-1,err=dx-dy;
+    while(ax!=x||ay!=y){
+        int twice=2*err;
+        if(twice>-dy){err-=dy;ax+=sx;}
+        if(twice<dx){err+=dx;ay+=sy;}
+        int cell=traceHit(ax,ay,stride,odd);
+        if(cell==previous)continue;
+        previous=cell;
+        if(cell<0)continue;
+        if(s->len){
+            unsigned tail=s->chain[s->len-1];
+            if(tail==(unsigned)cell)continue;
+            if(!vsAdjacent(s,tail,(unsigned)cell)){s->dragActive=false;break;}
+        }
+        (void)vsAdd(s,(unsigned)cell);
+    }
+}
+#undef TRACE_PROBE
 int vsOrder(const VsGame *s,unsigned cell){for(unsigned i=0;i<s->len;i++)if(s->chain[i]==cell)return (int)i;return -1;}
 bool vsAdd(VsGame *s,unsigned cell){
     if(s->waiting||cell>=s->cells)return false;
