@@ -239,12 +239,17 @@ int dictLookup(const char *word, int len) {
 
 #ifdef WP_LATIN_GROWTH
 // The supplement is an optional immutable NitroFS WPD3 file. Keep the full
-// published dictionary in RAM for the existing hot search path. Cache only
-// the last manual query (including a miss), never a second language's data.
+// published dictionary in RAM for the existing hot search path. Cache the
+// last manual query, one tiny block of adjacent records, and the most
+// recently sampled raw record. Never retain a second language's data.
 static int extraFd = -1;
 static u32 extraOffset[MAX_LEN + 1], extraCount[MAX_LEN + 1];
 static char extraKey[MAX_LEN];
 static int extraLen, extraResult;
+enum { EXTRA_BLOCK=16 };
+static u8 extraBlock[EXTRA_BLOCK*REC_MAX],extraSample[REC_MAX];
+static u32 extraBlockFirst,extraBlockCount,extraSampleIndex;
+static int extraBlockLen,extraSampleLen;
 #ifdef WP_EN_FI_GROWTH
 static bool extraEnglishTried;
 #endif
@@ -253,6 +258,7 @@ void dictExtraClose(void)
 {
     if (extraFd >= 0) close(extraFd);
     extraFd = -1; extraLen = 0; extraResult = 0;
+    extraBlockLen=extraSampleLen=0;extraBlockCount=0;
 #ifdef WP_EN_FI_GROWTH
     extraEnglishTried=false;
 #endif
@@ -266,6 +272,27 @@ static bool extraRead(u32 off, u8 *out, size_t count)
         if (n <= 0 || (size_t)n > count) return false;
         out += n; count -= (size_t)n;
     }
+    return true;
+}
+
+// Keep all original exact binary-search comparisons. Fetch a bounded
+// group of records only when a requested ordinal is not already resident.
+// A sampled key is pinned separately, not trusted as a lookup result:
+// malformed or unordered dictionaries do not gain an acceptance shortcut.
+static bool extraRecord(int len,u32 index,u8 out[REC_MAX]){
+    if(extraFd<0||len<MIN_LEN||len>MAX_LEN||index>=extraCount[len])return false;
+    unsigned stride=recLen[len];
+    if(extraSampleLen==len&&extraSampleIndex==index){
+        memcpy(out,extraSample,stride);return true;
+    }
+    if(extraBlockLen!=len||index<extraBlockFirst||index-extraBlockFirst>=extraBlockCount){
+        u32 first=index&~(u32)(EXTRA_BLOCK-1),count=extraCount[len]-first;
+        if(count>EXTRA_BLOCK)count=EXTRA_BLOCK;
+        extraBlockLen=0;
+        if(!extraRead(extraOffset[len]+first*stride,extraBlock,(size_t)count*stride))return false;
+        extraBlockFirst=first;extraBlockCount=count;extraBlockLen=len;
+    }
+    memcpy(out,extraBlock+(index-extraBlockFirst)*stride,stride);
     return true;
 }
 
@@ -318,8 +345,9 @@ bool dictExtraSampleWord(int len,u32 seed,char out[MAX_WORD+1])
     out[0]=0;
     if(len<MIN_LEN||len>MAX_LEN||!extraReady()||!extraCount[len])return false;
     unsigned stride=recLen[len];
+    u32 index=seed%extraCount[len];
     u8 record[REC_MAX];
-    if(!extraRead(extraOffset[len]+(seed%extraCount[len])*stride,record,stride)){
+    if(!extraRecord(len,index,record)){
         dictExtraClose();
 #ifdef WP_EN_FI_GROWTH
         extraEnglishTried=true;
@@ -336,6 +364,8 @@ bool dictExtraSampleWord(int len,u32 seed,char out[MAX_WORD+1])
         out[i]=(char)('a'+ch);
     }
     out[len]=0;
+    memcpy(extraSample,record,stride);
+    extraSampleIndex=index;extraSampleLen=len;
     return true;
 }
 
@@ -357,7 +387,7 @@ int dictExtraLookup(const char *word, int len)
     u32 lo = 0, hi = extraCount[len];
     while (lo < hi) {
         u32 mid = lo + (hi - lo) / 2;
-        if (!extraRead(extraOffset[len] + mid * rec, record, (size_t)rec)) {
+        if (!extraRecord(len,mid,record)) {
             dictExtraClose();
 #ifdef WP_EN_FI_GROWTH
             extraEnglishTried=true;

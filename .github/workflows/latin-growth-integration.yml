@@ -36,7 +36,7 @@ jobs:
           cp -r data/lang stage
           python3 tools/lang/sanitize_retail.py stage
           python3 tools/lang/stage_latin_growth.py --candidates growth-candidates --lang-root stage
-          gcc -std=gnu11 -O2 -Wall -Wextra -Wshadow -Werror -DWP_LATIN_GROWTH -Itools/check/stub -Isource tools/check/latin_growth_test.c tools/check/stubs.c source/board.c source/dict.c source/pools.c source/lang.c source/langload.c source/music.c source/songs.c source/guide.c source/font.c source/ui.c source/ui_strings.c -o /tmp/latin-growth-test
+          gcc -std=gnu11 -O2 -Wall -Wextra -Wshadow -Werror -DWP_LATIN_GROWTH -Itools/check/stub -Isource tools/check/latin_growth_test.c tools/check/stubs.c source/board.c source/dict.c source/pools.c source/lang.c source/langload.c source/music.c source/songs.c source/guide.c source/font.c source/ui.c source/ui_strings.c -Wl,--wrap=lseek -o /tmp/latin-growth-test
           set -o pipefail
           /tmp/latin-growth-test stage | tee latin-growth-test.log
       - uses: actions/upload-artifact@v7

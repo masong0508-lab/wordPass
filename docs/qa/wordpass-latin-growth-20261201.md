@@ -38,3 +38,16 @@ make WP_21_MAIN=1 CYR_EXTERNAL_DIR=expanded-preview CJK_ASSETS_DIR=native-packs 
 ```
 
 Next: complete English and Finnish intake, extend automated search to the supplemental dictionary without unbounded I/O, and connect the native CJX1 reader to real source-backed packs and live gameplay. Ten languages remain below the requested growth count even if this candidate succeeds.
+
+## Follow-up: bounded streamed lookup cache
+
+The WPD3 supplemental reader retains one 16-record block (208 bytes)
+and the last sampled record (13 bytes). Binary searches still perform
+all original comparisons, including the rare-tier bit, but adjacent
+probes and the sampled ordinal no longer require repeated file reads.
+The cache is invalidated on close and every language change; an I/O
+failure still closes the supplement. The existing 900,000 genuine-word
+host regression now counts actual lseek calls against the original
+one-seek-per-probe algorithm, verifies a sampled midpoint lookup needs
+no seek, and checks cache invalidation on reopening. The new tests are
+configured, not yet reported as passing. No vocabulary or rules change.

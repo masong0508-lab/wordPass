@@ -10,6 +10,24 @@
 #include <unistd.h>
 #include <fcntl.h>
 
+// Count actual file seeks made by the same reader used on ARM9. The
+// original reader made one seek per binary-search probe.
+static unsigned long long seekCalls;
+extern off_t __real_lseek(int fd,off_t off,int whence);
+off_t __wrap_lseek(int fd,off_t off,int whence){
+    seekCalls++;
+    return __real_lseek(fd,off,whence);
+}
+static unsigned referenceProbes(u32 count,u32 index){
+    u32 lo=0,hi=count;unsigned probes=0;
+    while(lo<hi){
+        u32 mid=lo+(hi-lo)/2;probes++;
+        if(mid==index)return probes;
+        if(mid<index)lo=mid+1;else hi=mid;
+    }
+    assert(0);return 0;
+}
+
 static const int widths[21] = {0,0,0,4,4,4,4,5,6,7,7,8,8,9,9,10,11,11,12,13,13};
 static const char *codes[] = {"es","fr","de","it","pt","nl","sv","pl","da"};
 static u32 le32(const u8 *p) { return p[0] | ((u32)p[1]<<8) | ((u32)p[2]<<16) | ((u32)p[3]<<24); }
@@ -59,6 +77,7 @@ int main(int argc,char **argv)
     variants_bin=load("data/variants.bin",&n); dictInit(); poolsInit();
     S.library=LIB_FULL;S.spelling=SPELL_BOTH;
     unsigned total=0;
+    unsigned long long originalSeeks=0,actualSeeks=0;
     for(int lang=0;lang<9;lang++) {
         char path[4096];size_t nd,np,nl,ns;
         snprintf(path,sizeof path,"%s/%s/dict.bin",argv[1],codes[lang]);u8 *d=load(path,&nd);
@@ -71,8 +90,17 @@ int main(int argc,char **argv)
         for(int len=3;len<=20;len++)for(u32 i=0;i<le32(s+4+4*(len-3));i++) {
             char word[21];decode(s+off,len,word);off+=widths[len];
             assert(!dictLookup(word,len));
+            unsigned long long beforeSeek=seekCalls;
             assert(dictExtraLookup(word,len)==2);
-            if(i==0||i%997u==0){char picked[21];assert(dictExtraSampleWord(len,i,picked)&&!strcmp(word,picked));}
+            unsigned probes=referenceProbes(le32(s+4+4*(len-3)),i);
+            unsigned long long actual=seekCalls-beforeSeek;
+            assert(actual<=probes);
+            originalSeeks+=probes;actualSeeks+=actual;
+            if(i==0||i%997u==0){
+                char picked[21];assert(dictExtraSampleWord(len,i,picked)&&!strcmp(word,picked));
+                beforeSeek=seekCalls;
+                assert(dictExtraLookup(picked,len)==2&&seekCalls==beforeSeek);
+            }
             if (!sample[0] && len>=3 && len<=8 && !strchr(word,'q'))strcpy(sample,word);
             count++;
         }
@@ -89,11 +117,27 @@ int main(int argc,char **argv)
         fd=open(tmp,O_WRONLY|O_TRUNC);assert(fd>=0);s[4]=s[5]=s[6]=s[7]=255;
         assert(write(fd,s,76)==76);close(fd);assert(!dictExtraOpen(tmp));unlink(tmp);
         assert(dictExtraOpen(path)&&dictExtraLookup(sample,(int)strlen(sample))==2);
+        // Cold lookup immediately after sampling another length: keep the
+        // original comparison path but avoid rereading the sampled record.
+        assert(dictExtraOpen(path));
+        int sampleLen=(int)strlen(sample);
+        u32 nwords=le32(s+4+4*(sampleLen-3));
+        assert(nwords);
+        u32 ordinal=nwords/2;
+        char picked[21];assert(dictExtraSampleWord(sampleLen,ordinal,picked));
+        unsigned long long beforeSeek=seekCalls;
+        assert(dictExtraLookup(picked,sampleLen)==2&&seekCalls==beforeSeek);
+        // Reopening invalidates the pinned record and block.
+        assert(dictExtraOpen(path));
+        beforeSeek=seekCalls;
+        assert(dictExtraLookup(picked,sampleLen)==2&&seekCalls>beforeSeek);
         assert(langApply(0,NULL,0,NULL,0,NULL,0));
         assert(!dictExtraLookup(sample,(int)strlen(sample)));
         free(d);free(p);free(l);free(s);total+=count;
         printf("%s: %u exact lookups; rare Classic scoring, Daily/common/tutorial exclusion and lifecycle OK (%s)\n",codes[lang],count,sample);fflush(stdout);
     }
-    assert(total==900000); printf("LATIN GROWTH OK: %u real new word paths\n",total);
+    assert(total==900000&&actualSeeks*10<originalSeeks*9);
+    printf("LATIN GROWTH I/O QA: %llu actual seeks vs %llu original binary probes\n",actualSeeks,originalSeeks);
+    printf("LATIN GROWTH OK: %u real new word paths\n",total);
     return 0;
 }
