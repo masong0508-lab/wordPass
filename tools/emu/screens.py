@@ -930,7 +930,7 @@ def language_chooser():
     e = FirstBootEmu(CFG['rom'])
     assert e.state()['state'] == wp.ST_LANGPICK, 'the first boot should show the chooser'
     e.press('DOWN', settle=3); e.press('DOWN', settle=3); e.run(10)
-    save(annotate(zoom(touch(grab(e)), 1).crop((0, 0, 172, 192)), 3, [('m', 1, 86, 28, 'L'), ('m', 2, 86, 60, 'R'), ('m', 3, 86, 172, 'L')], margin=40), 'language_chooser.png')
+    save(annotate(zoom(touch(grab(e)), 1), 3, [('m', 1, 68, 28, 'L'), ('m', 2, 68, 54, 'R'), ('m', 3, 128, 177, 'L')], margin=40), 'language_chooser.png')
 
 @shot('title_language.png')
 def title_language():

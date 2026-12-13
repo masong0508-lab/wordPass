@@ -35,6 +35,12 @@ FAIL_NONE, FAIL_FIRE, FAIL_SCORCH, FAIL_WORDS = 0, 1, 2, 3
 CUE_NONE, CUE_GHOST, CUE_TAIL, CUE_PEEKBTN, CUE_ARMED = range(5)
 ST_TITLE, ST_PLAY, ST_PASSED, ST_FAIL, ST_PAUSE, ST_OPTIONS, ST_STATS, ST_GUIDE, ST_LANGPICK = range(9)
 
+def language_pick_xy(index):
+    """Touch center in the uniform 11-row language selector."""
+    if not 0 <= index < 22:
+        raise ValueError("invalid language ID")
+    return 68 + 120 * (index // 11), 28 + 13 * (index % 11)
+
 # byte offsets into DebugView (source/debug.c pins every one of these with _Static_assert)
 OFF = {
     'magic': 0, 'frame': 4,

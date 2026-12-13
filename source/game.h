@@ -353,7 +353,8 @@ void gfxTipFlip(int dir);             // the title's tip card: -1 previous, +1 n
 int  gfxTipIndex(void);               // debug: which tip card shows
 bool gfxInTitleOptions(int px, int py);
 bool gfxInTitleLedger(int px, int py);   // the BEST line under the title buttons: opens THE LEDGER
-int  gfxLangPickRowAt(int px, int py);  // the chooser's row under a touch (0..LANG_COUNT-1), -1 none
+int  gfxLangPickRowAt(int px, int py);  // stable language ID under a touch, -1 none
+int  gfxLangPickAcross(int index,int dir); // horizontal counterpart, -1 if absent
 bool gfxInTitleLanguage(int px, int py); // the language tag in the title's other top corner: opens the language chooser
 bool gfxInTitleGuide(int px, int py);    // the GUIDE button in the title's top corner
 enum { GH_NONE = -1, GH_BACK = 0, GH_PREV, GH_NEXT, GH_DOT };

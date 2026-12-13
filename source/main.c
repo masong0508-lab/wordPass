@@ -1374,7 +1374,11 @@ int main(void)
             case ST_LANGPICK: {  // tap a language, or UP/DOWN and A; B backs out once a language has been chosen
                 int hit = (down & KEY_TOUCH) ? gfxLangPickRowAt(t.px, t.py) : -1;
                 if (down & KEY_UP)   G.langPick = pickerNextAvailable(G.langPick, -1);
-                if (down & KEY_DOWN) G.langPick = pickerNextAvailable(G.langPick, 1);
+                else if (down & KEY_DOWN) G.langPick = pickerNextAvailable(G.langPick, 1);
+                else if(down&(KEY_LEFT|KEY_RIGHT)){
+                    int next=gfxLangPickAcross(G.langPick,(down&KEY_LEFT)?-1:1);
+                    if(next>=0&&pickerAvailable(next))G.langPick=next;
+                }
                 bool go = (down & (KEY_A | KEY_START)) != 0;
                 if (hit >= 0 && pickerAvailable(hit)) { G.langPick = hit; go = true; }
                 if ((down & KEY_B) && S.languageChosen) { G.state = G.langFrom; break; }

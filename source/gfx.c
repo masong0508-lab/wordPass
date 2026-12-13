@@ -1,6 +1,7 @@
 // Software renderer: Bejeweled gems in an N+ frame, two 16-bit bitmap screens,
 // particles, floating popups, hardware fades and screen shake.
 #include "game.h"
+#include "lang_picker.h"
 #include "legendary.h"
 #include "shelf_variant.h"
 #include "shelf_career.h"
@@ -4661,104 +4662,73 @@ static void drawPauseCard(const Game *g)
     }
 }
 
-// Normal releases retain the same 11-language chooser and its geometry.
-// Only the separate engineering ROM exposes two extra, NON-persistent test
-// destinations. Compact the rows there so all 13 choices fit without scroll.
-#ifdef WP_CYR_PREVIEW
-#define PICK_Y0 23
-#define PICK_DY 12
+// One visual language list for retail, engineering and integrated builds.
+// Preserve the language IDs and order: only the geometry changes.
+#ifdef WP_CJK_MAIN
+#define PICK_COUNT LANG_PICK_COUNT
+#elif defined(WP_CYR_PREVIEW)
 #define PICK_COUNT (LANG_COUNT + 2)
 #else
-#define PICK_Y0 22
-#define PICK_DY 13
 #define PICK_COUNT LANG_COUNT
 #endif
-int gfxLangPickRowAt(int x, int y)
-{
-#ifdef WP_CJK_MAIN
-#ifdef WP_20_MAIN
-    if(x>=174&&x<252&&y>=CJ_PICK_Y0&&y<CJ_PICK_Y0+CJ_PICK_DY*CJ_LOCALE_COUNT){
-        int r=(y-CJ_PICK_Y0)/CJ_PICK_DY;
-        return (y-CJ_PICK_Y0)%CJ_PICK_DY<CJ_PICK_HEIGHT?LANG_ZH_HANS+r:-1;
-    }
-#else
-    if(x>=174&&x<252&&y>=28&&y<148){
-        int r=(y-28)/40;
-        if((y-28)%40<35)return LANG_ZH_HANS+r;
-    }
-#endif
-#endif
-    if (x < 12 || x >= 160 || y < PICK_Y0) return -1;
-    int r = (y - PICK_Y0) / PICK_DY;
-    return r < PICK_COUNT ? r : -1;
-}
+int gfxLangPickRowAt(int x,int y){return lpHit(PICK_COUNT,x,y);}
+int gfxLangPickAcross(int index,int dir){return lpAcross(PICK_COUNT,index,dir);}
 
-static void drawLangPick(const Game *g)
-{
-    int savedX0 = boardX0;
-    boardX0 = 0;
-    fillRect(0, 0, SCREEN_W, SCREEN_H, BLACK);
-    drawBoardDots();
-    drawBoardFrame();
-    boardX0 = savedX0;
-    drawTextShadow(86-textWidth(menuLabel(UI_LP_TITLE),2)/2,7,menuLabel(UI_LP_TITLE),GOLD_LT,2);
-    for (int i = 0; i < PICK_COUNT; i++) {
-        int y = PICK_Y0 + i * PICK_DY;
-        bool on = i == g->langPick;
-        bool ok = i < LANG_COUNT ? langAvailable(i) : true;
-        if (on) { fillRect(12, y, 148, PICK_DY - 1, lerp15(BLACK, ACCENT, 4)); rectOutline(12, y, 148, PICK_DY - 1, ACCENT); }
+static bool langPickAvailable(int index){
+    if(index<LANG_COUNT)return langAvailable(index);
 #ifdef WP_CYR_PREVIEW
-        if (i >= LANG_COUNT) {
-            // Native Cyrillic script and unmistakable beta status; never
-            // misrepresent these starter packs as fully translated locales.
-            const char *name = i == LANG_COUNT ? "РУССКИЙ" : "УКРАЇНСЬКА";
-            drawText(21, y + 2, name, on ? WHITE : INK, 1);
-#ifdef WP_CYR_MAIN
-            drawText(122,y+2,"BETA",on?GOLD_LT:DIM_TEXT,1);
-            if (S.language==i) drawChar(14,y+2,'*',GOLD_LT,1);
-#else
-            drawText(122, y + 2, "DEMO", on ? GOLD_LT : DIM_TEXT, 1);
+    if(index<LANG_COUNT+2)return true;
 #endif
-            continue;
-        }
-#endif
-        drawText(86 - textWidth(langName(i), 1) / 2, y + 3, langName(i), on ? WHITE : ok ? INK : DIM2, 1);
-        if (i == S.language) drawChar(18, y + 3, '*', GOLD_LT, 1);
-    }
-#ifdef WP_CYR_PREVIEW
-#ifdef WP_CYR_MAIN
-    drawTextCenter(86,181,g->msgTimer>0?g->msg:"RU/UK BETA",g->msgTimer>0?FIRE2:DIM_TEXT,1);
 #ifdef WP_CJK_MAIN
-#ifdef WP_20_MAIN
-    drawTextCenter(213,12,"MORE LANGS",GOLD_LT,1);
-    for(int i=0;i<CJ_LOCALE_COUNT;i++){
-        int y=CJ_PICK_Y0+CJ_PICK_DY*i;bool on=g->langPick==LANG_ZH_HANS+i;
-        u16 fg=cjkAvailable(i)?WHITE:DIM_TEXT;
-        fillRect(174,y,78,CJ_PICK_HEIGHT,on?DIM:BLACK);
-        rectOutline(174,y,78,CJ_PICK_HEIGHT,on?GOLD_LT:ACCENT);
-        drawTextCenter(213,y+(CJ_PICK_HEIGHT-7)/2,cjkLocaleName(i),fg,1);
-        if(S.language==LANG_ZH_HANS+i)drawChar(176,y+2,'*',GOLD_LT,1);
+    return cjkAvailable(index-LANG_ZH_HANS);
+#else
+    return false;
+#endif
+}
+static const char *langPickName(int index){
+    if(index<LANG_COUNT)return langName(index);
+#ifdef WP_CYR_PREVIEW
+    if(index==LANG_COUNT)return "РУССКИЙ";
+    if(index==LANG_COUNT+1)return "УКРАЇНСЬКА";
+#endif
+#ifdef WP_CJK_MAIN
+    if(index==LANG_ZH_HANS)return "CHINESE SIMP.";
+    if(index==LANG_ZH_HANT)return "CHINESE TRAD.";
+    return cjkLocaleName(index-LANG_ZH_HANS);
+#else
+    return "";
+#endif
+}
+static void drawLangPick(const Game *g){
+    fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);
+    const char *heading=menuLabel(UI_LP_TITLE);
+    drawTextCenter(128,4,heading,GOLD_LT,textWidth(heading,2)<=236?2:1);
+    for(int i=0;i<PICK_COUNT;i++){
+        int x=lpX(i),y=lpY(i),w=lpWidth(PICK_COUNT);
+        bool on=i==g->langPick,ok=langPickAvailable(i);
+        if(on){
+            fillRect(x,y,w,LP_HEIGHT,lerp15(BLACK,ACCENT,4));
+            fillRect(x,y,2,LP_HEIGHT,ACCENT);
+        }
+        drawText(x+8,y+2,langPickName(i),!ok?DIM_TEXT:on?WHITE:INK,1);
+        if(i==S.language&&ok)fillRect(x+w-9,y+4,4,4,GOLD_LT);
     }
+    // One status line instead of permanent per-row badges and beta labels.
+    const char *footer=S.languageChosen?"A: SELECT   B: BACK":"TAP A LANGUAGE OR PRESS A";
+    u16 color=DIM_TEXT;
+#ifdef WP_CYR_PREVIEW
+    if(g->langPick>=LANG_COUNT&&g->langPick<LANG_COUNT+2){
+#ifdef WP_CYR_MAIN
+        footer="RU / UK BETA   A: SELECT";
 #else
-    drawTextCenter(213,12,"CJK BETA",GOLD_LT,1);
-    for(int i=0;i<3;i++){
-        int y=28+i*40;bool on=g->langPick==LANG_ZH_HANS+i;
-        u16 fg=cjkAvailable(i)?WHITE:DIM_TEXT;
-        fillRect(174,y,78,35,on?DIM:BLACK);
-        rectOutline(174,y,78,35,on?GOLD_LT:ACCENT);
-        drawTextCenter(213,y+5,i==2?"JAPANESE":"CHINESE",fg,1);
-        drawTextCenter(213,y+17,i==0?"SIMPLIFIED":i==1?"TRADITIONAL":"KANA/KANJI",fg,1);
-        if(S.language==LANG_ZH_HANS+i)drawChar(176,y+27,'*',GOLD_LT,1);
+        footer="RU / UK DEMO   A: SELECT";
+#endif
     }
 #endif
-#endif
-#else
-    drawTextCenter(86,181,"RU/UK: TEST WORDS",DIM_TEXT,1);
-#endif
-#else
-    if (langLoadFailed()) drawTextCenter(86, 172, ui(UI_OP_LANGFAIL), FIRE2, 1);
-    else drawTextCenter(86, 172, ui(UI_LP_HINT), DIM_TEXT, 1);
-#endif
+    if(langLoadFailed()){footer=ui(UI_OP_LANGFAIL);color=FIRE2;}
+    if(g->msgTimer>0&&g->msg[0]){footer=g->msg;color=FIRE2;}
+    if(textWidth(footer,1)>236)footer="LANGUAGE UNAVAILABLE";
+    drawTextCenter(128,177,footer,color,1);
 }
 
 static void drawOverlay(const Game *g)
@@ -5196,6 +5166,9 @@ void gfxFrame(const Game *g)
     static unsigned cjkBankEpoch[2],cjkBankValid;
     if(g->state!=ST_CJK_PLAY&&g->state!=ST_NATIVE_HUNT)cjkBankValid=0;
 #endif
+    static unsigned pickerBankValid;
+    static int pickerBankFocus[2],pickerBankLanguage[2];
+    if(g->state!=ST_LANGPICK)pickerBankValid=0;
     static unsigned variantBankEpoch[2],variantBankValid;
     if(g->state!=ST_VARIANT)variantBankValid=0;
     static unsigned legendBankEpoch[2],legendBankValid;
@@ -5240,7 +5213,18 @@ void gfxFrame(const Game *g)
         PROF(0); PROF(1); PROF(2); PROF(3); PROF(4);
     } else
 #endif
-    if (menuState(g->state)) {
+    if(g->state==ST_LANGPICK){
+        unsigned bank=(unsigned)backBank&1u,bit=1u<<bank;
+        // Messages can change during a failed load. Otherwise a stationary
+        // chooser is immutable until focus or the saved selection changes.
+        bool message=g->msgTimer>0||langLoadFailed();
+        if(message||!(pickerBankValid&bit)||pickerBankFocus[bank]!=g->langPick||
+           pickerBankLanguage[bank]!=S.language){
+            drawLangPick(g);pickerBankFocus[bank]=g->langPick;pickerBankLanguage[bank]=S.language;
+            if(message)pickerBankValid&=~bit;else pickerBankValid|=bit;
+        }
+        PROF(0); PROF(1); PROF(2); PROF(3); PROF(4);
+    } else if (menuState(g->state)) {
         // menus paint their own black strip and frame: no board, no panel. Particles and
         // popups that outlive the game go on top of the menu, not under it.
         PROF(0); PROF(1); PROF(2); PROF(3);

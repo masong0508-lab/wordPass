@@ -2367,7 +2367,7 @@ def _():
     set_hand(False); to_title(); e.set_language(0)
     e.tap(40, 15, settle=10); assert e.state()['state'] == ST_LANGPICK, 'tapping the tag opens the language chooser'
     e.shot(f'{out}/rules_lang_picker.png'); px = e.pixels()
-    edge = [(x, y) for y in range(192 + 20, 192 + 168) for x in list(range(5, 11)) + list(range(161, 169)) if sum(px[x, y]) > 250 and sum(px[x, y]) < 700 and False] or [(x, y) for y in range(192 + 24, 192 + 165) for x in list(range(5, 11)) + list(range(161, 169)) if sum(px[x, y]) > 250]
+    edge = [(x,y) for y in range(192+22,192+164) for x in list(range(0,12))+list(range(244,256)) if sum(px[x,y])>250]
     assert not edge, f'the chooser reaches the frame: {edge[:3]}'
     e.tap(60, 22 + 13 * 1 + 6, settle=10); n = 0     # the second row: Espanol
     while e.state()['language'] != 1 and n < 400: e.run(5); n += 5
