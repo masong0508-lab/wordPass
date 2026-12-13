@@ -443,3 +443,12 @@ board restoration. Also migrate the Cyrillic lifecycle test's remaining
 old chooser coordinates to the shared language selector helper. The
 previous revision passed host tests and DS compilation; this revision
 requires its own verification. No measured FPS improvement is claimed.
+
+## Follow-up: free recovery of an overlong correct target
+
+If a Word Hunt chain already spells the full target but has accidental
+trailing tiles, the hint button now removes only the excess. The correct
+spelling path, score and paid hint count are retained, even when the hint
+allowance is exhausted. The same rule applies to Latin and native tiles.
+Tests cover planted and alternate routes, full allowance consumption,
+exact path retention and subsequent successful submission.

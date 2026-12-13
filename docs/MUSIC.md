@@ -455,3 +455,9 @@ The original failure stinger bypasses melodic ducking so its authored
 stab remains foreground. The standalone C mixer test was compiled from
 Git-blob-verified source and passed 100,000 seeded overlap vectors.
 Full sequencer and emulator verification are still pending.
+
+The failure stinger's hook voice is now explicitly protected with the
+alarm, chime and action noise. Accompaniment is attenuated first; if an
+extreme foreground-only mix exceeds the channel budget, it is scaled
+as a last resort. The regression fixture preserves the original 80/70/
+80/110-unit scorch onset even while music voices are still releasing.

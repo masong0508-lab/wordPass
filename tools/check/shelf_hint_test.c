@@ -79,6 +79,35 @@ int main(void){
     assert(nh.grid.hintCell==1&&nh.grid.hintUses==1);
     for(unsigned i=1;i<5;i++)assert(vsAdd(&nh.grid,nr[i]));
     assert(!nhHint(&nh)&&nhSubmit(&nh,lookup,NULL)==VS_TARGET);
+    // Full target plus an accidental extra tile: free correction even
+    // after all paid hints are used. Preserve a valid alternate prefix.
+    for(unsigned alternate=0;alternate<2;alternate++){
+        assert(vsBegin(&g,VS_SMALL,7,&rules)&&vsDeal(&g,"book"));
+        memcpy(g.solution,original,sizeof original);
+        for(unsigned i=0;i<4;i++)g.tile[original[i]]=(uint8_t)("book"[i]-'a');
+        g.tile[5]='b'-'a';g.tile[4]='x'-'a';
+        const uint8_t *path=alternate?alternative:original;
+        for(unsigned i=0;i<4;i++)assert(vsAdd(&g,path[i]));
+        assert(vsAdd(&g,4)&&vsTargetPrefix(&g)==4);
+        g.hintUses=VS_HINT_MAX;g.rejected=true;g.dragActive=true;
+        unsigned epoch=g.epoch;uint32_t score=g.score;
+        assert(vsHint(&g)&&g.len==4&&g.hintUses==VS_HINT_MAX);
+        assert(!g.rejected&&!g.dragActive&&g.epoch==epoch+1&&g.score==score);
+        assert(!memcmp(g.chain,path,4)&&!vsHint(&g));
+        assert(vsSubmit(&g,latin,NULL)==VS_TARGET);
+        assert(nhBegin(&nh,VS_SMALL,7)&&nhDeal(&nh,target,5,draw,NULL));
+        memcpy(nh.grid.solution,nr,sizeof nr);
+        for(unsigned i=0;i<5;i++)nh.tiles[nr[i]]=target[i];
+        nh.tiles[5]=target[0];
+        assert(vsAdd(&nh.grid,alternate?5:0));
+        for(unsigned i=1;i<5;i++)assert(vsAdd(&nh.grid,nr[i]));
+        // Even column 0, row 4 -> odd column 1, row 3.
+        assert(vsAdd(&nh.grid,8)&&nhTargetPrefix(&nh)==5);
+        nh.grid.hintUses=VS_HINT_MAX;
+        assert(nhHint(&nh)&&nh.grid.len==5&&nh.grid.hintUses==VS_HINT_MAX);
+        assert(nh.grid.chain[0]==(alternate?5:0)&&!nhHint(&nh));
+        assert(nhSubmit(&nh,lookup,NULL)==VS_TARGET);
+    }
     const unsigned starts[]={8,20,40},ends[]={25,56,64},nativeStarts[]={4,6,12},nativeEnds[]={8,14,20};
     for(unsigned size=0;size<VS_SIZE_COUNT;size++){
         assert(vsGridBegin(&g,size,0));

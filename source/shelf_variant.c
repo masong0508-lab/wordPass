@@ -309,10 +309,16 @@ bool vsHintPrefix(VsGame *s,unsigned spelledPrefix){
        s->cells>VS_CELLS||s->len>s->cells)return false;
     unsigned prefix=0;
     while(prefix<s->len&&prefix<s->targetTiles&&s->chain[prefix]==s->solution[prefix])prefix++;
-    // A complete correctly spelled selection needs no hint, even if it
-    // follows an entirely different path. An overlong chain can still be
-    // aligned to a shorter valid prefix below.
-    if(prefix==s->targetTiles||(spelledPrefix==s->targetTiles&&s->len==s->targetTiles))return false;
+    // If the entire target is already spelled, never spend a paid hint.
+    // A trailing accidental tile is removable without changing the valid
+    // path or streak, including a spelling-valid alternate route.
+    if(prefix==s->targetTiles||spelledPrefix==s->targetTiles){
+        if(s->len<=s->targetTiles)return false;
+        s->len=s->targetTiles;
+        s->hintShown=s->rejected=s->dragActive=false;
+        s->sideBlocked=VS_SIDE_OK;s->epoch++;
+        return true;
+    }
     unsigned candidate=spelledPrefix;
     if(candidate>=s->targetTiles)candidate=s->targetTiles-1;
     if(candidate>s->len)candidate=s->len;

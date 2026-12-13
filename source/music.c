@@ -682,6 +682,9 @@ static void sendMix(void){
     unsigned levels[NVOICE];
     unsigned foreground=(1u<<V_ALARM)|(1u<<V_CHIME);
     if(sfxNoise.prio>0)foreground|=1u<<V_NOISE2;
+    // The failure stab uses the hook as a fourth foreground voice.
+    // Its authored 80-unit onset must not be reduced by a fading bed.
+    if(failPhase==FP_STINGER)foreground|=1u<<V_HOOK;
     for(int v=0;v<NVOICE;v++)levels[v]=(unsigned)V[v].out;
     mmHeadroom(levels,foreground);
     for(int v=0;v<NVOICE;v++)if(lastSent[v]!=(s16)levels[v]){

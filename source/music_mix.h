@@ -21,17 +21,26 @@ static inline unsigned mmMelody(unsigned level,unsigned gain,bool pulse){
     return level*scale>>8;
 }
 // Conservative aggregate channel-volume budget, not a measured PCM peak.
-// Foreground voices remain unchanged; attenuate only accompaniment.
-// The three protected voices can sum to at most 381 (3*127).
+// Normally foreground voices remain unchanged; attenuate accompaniment
+// first. A four-voice failure sting can exceed the budget only in an
+// extreme mix, so provide a bounded foreground-only fallback.
 static inline void mmHeadroom(unsigned levels[MM_VOICES],unsigned foreground){
     unsigned front=0,bed=0;
     for(unsigned i=0;i<MM_VOICES;i++){
         if(foreground&(1u<<i))front+=levels[i];else bed+=levels[i];
     }
-    if(front+bed<=MM_BUDGET||!bed)return;
-    unsigned room=front<MM_BUDGET?MM_BUDGET-front:0;
+    if(front+bed<=MM_BUDGET)return;
+    if(front>=MM_BUDGET){
+        // Silence the bed before reducing any foreground. No division by
+        // zero: front is at least the nonzero budget in this branch.
+        unsigned gain=(MM_BUDGET<<8)/front;
+        for(unsigned i=0;i<MM_VOICES;i++)
+            levels[i]=(foreground&(1u<<i))?levels[i]*gain>>8:0;
+        return;
+    }
+    if(!bed)return;
     // One division per overloaded frame, not per voice. Round down.
-    unsigned gain=(room<<8)/bed;
+    unsigned gain=((MM_BUDGET-front)<<8)/bed;
     for(unsigned i=0;i<MM_VOICES;i++)
         if(!(foreground&(1u<<i)))levels[i]=levels[i]*gain>>8;
 }
