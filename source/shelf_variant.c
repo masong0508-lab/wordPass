@@ -205,15 +205,35 @@ bool vsPlantBonus(VsGame *s,uint8_t reserved[VS_CELLS],const char *word){
     for(unsigned i=0;i<n;i++)s->tile[route[i]]=keys[i];
     return true;
 }
+// Shared single-layout hit cache, rebuilt only when board size changes.
+// Zero denotes a gutter; 1-based column/row indices avoid signed sentinels.
+// A stylus sweep can sample hundreds of pixels without runtime division.
+enum { HIT_WIDTH=204,HIT_HEIGHT=192 };
+static uint8_t hitColumns[HIT_WIDTH],hitRows[HIT_HEIGHT];
+static unsigned hitSize=VS_SIZE_COUNT;
+static void hitBuild(unsigned size){
+    VsLayout l=layouts[size];
+    memset(hitColumns,0,sizeof hitColumns);memset(hitRows,0,sizeof hitRows);
+    for(unsigned c=0;c<columns[size];c++){
+        unsigned start=l.x+c*l.dx;
+        for(unsigned x=start;x<start+l.w&&x<HIT_WIDTH;x++)hitColumns[x]=(uint8_t)(c+1);
+    }
+    for(unsigned r=0;r<rows[size];r++){
+        unsigned start=l.y+r*l.dy;
+        for(unsigned y=start;y<start+l.h&&y<HIT_HEIGHT;y++)hitRows[y]=(uint8_t)(r+1);
+    }
+    hitSize=size;
+}
 int vsHit(const VsGame *s,int x,int y){
-    VsLayout l=vsLayout(s->size);int dx=x-(int)l.x;
-    if(dx<0)return -1;
-    unsigned c=(unsigned)dx/l.dx;if(c>=s->cols||(unsigned)dx%l.dx>=l.w)return -1;
-    int dy=y-(int)l.y-(int)((c&1)*l.odd);
+    if(!s||s->size>=VS_SIZE_COUNT||s->cols!=columns[s->size]||s->rows!=rows[s->size]||
+       x<0||x>=HIT_WIDTH||y<0||y>=HIT_HEIGHT)return -1;
+    if(hitSize!=s->size)hitBuild(s->size);
+    unsigned c=hitColumns[x];if(!c)return -1;
+    c--;
+    int dy=y-(int)((c&1)*layouts[s->size].odd);
     if(dy<0)return -1;
-    unsigned r=(unsigned)dy/l.dy;
-    if(r>=s->rows||(unsigned)dy%l.dy>=l.h)return -1;
-    return (int)(c*s->rows+r);
+    unsigned r=hitRows[dy];if(!r)return -1;
+    return (int)(c*s->rows+r-1);
 }
 int vsBoardOffset(bool left){return left?52:0;}
 int vsPanelX(bool left){return left?4:206;}

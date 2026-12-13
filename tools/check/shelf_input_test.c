@@ -60,6 +60,31 @@ int main(void){
         assert(!vsTouch(&g,false,true,-1,100,left)&&!g.dragActive);
         cases++;
     }
+    // Compare every touch-screen pixel against the old arithmetic geometry.
+    // Alternate board sizes to exercise cache replacement and both hands.
+    unsigned pixels=0;
+    for(unsigned pass=0;pass<2;pass++)for(unsigned index=0;index<VS_SIZE_COUNT;index++){
+        unsigned size=pass?VS_SIZE_COUNT-1-index:index;
+        assert(vsGridBegin(&g,size,0));
+        VsLayout l=vsLayout(size);
+        for(unsigned hand=0;hand<2;hand++)for(int y=0;y<192;y++)for(int x=0;x<256;x++){
+            int dx=x-vsBoardOffset(hand!=0)-(int)l.x,expected=-1;
+            if(dx>=0){
+                unsigned c=(unsigned)dx/l.dx;
+                if(c<g.cols&&(unsigned)dx%l.dx<l.w){
+                    int dy=y-(int)l.y-(int)((c&1)*l.odd);
+                    if(dy>=0){
+                        unsigned r=(unsigned)dy/l.dy;
+                        if(r<g.rows&&(unsigned)dy%l.dy<l.h)expected=(int)(c*g.rows+r);
+                    }
+                }
+            }
+            assert(vsHitHand(&g,x,y,hand!=0)==expected);pixels++;
+        }
+        assert(vsHit(&g,-1,20)==-1&&vsHit(&g,20,-1)==-1);
+        assert(vsHit(&g,256,20)==-1&&vsHit(&g,20,192)==-1);
+    }
+    printf("WORD HUNT HIT MAP QA: %u exhaustive pixels across layouts and hands\n",pixels);
     printf("WORD HUNT INPUT QA: %u stroke cases, both hands, controller, full-board selection and canceled strokes\n",cases);
     return 0;
 }
