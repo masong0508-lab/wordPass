@@ -1,7 +1,9 @@
 #include "cjk_stream.h"
 #include <string.h>
 
-enum { HEAD=20, ENTRY_MAX=2*CJ_STREAM_MAX+8, MAX_COUNT=250000, MAX_SIZE=32*1024*1024 };
+enum { HEAD=20, ENTRY_MAX=2*CJ_STREAM_MAX+8, MAX_COUNT=250000, MAX_SIZE=32*1024*1024,
+       RECORD_BLOCK=4 };
+_Static_assert(RECORD_BLOCK*ENTRY_MAX<=sizeof(((CjStreamLoad *)0)->entries),"record cache capacity");
 static unsigned r16(const unsigned char *p){return p[0]|((unsigned)p[1]<<8);}
 static uint32_t r32(const unsigned char *p){return r16(p)|((uint32_t)r16(p+2)<<16);}
 static uint32_t hash(uint32_t h,const unsigned char *p,size_t n){while(n--)h=(h^*p++)*16777619u;return h;}
@@ -175,13 +177,28 @@ bool cjStreamOpenMatching(CjStream *s,const char *path,const CjPack *base,const 
     bool ok=!ferror(f);fclose(f);
     return ok&&cjStreamOpen(s,path,base,h,locale);
 }
-static bool entry(CjStream *s,unsigned index,unsigned char *raw){
+// A complete, immutable validated stream can share its retired glyph
+// scratch with a four-record read cache. Keep the original binary
+// comparisons and ordinals; a block hit simply avoids a redundant seek.
+// This never overlaps an incremental validation pass (file is NULL then).
+static const unsigned char *entry(CjStream *s,unsigned index){
+    if(!s||!s->file||s->load.file||index>=s->count||
+       (s->width!=CJ_MAX&&s->width!=CJ_STREAM_MAX))return NULL;
     unsigned stride=2*s->width+8;
-    return s->file&&index<s->count&&!fseek(s->file,(long)(HEAD+stride*index),SEEK_SET)&&readAll(s->file,raw,stride);
+    if(index<s->recordFirst||index-s->recordFirst>=s->recordCount){
+        unsigned first=index&~(unsigned)(RECORD_BLOCK-1);
+        unsigned count=s->count-first;
+        if(count>RECORD_BLOCK)count=RECORD_BLOCK;
+        s->recordCount=0; // never expose a partial read
+        if(fseek(s->file,(long)(HEAD+stride*first),SEEK_SET)||
+           !readAll(s->file,s->load.entries,stride*count))return NULL;
+        s->recordFirst=first;s->recordCount=count;
+    }
+    return s->load.entries+stride*(index-s->recordFirst);
 }
 unsigned cjStreamKey(CjStream *s,unsigned index,uint16_t out[CJ_STREAM_MAX]){
     if(!s||!out||!s->file||s->width>CJ_STREAM_MAX||s->width<2)return 0;
-    unsigned char raw[ENTRY_MAX];if(!entry(s,index,raw))return 0;
+    const unsigned char *raw=entry(s,index);if(!raw)return 0;
     unsigned n=0;bool padding=false;
     for(unsigned i=0;i<s->width;i++){
         unsigned cp=r16(raw+2*i);
@@ -213,9 +230,9 @@ int cjStreamFind(CjStream *s,const uint16_t *tiles,unsigned len){
         if(cmp<0)fl=m+1;else fh=m;
     }
     unsigned lo=fl?fl*s->fenceStep+1:0,hi=fl<s->fenceCount?(fl+1)*s->fenceStep:s->count;
-    unsigned char raw[ENTRY_MAX];
     while(result<0&&lo<hi){
-        unsigned m=lo+(hi-lo)/2;if(!entry(s,m,raw))return -1;
+        unsigned m=lo+(hi-lo)/2;
+        const unsigned char *raw=entry(s,m);if(!raw)return -1;
         int cmp=compare(raw,key,s->width);if(!cmp){result=(int)m;break;}
         if(cmp<0)lo=m+1;else hi=m;
     }
@@ -245,7 +262,7 @@ bool cjStreamText(CjStream *s,unsigned index,const char **reading,const char **m
         *reading=(const char *)s->cache;*meaning=(const char *)s->cache+s->meaningOffset;return true;
     }
     s->textIndex=index;s->meaningOffset=0;
-    unsigned char raw[ENTRY_MAX];if(!entry(s,index,raw))return false;
+    const unsigned char *raw=entry(s,index);if(!raw)return false;
     unsigned fields=2*s->width;
     uint32_t off=r32(raw+fields);unsigned n=r16(raw+fields+4);
     if(n<3||n>sizeof s->cache||off>s->textBytes||n>s->textBytes-off||

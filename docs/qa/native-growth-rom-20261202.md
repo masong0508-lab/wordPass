@@ -105,3 +105,22 @@ now checks all sparse boundaries and reset behavior as well.
 The isolated test does not validate the real base loader, emulator,
 physical hardware speed, or generated vocabulary totals. The larger
 candidate ROM, source intake jobs and complete CI remain unverified.
+
+## Follow-up: reuse validation storage for streamed record reads
+
+The full c3171e2 combined package passed all six emulator suites and the
+original DS memory gate, including the normal-order Grand Shelf test.
+Native CJX1/CJX2 lookup, sampling and metadata decoding now share a
+four-record cache. The 256-byte glyph-validation scratch is reused only
+after the full checksum/ordering scan publishes the stream. Two ordinal
+fields are the only new persistent storage (8 bytes on ARM9). No packed
+file or record ID changes. Cache hits retain the original binary search
+comparisons; incomplete reads invalidate the block, and closing the
+stream clears it. Metadata uses a separate existing text cache.
+
+The combined host job counts real fseek calls over all 100,000 fixture
+CJX1 records and all 200,000 long CJX2 records, compares them with the
+uncached fence-aware binary search, checks adjacent record reuse and
+retains corruption/metadata/lifecycle coverage. These new tests and the
+new DS memory/ROM verification are pending. The earlier fully verified
+c3171e2 package remains available.

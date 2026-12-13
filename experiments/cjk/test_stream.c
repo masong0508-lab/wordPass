@@ -2,6 +2,27 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#ifdef CJ_STREAM_IO_TEST
+static unsigned long long seekCalls;
+extern int __real_fseek(FILE *,long,int);
+int __wrap_fseek(FILE *f,long offset,int whence){
+    seekCalls++;
+    return __real_fseek(f,offset,whence);
+}
+static unsigned referenceProbes(const CjStream *s,unsigned index){
+    if(index&&index%s->fenceStep==0&&index/s->fenceStep<=s->fenceCount)return 0;
+    unsigned block=index/s->fenceStep;
+    unsigned lo=block?block*s->fenceStep+1:0;
+    unsigned hi=block<s->fenceCount?(block+1)*s->fenceStep:s->count;
+    unsigned probes=0;
+    while(lo<hi){
+        unsigned mid=lo+(hi-lo)/2;probes++;
+        if(mid==index)return probes;
+        if(mid<index)lo=mid+1;else hi=mid;
+    }
+    assert(0);return 0;
+}
+#endif
 static void path(char *out,const char *dir,const char *file){int n=snprintf(out,512,"%s/%s",dir,file);assert(n>0&&n<512);}
 static uint32_t stamp(const char *p){FILE *f=fopen(p,"rb");assert(f);uint32_t h=2166136261u;int c;while((c=fgetc(f))!=EOF)h=(h^(unsigned)c)*16777619u;assert(!ferror(f));fclose(f);return h;}
 int main(int argc,char **argv){
@@ -33,12 +54,38 @@ int main(int argc,char **argv){
     assert(cjStreamLengthKey(&stream,4,true,endpoint)==4&&cjStreamFind(&stream,endpoint,4)==99999);
     assert(!cjStreamLengthKey(&stream,3,false,endpoint)&&!cjStreamLengthKey(&stream,21,false,endpoint));
     assert(!cjStreamLengthKey(&stream,4,false,NULL));
+#ifdef CJ_STREAM_IO_TEST
+    unsigned long long originalSeeks=0,actualSeeks=0;
+#endif
     for(unsigned i=0;i<100000;i++){
         uint16_t key[4];unsigned v=i;
         for(int j=3;j>=0;j--){key[j]=(uint16_t)('a'+v%26);v/=26;}
+#ifdef CJ_STREAM_IO_TEST
+        unsigned long long beforeSeek=seekCalls;
+#endif
         assert(cjStreamFind(&stream,key,4)==(int)i);
+#ifdef CJ_STREAM_IO_TEST
+        unsigned expected=referenceProbes(&stream,i);
+        assert(seekCalls-beforeSeek<=expected);
+        actualSeeks+=seekCalls-beforeSeek;originalSeeks+=expected;
+#endif
         if(i%997==0||i==99999){assert(cjStreamText(&stream,i,&r,&m));assert(!*r&&!strcmp(m,"Synthetic fixture"));}
     }
+#ifdef CJ_STREAM_IO_TEST
+    assert(actualSeeks<originalSeeks);
+    printf("CJX1 SEEK QA: %llu actual seeks vs %llu uncached probes\n",actualSeeks,originalSeeks);
+    unsigned long long beforeSeek=seekCalls;
+    stream.recordCount=0;
+    assert(cjStreamKey(&stream,4,endpoint)==4&&seekCalls==beforeSeek+1);
+    beforeSeek=seekCalls;
+    for(unsigned i=5;i<8;i++)assert(cjStreamKey(&stream,i,endpoint)==4);
+    assert(seekCalls==beforeSeek);
+    // A definition read moves the FILE position but does not invalidate
+    // the unrelated record block.
+    assert(cjStreamText(&stream,6,&r,&m)&&!*r&&!strcmp(m,"Synthetic fixture"));
+    beforeSeek=seekCalls;
+    assert(cjStreamKey(&stream,4,endpoint)==4&&seekCalls==beforeSeek);
+#endif
     const uint16_t missing[]={122,122,122,122},old[]={97,97};
     assert(cjStreamFind(&stream,missing,4)==-1&&cjStreamFind(&stream,old,2)==-1);
     assert(cjLookup(&base.lex,old,2)==0);
@@ -121,11 +168,26 @@ int main(int argc,char **argv){
         assert(cjStreamText(&stream,ids[i],&r,&m)&&!*r&&!strcmp(m,"Synthetic capacity fixture"));
     }
     assert(!cjStreamText(&stream,200000,&r,&m)&&!r&&!m);
+#ifdef CJ_STREAM_IO_TEST
+    originalSeeks=actualSeeks=0;
+    for(unsigned ordinal=0;ordinal<stream.count;ordinal++){
+        unsigned v=ordinal;
+        for(int j=3;j>=0;j--){key20[j]=(uint16_t)('a'+v%26);v/=26;}
+        for(unsigned j=4;j<20;j++)key20[j]=122;
+        unsigned long long prior=seekCalls;
+        assert(cjStreamFind(&stream,key20,20)==(int)ordinal);
+        unsigned expected=referenceProbes(&stream,ordinal);
+        assert(seekCalls-prior<=expected);
+        actualSeeks+=seekCalls-prior;originalSeeks+=expected;
+    }
+    assert(actualSeeks<originalSeeks);
+    printf("CJX2 SEEK QA: %llu actual seeks vs %llu uncached probes across 200000 entries\n",actualSeeks,originalSeeks);
+#endif
     puts("CJX2 QA: mixed lengths, 200000-record capacity, large ordinals and malformed offsets/padding");
 #else
     assert(!cjStreamOpen(&stream,file,&base,sig,5)&&!stream.file);
 #endif
-    cjStreamClose(&stream);assert(!stream.fenceCount&&!stream.fenceStep&&!stream.queryValid);cjPackClose(&base);
+    cjStreamClose(&stream);assert(!stream.fenceCount&&!stream.fenceStep&&!stream.queryValid&&!stream.recordCount);cjPackClose(&base);
     printf("CJX1 QA OK: 100000 exact disk lookups, >65535 indices, text and corruption checks; %zu-byte reader state (host ABI, excludes stdio)\n",sizeof stream);
     return 0;
 }

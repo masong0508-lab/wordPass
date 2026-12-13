@@ -65,7 +65,7 @@ jobs:
       - name: Stream reader integrity and large ordinals
         run: |
           python3 experiments/cjk/stream_pack.py --fixtures /tmp/cjx-fixtures
-          gcc -std=c11 -O2 -Wall -Wextra -Werror -DWP_NATIVE_LONG_WORDS -Iexperiments/cjk/source experiments/cjk/test_stream.c experiments/cjk/source/cjk_stream.c experiments/cjk/source/cjk_core.c experiments/cjk/source/cjk_pack.c -o /tmp/cjx-check
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -DWP_NATIVE_LONG_WORDS -DCJ_STREAM_IO_TEST -Iexperiments/cjk/source experiments/cjk/test_stream.c experiments/cjk/source/cjk_stream.c experiments/cjk/source/cjk_core.c experiments/cjk/source/cjk_pack.c -Wl,--wrap=fseek -o /tmp/cjx-check
           /tmp/cjx-check /tmp/cjx-fixtures
       - name: Manual Classic input during incremental vocabulary loading
         run: |

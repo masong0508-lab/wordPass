@@ -11,7 +11,13 @@ typedef struct {
     uint32_t count,text,expected,hash,index,at,textLeft;
     unsigned width,locale,baseCursor,nextFence;
     bool indexed;
-    uint16_t prev[CJ_STREAM_MAX],validated[128];
+    uint16_t prev[CJ_STREAM_MAX];
+    // The glyph-validation cache is dead once the complete stream is
+    // published. Reuse those bytes for adjacent on-disk record reads.
+    union {
+        uint16_t validated[128];
+        unsigned char entries[256];
+    };
 } CjStreamLoad;
 typedef struct {
     FILE *file; // only published after the entire supplement validates
@@ -28,6 +34,7 @@ typedef struct {
     // First/last ordinal + 1 per tile length; zero means no such key.
     // Populated during validation, readable only once the stream is ready.
     uint32_t lengthEnds[CJ_STREAM_MAX+1][2];
+    unsigned recordFirst,recordCount;
     CjStreamLoad load;
 } CjStream;
 
