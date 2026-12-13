@@ -320,16 +320,19 @@ static bool huntDeal(const uint16_t *key,unsigned n){
     uint8_t reserved[VS_CELLS];
     if(!vsBonusMask(&cjkHunt.grid,reserved))return true;
     unsigned ids[4],planted=0,goal=2u+cjkHunt.grid.size;
-    for(unsigned i=0;i<24&&planted<goal;i++){
+    unsigned freeCells=vsBonusFree(&cjkHunt.grid,reserved);
+    for(unsigned i=0;i<24&&planted<goal&&freeCells>=2;i++){
         unsigned id=(vsRandom(&cjkHunt.grid)>>8)%nativePack.lex.count;
         const CjWord *w=&nativePack.lex.words[id];
-        if(w->len<2||w->len>VS_BONUS_MAX)continue;
+        if(w->len<2||w->len>VS_BONUS_MAX||w->len>freeCells)continue;
         bool duplicate=false;
         for(unsigned j=0;j<planted;j++){
             const CjWord *prior=&nativePack.lex.words[ids[j]];
             if(prior->len==w->len&&!memcmp(prior->text,w->text,w->len*sizeof *w->text))duplicate=true;
         }
-        if(!duplicate&&nhPlantBonus(&cjkHunt,reserved,w->text,w->len))ids[planted++]=id;
+        if(!duplicate&&nhPlantBonus(&cjkHunt,reserved,w->text,w->len)){
+            ids[planted++]=id;freeCells-=w->len;
+        }
     }
     return true;
 }

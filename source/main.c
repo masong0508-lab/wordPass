@@ -996,14 +996,18 @@ static bool variantDeal(const char *target)
     uint8_t reserved[VS_CELLS];char words[4][6],sample[MAX_WORD+1];
     if(!vsBonusMask(&variantShelf,reserved))return true;
     unsigned planted=0,goal=2u+variantShelf.size;
-    for(unsigned i=0;i<24&&planted<goal;i++){
-        int len=3+(int)((variantRandom()>>8)%3);
+    unsigned freeCells=vsBonusFree(&variantShelf,reserved);
+    for(unsigned i=0;i<24&&planted<goal&&freeCells>=3;i++){
+        unsigned choices=freeCells>=5?3u:freeCells-2u;
+        int len=3+(int)((variantRandom()>>8)%choices);
         if(!dictSampleWord(len,variantRandom()>>8,sample)||
            !variantAccept(sample,(unsigned)len,NULL))continue;
         bool duplicate=false;
         for(unsigned j=0;j<planted;j++)if(!strcmp(words[j],sample))duplicate=true;
-        if(!duplicate&&vsPlantBonus(&variantShelf,reserved,sample))
+        if(!duplicate&&vsPlantBonus(&variantShelf,reserved,sample)){
             memcpy(words[planted++],sample,(size_t)len+1);
+            freeCells-=vsFit(&variantShelf,sample);
+        }
     }
     return true;
 }

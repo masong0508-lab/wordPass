@@ -229,6 +229,9 @@ CHECK_SRC := tools/check/board_test.c tools/check/stubs.c source/board.c source/
 LANG_SRC  := tools/check/lang_test.c tools/check/stubs.c source/dict.c source/pools.c
 check: check-lockdown-ramp
 	mkdir -p $(BUILD)
+	gcc -std=c11 -O2 -Wall -Wextra -Werror -Isource tools/check/prefix_cache_test.c -o $(BUILD)/prefix_cache_check
+	$(BUILD)/prefix_cache_check
+	mkdir -p $(BUILD)
 	gcc -std=c11 -O2 -Wall -Wextra -Werror -Isource tools/check/lang_picker_test.c -o $(BUILD)/lang_picker_check
 	$(BUILD)/lang_picker_check
 	python3 tools/lang/index_long_words.py --check

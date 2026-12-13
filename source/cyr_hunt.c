@@ -41,8 +41,10 @@ static bool deal(CyrHunt *h,const uint16_t *key,unsigned n){
     uint16_t words[4][VS_BONUS_MAX],candidate[NH_MAX];
     unsigned lengths[4],planted=0,goal=2u+h->game.grid.size;
     uint32_t mask;
-    for(unsigned i=0;i<24&&planted<goal;i++){
-        int len=3+(int)((vsRandom(&h->game.grid)>>8)%3);
+    unsigned freeCells=vsBonusFree(&h->game.grid,reserved);
+    for(unsigned i=0;i<24&&planted<goal&&freeCells>=3;i++){
+        unsigned choices=freeCells>=5?3u:freeCells-2u;
+        int len=3+(int)((vsRandom(&h->game.grid)>>8)%choices);
         unsigned count=h->dict->count[len];if(!count)continue;
         unsigned id=(vsRandom(&h->game.grid)>>8)%count;
         if(!sample(h,len,id,candidate,&mask))continue;
@@ -52,6 +54,7 @@ static bool deal(CyrHunt *h,const uint16_t *key,unsigned n){
         if(!duplicate&&nhPlantBonus(&h->game,reserved,candidate,(unsigned)len)){
             lengths[planted]=(unsigned)len;
             memcpy(words[planted++],candidate,(size_t)len*sizeof *candidate);
+            freeCells-=(unsigned)len;
         }
     }
     return true;

@@ -1,5 +1,6 @@
 // Board logic: hex-column grid, chaining, words, gravity, fire, peeling.
 #include "game.h"
+#include "prefix_cache.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -1252,6 +1253,7 @@ int boardLowestFireRow(const Game *g)
 typedef struct {
     char word[MAX_WORD][MAX_WORD];
     u8 min[MAX_WORD], max[MAX_WORD], state[MAX_WORD]; // 0 empty, 1 false, 2 true
+    WpShortPrefixCache shortKeys;
 } PrefixCache;
 
 static bool searchHasPrefix(PrefixCache *cache, const char *word, int length,
@@ -1262,10 +1264,16 @@ static bool searchHasPrefix(PrefixCache *cache, const char *word, int length,
     if (minLength < length) minLength = length;
     if (maxLength > MAX_WORD) maxLength = MAX_WORD;
     if (minLength > maxLength) return false;
+    uint32_t shortKey=wpShortPrefixKey(word,length,minLength,maxLength);
+    if(shortKey){
+        int cached=wpShortPrefixGet(&cache->shortKeys,shortKey);
+        if(cached>=0)return cached!=0;
+    }
     int slot = length - 1;
     if (cache->state[slot] && cache->min[slot] == minLength && cache->max[slot] == maxLength &&
         !memcmp(cache->word[slot], word, (size_t)length)) return cache->state[slot] == 2;
     bool found = dictHasPrefix(word, length, minLength, maxLength);
+    if(shortKey)wpShortPrefixPut(&cache->shortKeys,shortKey,found);
     memcpy(cache->word[slot], word, (size_t)length);
     cache->min[slot] = (u8)minLength;
     cache->max[slot] = (u8)maxLength;
