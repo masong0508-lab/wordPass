@@ -396,6 +396,25 @@ static bool huntPick(void){
                 memcpy(chosen,key,n*sizeof *key);best=n;
             }
         }
+        // Rare long lengths can be absent from every random/fence sample.
+        // Consult the validated length endpoints only as a fallback, so
+        // ordinary variety is unchanged and startup does not gain seeks.
+        // Four additional seeks at most, even if a card becomes unreadable.
+        if(best<limit){
+            unsigned tries=0;bool last=(vsRandom(&cjkHunt.grid)>>31)!=0;
+            for(unsigned len=limit;len>best&&len>=2&&tries<4;len--){
+                if(len>CJ_STREAM_MAX||!nativeExtra.lengthEnds[len][0])continue;
+                for(unsigned k=0;k<2&&tries<4;k++){
+                    if(k&&nativeExtra.lengthEnds[len][0]==nativeExtra.lengthEnds[len][1])break;
+                    tries++;
+                    unsigned n=cjStreamLengthKey(&nativeExtra,len,last!=(k!=0),key);
+                    if(n&&(n!=previous||memcmp(key,cjkHunt.target,n*sizeof *key))){
+                        memcpy(chosen,key,n*sizeof *key);best=n;break;
+                    }
+                }
+                if(best==len)break;
+            }
+        }
     }
 #else
     (void)key;

@@ -30,6 +30,21 @@ static void check(const char *baseDir,const char *extraDir,unsigned locale,CjPac
         const char *reading,*meaning;
         assert(cjStreamText(s,index,&reading,&meaning)&&reading&&meaning&&*meaning);
     }
+    unsigned lengths=0;
+    for(unsigned len=2;len<=CJ_STREAM_MAX;len++){
+        uint16_t key[CJ_STREAM_MAX];
+        if(!s->lengthEnds[len][0]){
+            assert(!s->lengthEnds[len][1]&&!cjStreamLengthKey(s,len,false,key));
+            continue;
+        }
+        assert(s->lengthEnds[len][0]<=s->lengthEnds[len][1]);
+        for(unsigned k=0;k<2;k++){
+            assert(cjStreamLengthKey(s,len,k!=0,key)==len);
+            assert(cjStreamFind(s,key,len)==(int)(s->lengthEnds[len][k]-1));
+        }
+        lengths++;
+    }
+    printf("REAL PACK %u: %u supplemental tile lengths indexed\n",locale,lengths);
     for(unsigned i=0;i<s->fenceCount;i++){
         unsigned index=(i+1)*s->fenceStep;
         for(unsigned j=index-1;j<=index+1&&j<s->count;j++){

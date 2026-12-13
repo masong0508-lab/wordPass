@@ -135,6 +135,11 @@ int cjStreamAdvance(CjStream *s,unsigned batches){
                 if(r32(raw+fields)!=l->at||r16(raw+fields+6)||length<3||
                    length>sizeof s->cache||length>l->text-l->at)goto fail;
                 l->at+=length;
+                // Retain two compact representatives for every length.
+                // These ordinals are not exposed before checksum validation.
+                uint32_t ordinal=l->index+1;
+                if(!s->lengthEnds[len][0])s->lengthEnds[len][0]=ordinal;
+                s->lengthEnds[len][1]=ordinal;
             }
             if(l->index==l->count&&l->at!=l->text)goto fail;
         }else if(l->textLeft){
@@ -185,6 +190,12 @@ unsigned cjStreamKey(CjStream *s,unsigned index,uint16_t out[CJ_STREAM_MAX]){
         out[n++]=(uint16_t)cp;
     }
     return n>=2?n:0;
+}
+unsigned cjStreamLengthKey(CjStream *s,unsigned len,bool last,uint16_t out[CJ_STREAM_MAX]){
+    if(!s||!s->file||!out||len<2||len>CJ_STREAM_MAX||len>s->width)return 0;
+    uint32_t ordinal=s->lengthEnds[len][last?1:0];
+    if(!ordinal||ordinal>s->count)return 0;
+    return cjStreamKey(s,ordinal-1,out)==len?len:0;
 }
 int cjStreamFind(CjStream *s,const uint16_t *tiles,unsigned len){
     if(!s->file||!tiles||len<2||len>s->width)return -1;

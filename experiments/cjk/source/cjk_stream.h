@@ -25,6 +25,9 @@ typedef struct {
     unsigned textIndex, meaningOffset;
     unsigned fenceStep, fenceCount;
     uint16_t fences[CJ_STREAM_FENCES][CJ_STREAM_MAX];
+    // First/last ordinal + 1 per tile length; zero means no such key.
+    // Populated during validation, readable only once the stream is ready.
+    uint32_t lengthEnds[CJ_STREAM_MAX+1][2];
     CjStreamLoad load;
 } CjStream;
 
@@ -43,5 +46,7 @@ int cjStreamLookup(void *context,const uint16_t *tiles,unsigned len);
 int cjStreamFind(CjStream *s,const uint16_t *tiles,unsigned len);
 // Sample one exact previously validated key for native Word Hunt targets.
 unsigned cjStreamKey(CjStream *s,unsigned index,uint16_t out[CJ_STREAM_MAX]);
+// Exact-length fallback from validated endpoints, without scanning the file.
+unsigned cjStreamLengthKey(CjStream *s,unsigned len,bool last,uint16_t out[CJ_STREAM_MAX]);
 bool cjStreamText(CjStream *s,unsigned index,const char **reading,const char **meaning);
 #endif

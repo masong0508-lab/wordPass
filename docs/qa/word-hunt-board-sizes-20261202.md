@@ -452,3 +452,17 @@ spelling path, score and paid hint count are retained, even when the hint
 allowance is exhausted. The same rule applies to Latin and native tiles.
 Tests cover planted and alternate routes, full allowance consumption,
 exact path retention and subsequent successful submission.
+
+## Follow-up: native long-target length fallback
+
+The eight streamed native supplements index their first and last validated
+ordinal per tile length during the existing scan. This costs 168 bytes
+and does not change the packed files, dictionaries, checksum or save format.
+Word Hunt retains its ordinary base/fence/random selection; if these miss a
+rare eligible longer length, the endpoint lookup supplies an actual word
+of that length using at most four extra seeks, excluding the previous goal
+where possible. The index is inaccessible before full validation and is
+cleared on close. Synthetic mixed-length and >65535 ordinal fixtures, plus
+all real native pack endpoints, are checked in the host regression suite.
+No new dictionary entries are added; existing long entries become easier
+to encounter in normal progression. Full verification is pending.

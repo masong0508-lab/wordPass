@@ -14,6 +14,8 @@ int main(int argc,char **argv){
     assert(!stream.file&&!stream.count&&cjStreamProgress(&stream)==0);
     assert(cjStreamAdvance(&stream,0)==CJ_STREAM_LOADING);
     assert(cjStreamAdvance(&stream,1)==CJ_STREAM_LOADING);
+    uint16_t endpoint[CJ_STREAM_MAX];
+    assert(!cjStreamLengthKey(&stream,4,false,endpoint));
     assert(cjStreamFind(&stream,pendingKey,4)==-1&&!stream.file);
     cjStreamClose(&stream);assert(!stream.load.file&&!stream.file);
     assert(cjStreamBegin(&stream,file,&base,sig,5));
@@ -26,6 +28,11 @@ int main(int argc,char **argv){
     assert(status==CJ_STREAM_READY&&progress==100&&stream.count==100000);
     const char *r,*m;
     assert(stream.fenceStep==(100000+63)/64&&stream.fenceCount==63);
+    assert(stream.lengthEnds[4][0]==1&&stream.lengthEnds[4][1]==100000);
+    assert(cjStreamLengthKey(&stream,4,false,endpoint)==4&&cjStreamFind(&stream,endpoint,4)==0);
+    assert(cjStreamLengthKey(&stream,4,true,endpoint)==4&&cjStreamFind(&stream,endpoint,4)==99999);
+    assert(!cjStreamLengthKey(&stream,3,false,endpoint)&&!cjStreamLengthKey(&stream,21,false,endpoint));
+    assert(!cjStreamLengthKey(&stream,4,false,NULL));
     for(unsigned i=0;i<100000;i++){
         uint16_t key[4];unsigned v=i;
         for(int j=3;j>=0;j--){key[j]=(uint16_t)('a'+v%26);v/=26;}
@@ -55,6 +62,10 @@ int main(int argc,char **argv){
     assert(cjStreamFind(&stream,key20,6)==-1);
     assert(cjStreamFind(&stream,key20,7)==1);
     assert(cjStreamFind(&stream,key20,20)==2);
+    assert(cjStreamLengthKey(&stream,2,false,endpoint)==2&&cjStreamFind(&stream,endpoint,2)==0);
+    assert(cjStreamLengthKey(&stream,7,true,endpoint)==7&&cjStreamFind(&stream,endpoint,7)==1);
+    assert(cjStreamLengthKey(&stream,20,false,endpoint)==20&&cjStreamFind(&stream,endpoint,20)==2);
+    assert(!cjStreamLengthKey(&stream,19,false,endpoint));
     // Use the real mixed-width file with a deliberately reordered synthetic
     // base index: prefix-only matches are allowed; exact overlap is rejected.
     CjPack indexed=base;
@@ -85,6 +96,8 @@ int main(int argc,char **argv){
     path(file,argv[1],"long-capacity.cjx");
     assert(cjStreamOpen(&stream,file,&base,sig,5)&&stream.count==200000);
     assert(stream.fenceStep==3125&&stream.fenceCount==63);
+    assert(stream.lengthEnds[20][0]==1&&stream.lengthEnds[20][1]==200000);
+    assert(cjStreamLengthKey(&stream,20,true,endpoint)==20&&cjStreamFind(&stream,endpoint,20)==199999);
     // All sparse boundaries and their neighbors must resolve to the original
     // ordinals. Exact fences require no file seek, even with a cold query cache.
     for(unsigned block=1;block<=stream.fenceCount;block++){
