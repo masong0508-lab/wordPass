@@ -323,22 +323,30 @@ bool vsHintPrefix(VsGame *s,unsigned spelledPrefix){
     if(candidate>=s->targetTiles)candidate=s->targetTiles-1;
     if(candidate>s->len)candidate=s->len;
     unsigned keep=prefix;
-    // Try the longest spelling-valid prefix first. A direct join to the
-    // planted suffix guarantees a complete unique route without DFS.
-    for(;candidate>prefix;candidate--){
-        bool used[VS_CELLS]={false},valid=true;
+    if(candidate>prefix){
+        // Validate the longest usable suffix once, backwards. Every
+        // later suffix is therefore valid, and its cell positions allow
+        // constant-time overlap checks while extending the selected path.
+        uint8_t suffixPos[VS_CELLS]={0},used[VS_CELLS]={0};
+        unsigned suffixStart=s->targetTiles;
+        while(suffixStart){
+            unsigned i=suffixStart-1,p=s->solution[i];
+            if(p>=s->cells||suffixPos[p]||
+               (i+1<s->targetTiles&&!vsAdjacent(s,p,s->solution[i+1])))break;
+            suffixPos[p]=(uint8_t)(i+1);
+            suffixStart=i;
+        }
+        // If the furthest suffix position touched by a prefix is <= its
+        // length, no prefix tile appears in the remaining suffix.
+        unsigned furthest=0;
         for(unsigned i=0;i<candidate;i++){
-            unsigned p=s->chain[i];
-            if(p>=s->cells||used[p]||(i&&!vsAdjacent(s,s->chain[i-1],p))){valid=false;break;}
-            used[p]=true;
+            unsigned p=s->chain[i],k=i+1;
+            if(p>=s->cells||used[p]||(i&&!vsAdjacent(s,s->chain[i-1],p)))break;
+            used[p]=1;
+            if(suffixPos[p]>furthest)furthest=suffixPos[p];
+            if(k>keep&&k>=suffixStart&&furthest<=k&&
+               vsAdjacent(s,p,s->solution[k]))keep=k;
         }
-        if(!valid||!vsAdjacent(s,s->chain[candidate-1],s->solution[candidate]))continue;
-        for(unsigned i=candidate;i<s->targetTiles;i++){
-            unsigned p=s->solution[i];
-            if(p>=s->cells||used[p]||(i>candidate&&!vsAdjacent(s,s->solution[i-1],p))){valid=false;break;}
-            used[p]=true;
-        }
-        if(valid){keep=candidate;break;}
     }
     unsigned cell=s->solution[keep];
     if(cell>=s->cells||(keep&&!vsAdjacent(s,s->chain[keep-1],cell)))return false;

@@ -31,6 +31,68 @@ static void finishHints(VsGame *v){
     for(unsigned i=v->len;i<v->targetTiles;i++)assert(vsAdd(v,v->solution[i]));
     assert(!vsHint(v));
 }
+// Independent former implementation of the alternate-join search. This
+// intentionally repeats prefix and suffix walks so it can serve as an
+// exact oracle for the new one-pass algorithm.
+static unsigned slowKeep(const VsGame *g,unsigned candidate,unsigned prefix){
+    for(;candidate>prefix;candidate--){
+        bool used[VS_CELLS]={0},valid=true;
+        for(unsigned i=0;i<candidate;i++){
+            unsigned p=g->chain[i];
+            if(p>=g->cells||used[p]||(i&&!vsAdjacent(g,g->chain[i-1],p))){valid=false;break;}
+            used[p]=true;
+        }
+        if(!valid||!vsAdjacent(g,g->chain[candidate-1],g->solution[candidate]))continue;
+        for(unsigned i=candidate;i<g->targetTiles;i++){
+            unsigned p=g->solution[i];
+            if(p>=g->cells||used[p]||(i>candidate&&!vsAdjacent(g,g->solution[i-1],p))){valid=false;break;}
+            used[p]=true;
+        }
+        if(valid)return candidate;
+    }
+    return prefix;
+}
+static void compareJoin(VsGame *g,unsigned candidate){
+    unsigned prefix=0;
+    while(prefix<g->len&&prefix<g->targetTiles&&g->chain[prefix]==g->solution[prefix])prefix++;
+    assert(candidate<g->targetTiles&&candidate<=g->len&&prefix<g->targetTiles);
+    unsigned keep=slowKeep(g,candidate,prefix);
+    unsigned cell=g->solution[keep],epoch=g->epoch;
+    bool expected=cell<g->cells&&(!keep||vsAdjacent(g,g->chain[keep-1],cell));
+    VsGame before=*g;
+    assert(vsHintPrefix(g,candidate)==expected);
+    if(expected){
+        assert(g->len==keep&&g->hintCell==cell&&g->hintShown&&g->hintUses==1&&g->epoch==epoch+1);
+        assert(!memcmp(g->chain,before.chain,sizeof g->chain));
+        assert(!memcmp(g->solution,before.chain,keep));
+        assert(!memcmp(g->solution+keep,before.solution+keep,g->targetTiles-keep));
+        assert(g->score==before.score&&g->rng==before.rng);
+    }else assert(!memcmp(g,&before,sizeof before));
+}
+static unsigned joinRegression(void){
+    VsGame g={0},alt={0};
+    unsigned cases=0;
+    for(unsigned size=0;size<VS_SIZE_COUNT;size++)for(unsigned seed=0;seed<1024;seed++){
+        assert(vsGridBegin(&g,size,seed)&&vsGridBegin(&alt,size,seed^0xa5a5a5a5u));
+        unsigned n=4+vsRandom(&g)%(g.cells-3);
+        assert(vsPlant(&g,n)&&vsPlant(&alt,g.cells));
+        unsigned candidate=1+vsRandom(&g)%(n-1);
+        memcpy(g.chain,alt.solution,candidate);g.len=candidate;
+        // Compare both ordinary alternate routes and a valid selected
+        // prefix with an invalid suffix. Never use malformed paths as
+        // gameplay content; these are isolated host fault fixtures.
+        VsGame base=g;
+        compareJoin(&g,candidate);cases++;
+        g=base;
+        if(candidate>1)g.chain[candidate-1]=g.chain[0];
+        compareJoin(&g,candidate);cases++;
+        g=base;
+        g.solution[n-1]=(uint8_t)g.cells;
+        compareJoin(&g,candidate);cases++;
+    }
+    return cases;
+}
+
 int main(void){
     VsGame g={0};NhGame nh={0};VsRules rules={.qu=true};
     for(unsigned i=0;i<26;i++)rules.weight[i]=rules.value[i]=1;
@@ -125,6 +187,7 @@ int main(void){
         }
         assert(a==ends[size]&&b==nativeEnds[size]);
     }
+    printf("WORD HUNT JOIN QA: %u reference-equivalent alternate-route searches\n",joinRegression());
     printf("WORD HUNT HINT QA: %u seeded Latin/native rounds, bounded hints, redeals, score and difficulty caps\n",cases);
     return 0;
 }

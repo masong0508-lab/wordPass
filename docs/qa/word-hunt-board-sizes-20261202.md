@@ -499,3 +499,18 @@ emulator suite now plants and submits a newly staged long word for every
 locale with additions, checks exact score, rare tier and the entire live
 word buffer. It continues exercising the original short supplements.
 These are new regression gates, not a claim that the pending ROM passed.
+
+## Follow-up: linear-time alternate-route hint joins
+
+The shared Word Hunt hint engine previously revalidated the entire
+selection and planted suffix for every potential joining point. It now
+validates the longest usable suffix once and walks the candidate prefix
+once, tracking the furthest overlapping suffix position. The longest
+valid join is unchanged, including the ordinary planted-route fallback.
+For a 64-tile target the candidate check no longer repeatedly traverses
+the same 64 cells. Temporary storage is two 100-byte arrays; there is no
+persistent state or save change. The host suite compares the result
+against the former algorithm across 9,216 seeded searches, including
+invalid suffix and duplicate-selection fixtures. The previous correct
+overlong-target recovery remains unchanged. Full build verification is
+pending.
