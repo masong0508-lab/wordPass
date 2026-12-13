@@ -6,6 +6,7 @@ on:
       - '.github/workflows/complete-growth-rom.yml'
       - 'source/**'
       - 'experiments/cjk/test_stream_game.c'
+      - 'experiments/cjk/test_hunt_raster.c'
       - 'tools/check/**'
       - 'tools/emu/**'
       - 'data/**'
