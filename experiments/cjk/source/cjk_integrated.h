@@ -20,6 +20,8 @@ extern int cjkDailyRanked; // 0 practice, 1 ranked attempt, 2 result recorded
 void cjkLeave(void);
 #ifdef WP_NATIVE_HUNT
 bool cjkHuntEnter(int locale,unsigned size,u32 seed,bool left,const char *cfg);
+// Called only with one of the two persistent lower LCD banks.
+void cjkDrawHuntBank(u16 *target,unsigned bank,bool force);
 #endif
 // Pure frontend cue: consumed once by the shared ARM9 audio engine.
 enum { CJ_AUDIO_NONE,CJ_AUDIO_TAP,CJ_AUDIO_UNTAP,CJ_AUDIO_INVALID,CJ_AUDIO_WORD };

@@ -13,6 +13,7 @@
 #ifdef WP_NATIVE_HUNT
 #include "../../../source/native_hunt.h"
 #include "../../../source/shelf_career.h"
+#include "cjk_hunt_raster.h"
 #endif
 #include <stdlib.h>
 unsigned char *cjkPack;
@@ -61,6 +62,8 @@ static void audioTrace(unsigned before,unsigned after){
 #ifdef WP_NATIVE_HUNT
 NhGame cjkHunt;
 static bool huntActive,huntLeft;
+static CjHuntRaster huntBank[2];
+_Static_assert((int)CJ_HUNT_RASTER_CELLS==(int)VS_CELLS,"hunt raster capacity");
 #endif
 static const char *const packPaths[CJ_LOCALE_COUNT]={"nitro:/cjk/0.bin","nitro:/cjk/1.bin","nitro:/cjk/2.bin",
 #ifdef WP_20_MAIN
@@ -433,13 +436,17 @@ static void huntGlyph(int x,int y,uint16_t cp,int side,u16 color){
     unsigned lo=0,hi=glyphCount;
     while(lo<hi){unsigned m=lo+(hi-lo)/2;if(glyphs[m].code<cp)lo=m+1;else hi=m;}
     if(lo==glyphCount||glyphs[lo].code!=cp){box(x,y,side,side,BG,RED);return;}
+    const uint8_t *map=cjHuntMap((unsigned)side);
+    if(!map)return;
+    int left=x<0?-x:0,right=x+side>256?256-x:side;
+    if(left>=right)return;
     for(int r=0;r<side;r++){
         int yy=y+r;if(yy<clipLo||yy>=clipHi)continue;
-        unsigned bits=glyphs[lo].rows[r*16/side];
-        for(int col=0;col<side;col++){
-            int xx=x+col;
-            if(xx>=0&&xx<256&&(bits&(1u<<(15-col*16/side))))surface[yy*256+xx]=color;
-        }
+        unsigned bits=glyphs[lo].rows[map[r]];
+        if(!bits)continue;
+        u16 *dst=surface+yy*256+x+left;
+        for(int col=left;col<right;col++,dst++)
+            if(bits&(1u<<(15-map[col])))*dst=color;
     }
 }
 static void huntRows(const uint16_t *tiles,unsigned n,int y,u16 color,unsigned prefix){
@@ -456,6 +463,7 @@ static void huntButton(int panel,int y,const char *label){
     box(panel,y,46,29,PANEL,TEAL);
     ascii(panel+23-(int)strlen(label)*4,y+9,label,WHITE);
 }
+static void drawHuntLower(CjHuntRaster *cache,bool full);
 static void drawHunt(bool upper){
     const VsGame *v=&cjkHunt.grid;
     char msg[32];
@@ -503,6 +511,11 @@ static void drawHunt(bool upper){
         centered(175,vhSaveError()?"SAVE FAILED":vhPersistent()?"SAVED":"SESSION ONLY",vhSaveError()?RED:WHITE);
         return;
     }
+    drawHuntLower(NULL,true);
+}
+static void drawHuntLower(CjHuntRaster *cache,bool full){
+    const VsGame *v=&cjkHunt.grid;
+    char msg[32];
     VsLayout l=vsLayout(v->size);int bx=vsBoardOffset(huntLeft),panel=vsPanelX(huntLeft);
     uint8_t marks[VS_CELLS];vsMarks(v,marks);
     for(unsigned c=0;c<v->cols;c++)for(unsigned r=0;r<v->rows;r++){
@@ -512,10 +525,16 @@ static void drawHunt(bool upper){
         bool tail=selected&&marks[cell]==v->len;
         bool cursor=v->cursorActive&&v->cursor==cell&&!v->waiting;
         bool hint=v->hintShown&&v->hintCell==cell&&!v->waiting;
+        uint8_t style=(uint8_t)(selected|(tail<<1)|(cursor<<2)|(hint<<3));
+        if(!cjHuntRasterCell(cache,cell,cjkHunt.tiles[cell],style,full))continue;
         box(x,y,(int)l.w,(int)l.h,hint?RGB(3,10,22):tail?RGB(12,14,4):selected?RGB(4,15,12):PANEL,hint?RGB(15,24,31):cursor?WHITE:selected?GOLD:TEAL);
         int side=v->size==VS_LARGE?12:16;
         huntGlyph(x+((int)l.w-side)/2,y+((int)l.h-side)/2,cjkHunt.tiles[cell],side,selected?GOLD:WHITE);
     }
+    unsigned signature=v->len|((unsigned)v->hintUses<<7)|
+        ((unsigned)v->waiting<<9)|((unsigned)v->logOpen<<10);
+    if(!cjHuntRasterPanel(cache,signature,full))return;
+    rect(panel,0,46,192,BG);
     sniprintf(msg,sizeof msg,"%u",v->len);ascii(panel+23-(int)strlen(msg)*4,16,msg,GOLD);
     ascii(panel+11,31,"LOG",v->logOpen?GOLD:TEAL);
     huntButton(panel,48,"SIZE");
@@ -525,6 +544,14 @@ static void drawHunt(bool upper){
     huntButton(panel,94,v->waiting?"NEXT":"OK");
     huntButton(panel,131,"CLR");ascii(panel+3,164,"D-PAD",TEAL);
     ascii(panel+3,176,"SEL",WHITE);
+}
+void cjkDrawHuntBank(u16 *target,unsigned bank,bool force){
+    if(!cjkPack||!huntActive||bank>1)return;
+    CjHuntRaster *cache=&huntBank[bank];
+    surface=target;clipLo=0;clipHi=192;
+    bool full=cjHuntRasterBegin(cache,cjkHunt.grid.size,huntLeft,force);
+    if(full)rect(0,0,256,192,BG);
+    drawHuntLower(cache,full);
 }
 static bool huntInput(u32 down,u32 held,const touchPosition *t){
     VsGame *v=&cjkHunt.grid;
@@ -585,7 +612,10 @@ void cjkDraw(u16 *target,bool upper,int y0,int y1){
     surface=target;clipLo=y0;clipHi=y1;
     rect(0,0,256,192,BG);
 #ifdef WP_NATIVE_HUNT
-    if(huntActive){drawHunt(upper);return;}
+    if(huntActive){
+        if(!upper)huntBank[0].valid=huntBank[1].valid=false;
+        drawHunt(upper);return;
+    }
 #endif
     const int lesson=cjTrainingStep(&cjkGame);
     if(upper){
@@ -703,6 +733,9 @@ void cjkDraw(u16 *target,bool upper,int y0,int y1){
 
 void cjkLeave(void){
     audioCue=(CjAudioCue){0};
+#ifdef WP_NATIVE_HUNT
+    huntBank[0].valid=huntBank[1].valid=false;
+#endif
 #ifdef WP_NATIVE_HUNT
     huntActive=false;
 #endif

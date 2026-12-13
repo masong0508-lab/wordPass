@@ -253,6 +253,8 @@ check: check-lockdown-ramp
 	mkdir -p $(BUILD)
 	gcc -std=c11 -O2 -Wall -Wextra -Werror -Isource tools/check/lang_picker_test.c -o $(BUILD)/lang_picker_check
 	$(BUILD)/lang_picker_check
+	gcc -std=c11 -O2 -Wall -Wextra -Werror -Iexperiments/cjk/source experiments/cjk/test_hunt_raster.c -o $(BUILD)/cjk_hunt_raster_check
+	$(BUILD)/cjk_hunt_raster_check
 	python3 tools/lang/index_long_words.py --check
 	python3 tools/lang/compact_latin.py --selftest
 	python3 tools/check/cjk_staging_test.py

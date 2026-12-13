@@ -556,3 +556,23 @@ real temporary WLG1 files, checks locale switching, caching, missing and
 corrupt file fallback, wrong-locale rejection, and reset. The ROM check
 continues rejecting full float printf helpers. A new combined build must
 confirm the linker reserve; no recovered byte count is claimed yet.
+
+## Follow-up: native Grand Shelf raster and input readiness
+
+The combined 4c51420 candidate passed its memory audit and five emulator
+suites, but the normal-order native Hunt run failed a Grand selection
+after Simplified Chinese. The prior Greek-first run passed. The exact
+cause is not yet established. The large 12-pixel and log 10-pixel glyph
+renderers now use fixed nearest-neighbor coordinate maps rather than
+variable division inside every painted pixel. Each lower LCD bank keeps
+its own tile/code/style cache: unchanged cells are not repainted on a
+tap, and the panel is repainted only when its state changes. Full redraws
+remain mandatory on invalidation, size or handedness changes. Cache
+entries compare actual tile codes as well as style; no glyph pointer
+survives a language change. The host raster regression covers every
+16-bit row mask at both sizes and alternating bank updates. The native
+emulator test waits for the completed frontend epoch on a size/next
+transition, validates the target adjacency and identifies the exact lost
+tile while retaining the original four-frame hold and two-frame release.
+No claim of a fixed input regression or measured hardware FPS is made
+until the new ROM finishes verification.

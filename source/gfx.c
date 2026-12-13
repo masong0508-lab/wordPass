@@ -5242,7 +5242,11 @@ void gfxFrame(const Game *g)
     if(g->state==ST_CJK_PLAY||g->state==ST_NATIVE_HUNT){
         unsigned bank=(unsigned)backBank&1u,bit=1u<<bank;
         if(!(cjkBankValid&bit)||cjkBankEpoch[bank]!=cjkEpoch){
-            cjkDraw(cur,false,0,SCREEN_H);
+#ifdef WP_NATIVE_HUNT
+            if(g->state==ST_NATIVE_HUNT)cjkDrawHuntBank(cur,bank,!(cjkBankValid&bit));
+            else
+#endif
+                cjkDraw(cur,false,0,SCREEN_H);
             cjkBankEpoch[bank]=cjkEpoch;cjkBankValid|=bit;
         }
         PROF(0); PROF(1); PROF(2); PROF(3); PROF(4);

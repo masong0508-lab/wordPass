@@ -73,14 +73,36 @@ def main(rom,elf,output,flavor='base',order='normal'):
         assert num('len')==0,'hint must not add a tile'
         e.tap(229,85,settle=5);assert num('hintUses',1)==1
         e.press('X',settle=10);assert num('hintUses',1)==1 and num('hintShown',1)==0
+    epoch_addr=symbol(elf,'cjkEpoch')
+    def committed_epoch():
+        return int.from_bytes(raw(epoch_addr,4),'little')
+    def change_board(key):
+        # Size is assigned early in nhBegin, before synchronous dictionary
+        # I/O and route planting finish. Wait for the frontend's committed
+        # epoch, not just the early size field. Keep the original tap
+        # hold/release timing below; never retry a dropped gameplay tap.
+        is_native=selected_language()>=13
+        before=committed_epoch() if is_native else None
+        e.press(key,settle=20)
+        if is_native:
+            for _ in range(2000):
+                if committed_epoch()!=before:
+                    e.run(4);break
+                e.run(1)
+            else:raise AssertionError(('board transition timeout',selected_language(),key))
     def solve():
         size=num('size');cols=num('cols');rows=num('rows')
         x,y,dx,dy,w,h,odd=LAYOUTS[size]
         path=raw(grid+gf['solution'],num('targetTiles'))
         assert 2<=len(path)<=20 and len(path)==len(set(path))
-        for cell in path:
+        for index,cell in enumerate(path):
             c,r=divmod(cell,rows);assert c<cols
+            if index:
+                pc,pr=divmod(path[index-1],rows)
+                dc,dr=c-pc,r-pr
+                assert (dc==0 and abs(dr)==1) or (abs(dc)==1 and dr in (0,1 if pc&1 else -1)),(selected_language(),size,list(path))
             e.tap(x+c*dx+w//2,y+r*dy+(c&1)*odd+h//2,hold=4,settle=2)
+            assert num('len')==index+1,('lost tile',selected_language(),size,index,cell,num('len'),list(path))
         assert num('len')==len(path)
         target=raw(native+fields['target'],2*len(path))
         expected_mask=raw(cyr_addr+cyr_offsets['targetMask'],4) if selected_language()<13 else None
@@ -95,7 +117,7 @@ def main(rom,elf,output,flavor='base',order='normal'):
         assert num('waiting',1)==1 and before==(num('score'),num('goals'))
     def solve_supplement(locale):
         assert packed is not None and num('cells')==100
-        e.press('A',settle=20);assert not num('waiting',1)
+        change_board('A');assert not num('waiting',1)
         data=packed[f'cjk/{locale}.cjx']
         magic,count,stamp,textsize,checksum=struct.unpack_from('<4sIIII',data)
         assert magic==b'CJX2' and count>0
@@ -133,9 +155,9 @@ def main(rom,elf,output,flavor='base',order='normal'):
         grid=native+fields['grid']
         select(i);e.set_tutor(1);enter(ST_CYR_HUNT if i<13 else ST_HUNT)
         assert num('cells')==25;probe_input();solve()
-        e.press('R',settle=20);assert num('cells')==56;solve()
+        change_board('R');assert num('cells')==56;solve()
         if round_index>=2:
-            e.press('R',settle=20);assert num('cells')==100;solve()
+            change_board('R');assert num('cells')==100;solve()
             if packed is not None and i>=13:solve_supplement(i-13)
         e.shot(str(out/f'native-hunt-{i}.png'))
         e.press('START',settle=20);wait(ST_TITLE)
