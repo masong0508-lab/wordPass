@@ -62,6 +62,12 @@ $(error EN_FI_GROWTH_DIR requires the existing LATIN_GROWTH_DIR)
 endif
 CFLAGS += -DWP_EN_FI_GROWTH
 endif
+ifeq ($(WP_LONG_INVENTORY),1)
+ifeq ($(strip $(EN_FI_GROWTH_DIR)),)
+$(error WP_LONG_INVENTORY requires both source candidate directories)
+endif
+CFLAGS += -DWP_LONG_INVENTORY
+endif
 endif
 ifeq ($(WP_20_MAIN),1)
 override WP_CJK_MAIN := 1
@@ -198,6 +204,7 @@ $(BUILD):
 	@if [ -n "$(strip $(NITRO))" ]; then python3 tools/lang/sanitize_retail.py $(NITRO)/lang; fi
 	@if [ "$(WP_21_MAIN)" = "1" ] && [ -n "$(strip $(LATIN_GROWTH_DIR))" ]; then python3 tools/lang/stage_latin_growth.py --candidates "$(LATIN_GROWTH_DIR)" --lang-root "$(NITRO)/lang"; fi
 	@if [ "$(WP_21_MAIN)" = "1" ] && [ -n "$(strip $(EN_FI_GROWTH_DIR))" ]; then python3 tools/lang/stage_en_fi_growth.py --candidates "$(EN_FI_GROWTH_DIR)" --lang-root "$(NITRO)/lang"; fi
+	@if [ "$(WP_LONG_INVENTORY)" = "1" ]; then python3 tools/lang/stage_long_growth.py --latin "$(LATIN_GROWTH_DIR)" --remaining "$(EN_FI_GROWTH_DIR)" --root "$(NITRO)/lang" --out "$(BUILD)"; fi
 	python3 tools/lang/compact_latin.py --builtin data/dict.bin --output $(BUILD)/dict.bin --lang-root $(NITRO)/lang
 	@if [ "$(WP_CYR_PREVIEW)" = "1" ]; then \
 	    if [ -n "$(strip $(CYR_EXTERNAL_DIR))" ]; then \
@@ -228,6 +235,10 @@ variants:
 CHECK_SRC := tools/check/board_test.c tools/check/stubs.c source/board.c source/dict.c source/pools.c source/lang.c source/langload.c source/music.c source/songs.c source/guide.c source/font.c source/ui.c source/ui_strings.c
 LANG_SRC  := tools/check/lang_test.c tools/check/stubs.c source/dict.c source/pools.c
 check: check-lockdown-ramp
+	mkdir -p $(BUILD)
+	python3 tools/lang/stage_long_growth.py --selftest
+	gcc -std=c11 -O2 -Wall -Wextra -Werror -Isource tools/check/long_growth_test.c -o $(BUILD)/long_growth_check
+	$(BUILD)/long_growth_check
 	mkdir -p $(BUILD)
 	gcc -std=c11 -O2 -Wall -Wextra -Werror -Isource tools/check/music_mix_test.c -o $(BUILD)/music_mix_check
 	$(BUILD)/music_mix_check

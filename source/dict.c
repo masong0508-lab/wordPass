@@ -24,6 +24,11 @@ static Table dict, variants;
 static int longLanguage = -1;
 #include "long_words.h"
 #include "long_index.h"
+#ifdef WP_LONG_INVENTORY
+#include "long_growth.h"
+#include "long_growth_reader.h"
+_Static_assert(WLG_LOCALES==LANG_COUNT,"long-growth locale mismatch");
+#endif
 #define LONG_COUNT (sizeof longWords/sizeof *longWords)
 _Static_assert(sizeof longStable/sizeof *longStable==LONG_COUNT,"long-word index stale");
 _Static_assert(sizeof longSorted/sizeof *longSorted==LONG_COUNT,"long-word sort stale");
@@ -34,8 +39,12 @@ const char *dictLongEntry(unsigned index)
 {
     if(longLanguage<0||longLanguage>=LANG_COUNT)return NULL;
     unsigned start=longOffsets[longLanguage],end=longOffsets[longLanguage+1];
-    if(index>=end-start)return NULL;
-    return longWords[longStable[start+index]].word;
+    if(index<end-start)return longWords[longStable[start+index]].word;
+#ifdef WP_LONG_INVENTORY
+    return wlgAt(wpLongGrowth,sizeof wpLongGrowth,(unsigned)longLanguage,index-(end-start));
+#else
+    return NULL;
+#endif
 }
 
 
@@ -58,7 +67,11 @@ static int longLookup(const char *word, int len)
         if(!cmp)return 2;
         if(cmp<0)hi=mid;else lo=mid+1;
     }
+#ifdef WP_LONG_INVENTORY
+    return wlgLookup(wpLongGrowth,sizeof wpLongGrowth,(unsigned)longLanguage,normalized);
+#else
     return 0;
+#endif
 }
 
 // bytes = how many bytes the image really has (a loaded language file), or IMAGE_TRUSTED for the compiled-in tables.

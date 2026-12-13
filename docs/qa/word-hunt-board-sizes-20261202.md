@@ -466,3 +466,21 @@ cleared on close. Synthetic mixed-length and >65535 ordinal fixtures, plus
 all real native pack endpoints, are checked in the host regression suite.
 No new dictionary entries are added; existing long entries become easier
 to encounter in normal progression. Full verification is pending.
+
+## Follow-up: source-backed long vocabulary in the massive edition
+
+The combined build now opts into a bounded extension of its 252 curated
+long words. The nine Latin candidate artifacts from successful run
+49066617387 retain the exact original short supplement hashes and carry
+new source-checked long inventories. EN/FI retain run 46983110799. The
+stager pins all eleven inventory digests/counts, verifies normalized
+spellings and physical tile lengths, excludes curated duplicates, and
+selects up to 64 per locale across represented lengths. Selection is
+stable and bounded to protect DS RAM and dead-shelf search time. A compact
+WLG1 table is compiled into the combined ROM, searched by locale and
+binary search, and enumerated after the original curated list. The ROM
+audit requires the exact staged bytes and reports the extra long count
+separately from 4,369,958 packed dictionary records. Source mappings and
+provenance ship with the artifact. Standard ROMs remain unchanged. The
+new entries are source-checked forms, not necessarily distinct headwords;
+actual selected counts and RAM/ROM/emulator checks are pending.

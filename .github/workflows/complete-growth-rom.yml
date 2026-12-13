@@ -13,6 +13,7 @@ on:
       - 'source/long_words.h'
       - 'source/long_index.h'
       - 'tools/lang/index_long_words.py'
+      - 'tools/lang/stage_long_growth.py'
       - 'source/gfx.c'
       - 'source/main.c'
       - 'source/game.h'
@@ -144,7 +145,7 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           github-token: ${{ github.token }}
-          run-id: 46572420766
+          run-id: 49066617387
           pattern: wordPass-*-growth-candidate
           path: growth-candidates
       - uses: actions/download-artifact@v7
@@ -166,7 +167,7 @@ jobs:
       - name: Build one ROM with both native and Latin expansions
         run: |
           make clean
-          make WP_21_MAIN=1 WP_LONG_CLASSIC=1 CYR_EXTERNAL_DIR=expanded-preview CJK_ASSETS_DIR=native-packs NATIVE_GROWTH_DIR=staged-native LATIN_GROWTH_DIR=growth-candidates EN_FI_GROWTH_DIR=remaining-candidates
+          make WP_21_MAIN=1 WP_LONG_CLASSIC=1 WP_LONG_INVENTORY=1 CYR_EXTERNAL_DIR=expanded-preview CJK_ASSETS_DIR=native-packs NATIVE_GROWTH_DIR=staged-native LATIN_GROWTH_DIR=growth-candidates EN_FI_GROWTH_DIR=remaining-candidates
           python3 tools/check/audit_rom_languages.py wordPass.nds wordPass.elf --nm "$DEVKITARM/bin/arm-none-eabi-nm" --expected 21 --expanded-manifest native-packs/EXPANDED-MANIFEST.json --native-growth-manifest staged-native/NATIVE-GROWTH-MANIFEST.json --output build/language-packed-audit.json
           python3 tools/check/audit_latin_growth.py wordPass.nds --baseline-audit build/language-packed-audit.json --candidates growth-candidates --remaining-candidates remaining-candidates --elf wordPass.elf --nm "$DEVKITARM/bin/arm-none-eabi-nm" --output build/combined-language-audit.json
           python3 - <<'PY'
@@ -177,6 +178,17 @@ jobs:
           assert r['new_supplemental_words']==1000638
           assert r['languages']['en']['words']==184057
           assert r['languages']['fi']['words']==320000
+          from pathlib import Path
+          import hashlib
+          p=Path('build/long-growth.bin').read_bytes()
+          report=json.load(open('build/long-growth-report.json'))
+          assert p[:4]==b'WLG1' and hashlib.sha256(p).hexdigest()==report['sha256']
+          assert 0<report['new_words']<=704 and len(p)==report['bytes']
+          assert Path('wordPass.nds').read_bytes().count(p)==1, 'extended long vocabulary not embedded exactly'
+          r['curated_extended_words']=report['curated_words']
+          r['additional_source_checked_long_words']=report['new_words']
+          r['extended_words_by_language']=report['counts']
+          Path('build/combined-language-audit.json').write_text(json.dumps(r,indent=2)+'\n')
           PY
           python3 tools/check/rom_budget.py --rom wordPass.nds --elf wordPass.elf --mode native-growth --retail-root nitrofiles/lang --preview-root nitrofiles/cyrpreview --native-root nitrofiles/cjk --nm "$DEVKITARM/bin/arm-none-eabi-nm" --forbid-float-printf --output build/rom-budget-combined.json
           sha256sum wordPass.nds > wordPass.nds.sha256
@@ -194,6 +206,9 @@ jobs:
             docs/qa/word-hunt-board-sizes-20261202.md
             build/language-packed-audit.json
             build/combined-language-audit.json
+            build/long-growth.bin
+            build/long-growth-report.json
+            build/long-growth-selected.tsv
             build/rom-budget-combined.json
             native-packs/EXPANDED-MANIFEST.json
             native-packs/*NOTICE.txt
