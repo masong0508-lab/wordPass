@@ -45,7 +45,13 @@ int main(int argc,char **argv){
     CjGame initial=cjkGame;
     assert(cjkExtraStatus[0]==1&&cjkExtraStatus[1]==0);
     // The base board and scoring must work while the supplement is pending.
-    selectBase();submit();
+    selectBase();
+    CjAudioCue cue=cjkTakeAudio();
+    assert(cue.kind==CJ_AUDIO_TAP&&cue.len==2&&cjkTakeAudio().kind==CJ_AUDIO_NONE);
+    submit();
+    cue=cjkTakeAudio();
+    assert(cue.kind==CJ_AUDIO_WORD&&cue.len==2&&cue.points==cjkGame.score);
+    assert(cjkTakeAudio().kind==CJ_AUDIO_NONE);
     assert(cjkGame.words==1&&cjkGame.turns==1&&cjkGame.lastWord==0);
     assert(cjkExtraStatus[0]==1);
     cjkLeave();

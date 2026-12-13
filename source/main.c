@@ -1107,6 +1107,7 @@ static bool variantEnter(unsigned size,uint32_t seed)
 static void variantTraceInput(VsGame *v,u32 down,u32 held,const touchPosition *t,bool left,bool native)
 {
     (void)native;
+    unsigned before=v->len;
     if(down&KEY_UP)(void)vsCursorMove(v,0,-1);
     else if(down&KEY_DOWN)(void)vsCursorMove(v,0,1);
     else if(down&KEY_LEFT)(void)vsCursorMove(v,-1,0);
@@ -1119,6 +1120,8 @@ static void variantTraceInput(VsGame *v,u32 down,u32 held,const touchPosition *t
         else (void)vsHint(v);
     }
     else (void)vsTouch(v,(down&KEY_TOUCH)!=0,(held&KEY_TOUCH)!=0,t->px,t->py,left);
+    if(v->len>before)musicSfx(SFX_TAP,(int)v->len);
+    else if(v->len<before)musicSfx(SFX_UNTAP,(int)v->len);
 }
 static void variantAction(void)
 {
@@ -1311,7 +1314,7 @@ int main(void)
                 }
                 if(tap&&t.py>=78&&t.py<93){(void)nhHint(&cyrHunt.game);break;}
                 if(down&KEY_X){vsInputCancel(v);if(!v->waiting)(void)chRedeal(&cyrHunt);break;}
-                if(down&KEY_B){vsInputCancel(v);(void)vsBack(v);}
+                if(down&KEY_B){vsInputCancel(v);if(vsBack(v))musicSfx(SFX_UNTAP,(int)v->len);}
                 else if((down&KEY_Y)||(tap&&t.py>=131&&t.py<160)){vsInputCancel(v);vsClear(v);}
                 else if((down&KEY_A)||(tap&&t.py>=94&&t.py<123)){
                     vsInputCancel(v);
@@ -1355,7 +1358,7 @@ int main(void)
                 VsGame *v=&variantShelf;
                 if(panelTap&&t.py>=78&&t.py<93){(void)vsHint(v);break;}
                 if(down&KEY_X){vsInputCancel(v);if(!v->waiting)(void)variantDeal(v->target);break;}
-                if(down&KEY_B){vsInputCancel(v);(void)vsBack(v);}
+                if(down&KEY_B){vsInputCancel(v);if(vsBack(v))musicSfx(SFX_UNTAP,(int)v->len);}
                 else if((down&KEY_Y)||(panelTap&&t.py>=131&&t.py<160)){vsInputCancel(v);vsClear(v);}
                 else if((down&KEY_A)||(panelTap&&t.py>=94&&t.py<123)){
                     vsInputCancel(v);variantAction();
@@ -1776,6 +1779,12 @@ int main(void)
 #endif
                 if(!cjkInput(down,held,keysUp(),&t)){
                     cjkLeave();G.state=ST_TITLE;musicMenu();
+                }else{
+                    CjAudioCue cue=cjkTakeAudio();
+                    if(cue.kind==CJ_AUDIO_TAP)musicSfx(SFX_TAP,(int)cue.len);
+                    else if(cue.kind==CJ_AUDIO_UNTAP)musicSfx(SFX_UNTAP,(int)cue.len);
+                    else if(cue.kind==CJ_AUDIO_INVALID)musicSfx(SFX_INVALID,0);
+                    else if(cue.kind==CJ_AUDIO_WORD)musicWord((int)cue.len,(int)(cue.points>1000000u?1000000u:cue.points),cue.burn);
                 }
                 break;
 #endif

@@ -451,6 +451,7 @@ void musicPassComplete(void) { if (failPhase == FP_NONE) passMode = PM_PENDING; 
 void musicFail(int reason)
 {
     failPhase = FP_STINGER; failReason = reason; failFrame = 0; bedFrame = 0;
+    melodyGain=MM_UNITY; // the authored failure stab is itself foreground
     passMode = PM_NONE;
     for (int v = 0; v < NVOICE; v++) if (v != V_CHIME && v != V_NOISE2) { noteOff(v); V[v].life = 0; }
     if (reason == FAIL_WORDS) { failLen = 80; return; }                // the hook sighs down: no alarm
@@ -741,8 +742,8 @@ void musicTick(const Game *g)
 
     tickTone();
     tickNoise();
-    unsigned target=mmTarget(sfxTone.on?sfxTone.prio:0,sfxNoise.on?sfxNoise.prio:0,
-                             V[V_ALARM].gate);
+    unsigned target=failPhase!=FP_NONE?MM_UNITY:
+        mmTarget(sfxTone.on?sfxTone.prio:0,sfxNoise.on?sfxNoise.prio:0,V[V_ALARM].gate);
     melodyGain=mmApproach(melodyGain,target);
     for (int v = 0; v < NVOICE; v++) voiceFrame(v);
     sendMix();

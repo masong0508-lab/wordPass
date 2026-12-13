@@ -446,3 +446,12 @@ holding a flat level. The MUSIC toggle still mutes everything. The existing
 software soundtrack previews do not include gameplay sound effects or this
 runtime ducking/overlap policy. Host mix tests and updated sequencer expectations
 are included; hardware listening and new ROM verification remain outstanding.
+
+Native Classic and all Word Hunt language paths now route chain taps,
+backtracks and accepted/rejected word cues through the same mixer.
+The native frontend posts one consumable audio cue; the ARM9 game
+consumes it without replaying a score on an idle or release frame.
+The original failure stinger bypasses melodic ducking so its authored
+stab remains foreground. The standalone C mixer test was compiled from
+Git-blob-verified source and passed 100,000 seeded overlap vectors.
+Full sequencer and emulator verification are still pending.

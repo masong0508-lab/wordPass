@@ -47,6 +47,17 @@ int cjkDailyRanked;
 static bool recorded;
 static int clipLo,clipHi;
 unsigned cjkEpoch;
+static CjAudioCue audioCue;
+CjAudioCue cjkTakeAudio(void){CjAudioCue cue=audioCue;audioCue=(CjAudioCue){0};return cue;}
+static void audioPost(unsigned kind,unsigned len,u32 points,bool burn){
+    // A scored word or rejection must survive the release frame.
+    if(audioCue.kind>=CJ_AUDIO_INVALID&&kind<CJ_AUDIO_INVALID)return;
+    audioCue=(CjAudioCue){kind,len,points,burn};
+}
+static void audioTrace(unsigned before,unsigned after){
+    if(after>before)audioPost(CJ_AUDIO_TAP,after,0,false);
+    else if(after<before)audioPost(CJ_AUDIO_UNTAP,after,0,false);
+}
 #ifdef WP_NATIVE_HUNT
 NhGame cjkHunt;
 static bool huntActive,huntLeft;
@@ -155,21 +166,29 @@ static int selectedWord(void){
     return cjSelected(&cjkGame);
 }
 static bool addSelectedTile(int i){
+    unsigned before=cjkGame.len;bool changed;
 #if defined(WP_NATIVE_GROWTH) && defined(WP_NATIVE_LONG_WORDS)
     if(nativeExtra.file&&nativeExtra.width>CJ_MAX)
-        return cjAddWithLimit(&cjkGame,i,nativeExtra.width);
+        changed=cjAddWithLimit(&cjkGame,i,nativeExtra.width);
+    else
 #endif
-    return cjAdd(&cjkGame,i);
+        changed=cjAdd(&cjkGame,i);
+    if(changed)audioTrace(before,cjkGame.len);
+    return changed;
 }
 static void submitWord(void){
+    unsigned len=cjkGame.len;u32 before=cjkGame.score;bool burn=false,accepted;
+    for(unsigned i=0;i<len;i++)if(cjkGame.flame[cjkGame.chain[i]])burn=true;
 #ifdef WP_NATIVE_GROWTH
     if(nativeExtra.file){
         int id=cjSubmitWith(&cjkGame,cjStreamLookup,&nativeExtra);
-        if(id>=0)extraLastWord=id>=nativePack.lex.count?id:-1;
-        return;
-    }
+        accepted=id>=0;
+        if(accepted)extraLastWord=id>=nativePack.lex.count?id:-1;
+    }else
 #endif
-    (void)cjSubmit(&cjkGame);
+        accepted=cjSubmit(&cjkGame);
+    if(accepted)audioPost(CJ_AUDIO_WORD,len,cjkGame.score-before,burn);
+    else if(len)audioPost(CJ_AUDIO_INVALID,len,0,false);
 }
 static void displayWord(unsigned index,int readingY,int meaningY,unsigned lines){
     const char *reading,*meaning;
@@ -498,7 +517,8 @@ static bool huntInput(u32 down,u32 held,const touchPosition *t){
     }
     if(v->logOpen)return true;
     if(down&KEY_START){if(vhPersistent())(void)vhFlush();return false;}
-    unsigned epoch=v->epoch;
+    unsigned epoch=v->epoch,beforeLen=v->len;
+    bool trace=false;
     if((down&(KEY_L|KEY_R))||(tap&&t->py>=48&&t->py<77)){
         unsigned count=variantLargeAvailable?VS_SIZE_COUNT:VS_LARGE;
         unsigned size=(v->size+((down&KEY_L)?count-1:1))%count;
@@ -510,7 +530,7 @@ static bool huntInput(u32 down,u32 held,const touchPosition *t){
         vsInputCancel(v);
         if(!v->waiting)(void)huntDeal(cjkHunt.target,v->targetTiles);
     }else{
-        if(down&KEY_B){vsInputCancel(v);(void)vsBack(v);}
+        if(down&KEY_B){vsInputCancel(v);trace=vsBack(v);}
         else if((down&KEY_Y)||(tap&&t->py>=131&&t->py<160)){vsInputCancel(v);vsClear(v);}
         else if((down&KEY_A)||(tap&&t->py>=94&&t->py<123)){
             vsInputCancel(v);
@@ -520,21 +540,23 @@ static bool huntInput(u32 down,u32 held,const touchPosition *t){
             }else{
                 int result=nhSubmit(&cjkHunt,huntLookup,NULL);
                 if(result!=VS_REJECTED){
+                    audioPost(CJ_AUDIO_WORD,cjkHunt.lastLen,v->points,false);
                     (void)vhNote((unsigned)(lang+13),v->size,cjkHunt.lastLen,v->score,result==VS_TARGET);
                     if(vhPersistent())(void)vhFlush();
                     if(vhCompactProgress()>=VS_UNLOCK_GOALS){
                         variantLargeAvailable=true;
                         if(!variantLargeSaved&&recordPath)variantLargeSaved=vsUnlockWrite(recordPath);
                     }
-                }
+                }else audioPost(CJ_AUDIO_INVALID,v->len,0,false);
             }
         }else if(down&KEY_UP)(void)vsCursorMove(v,0,-1);
         else if(down&KEY_DOWN)(void)vsCursorMove(v,0,1);
         else if(down&KEY_LEFT)(void)vsCursorMove(v,-1,0);
         else if(down&KEY_RIGHT)(void)vsCursorMove(v,1,0);
-        else if(down&KEY_SELECT){if(v->cursorActive)(void)vsCursorSelect(v);else (void)nhHint(&cjkHunt);}
-        else (void)vsTouch(v,(down&KEY_TOUCH)!=0,(held&KEY_TOUCH)!=0,t->px,t->py,huntLeft);
+        else if(down&KEY_SELECT){if(v->cursorActive)trace=vsCursorSelect(v);else (void)nhHint(&cjkHunt);}
+        else trace=vsTouch(v,(down&KEY_TOUCH)!=0,(held&KEY_TOUCH)!=0,t->px,t->py,huntLeft);
     }
+    if(trace)audioTrace(beforeLen,v->len);
     if(v->epoch!=epoch)cjkEpoch++;
     return true;
 }
@@ -661,6 +683,7 @@ void cjkDraw(u16 *target,bool upper,int y0,int y1){
 }
 
 void cjkLeave(void){
+    audioCue=(CjAudioCue){0};
 #ifdef WP_NATIVE_HUNT
     huntActive=false;
 #endif

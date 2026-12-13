@@ -21,6 +21,10 @@ void cjkLeave(void);
 #ifdef WP_NATIVE_HUNT
 bool cjkHuntEnter(int locale,unsigned size,u32 seed,bool left,const char *cfg);
 #endif
+// Pure frontend cue: consumed once by the shared ARM9 audio engine.
+enum { CJ_AUDIO_NONE,CJ_AUDIO_TAP,CJ_AUDIO_UNTAP,CJ_AUDIO_INVALID,CJ_AUDIO_WORD };
+typedef struct { unsigned kind,len; u32 points; bool burn; } CjAudioCue;
+CjAudioCue cjkTakeAudio(void);
 bool cjkInput(u32 down,u32 held,u32 up,const touchPosition *t);
 void cjkDraw(u16 *target,bool upper,int y0,int y1);
 extern unsigned cjkEpoch;
