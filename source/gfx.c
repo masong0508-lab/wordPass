@@ -4,6 +4,7 @@
 #include "lang_picker.h"
 #include "legendary.h"
 #include "shelf_variant.h"
+#include "shelf_raster.h"
 #include "shelf_career.h"
 #include "shelf_labels.h"
 #ifdef WP_NATIVE_HUNT
@@ -33,6 +34,8 @@ static u16 *vramSub;
 static int bgMain;
 static u16 *vramFront = (u16 *)0x06000000, *vramBack = (u16 *)0x06020000;
 static int backBank = 1;                      // which bank vramBack points at
+static VsRaster huntRaster[2];
+_Static_assert((int)VS_RASTER_CELLS==(int)VS_CELLS,"shared hunt cache capacity");
 static u16 *cur;                              // current render target (a VRAM bank)
 static int frame;
 // Vertical clip band honoured by every primitive. The top screen has no back buffer,
@@ -3504,35 +3507,6 @@ static void cyrHuntWord(const uint16_t *key,unsigned n,uint32_t mask,int y,u16 c
         y+=17;
     }
 }
-static void drawCyrHuntBoard(void)
-{
-    const NhGame *h=&cyrHunt.game;const VsGame *v=&h->grid;
-    VsLayout l=vsLayout(v->size);bool left=S.hand==HAND_LEFT,uk=S.language==LANG_UK;
-    int bx=vsBoardOffset(left),panel=vsPanelX(left);
-    fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);
-    uint8_t marks[VS_CELLS];vsMarks(v,marks);
-    for(unsigned c=0;c<v->cols;c++)for(unsigned r=0;r<v->rows;r++){
-        unsigned cell=c*v->rows+r;int x=bx+(int)(l.x+c*l.dx),y=(int)(l.y+r*l.dy+(c&1)*l.odd);
-        bool selected=marks[cell]!=0;
-        bool tail=selected&&marks[cell]==v->len;
-        bool cursor=v->cursorActive&&v->cursor==cell&&!v->waiting;
-        bool hint=v->hintShown&&v->hintCell==cell&&!v->waiting;
-        fillRect(x,y,(int)l.w,(int)l.h,hint?C(5,12,23):tail?C(16,16,5):selected?C(9,21,18):C(6,9,15));
-        rectOutline(x,y,(int)l.w,(int)l.h,hint?C(16,25,31):cursor?WHITE:selected?GOLD_LT:GOLD_DK);
-        int scale=v->size==VS_LARGE?1:2;
-        drawGlyph(x+((int)l.w-5*scale)/2,y+((int)l.h-7*scale)/2,fontGlyphCodepoint(h->tiles[cell]),selected?GOLD_LT:WHITE,scale);
-    }
-    char info[18];siprintf(info,"%u/%u",v->len,v->cells);
-    drawTextCenter(panel+23,20,info,GOLD_LT,1);
-    drawTextCenter(panel+23,36,uk?"СЛОВА":"СЛОВА",v->logOpen?GOLD_LT:ACCENT,1);
-    variantButton(panel,48,uk?"РОЗМІР":"РАЗМЕР",ACCENT);
-    variantHintButton(v,panel);
-    variantButton(panel,94,v->waiting?(uk?"ДАЛІ":"ДАЛЕЕ"):"OK",ACCENT);
-    variantButton(panel,131,uk?"ОЧИСТ.":"СБРОС",GOLD_DK);
-    drawTextCenter(panel+23,162,"D-PAD",DIM_TEXT,1);
-    drawTextCenter(panel+23,172,"SELECT",ACCENT,1);
-    drawTextCenter(panel+23,182,"START",DIM_TEXT,1);
-}
 static void drawCyrHuntTop(void)
 {
     const NhGame *h=&cyrHunt.game;const VsGame *v=&h->grid;bool uk=S.language==LANG_UK;
@@ -3586,38 +3560,81 @@ static void drawCyrHuntTop(void)
     drawTextCenter(128,173,"L/R  X  START",WHITE,1);
 }
 #endif
-static void drawVariantBoard(void)
+// Latin and Cyrillic use the same lower-board layout and style rules.
+// The native CJK renderer receives these same two physical-bank caches.
+static void drawHuntBoard(VsRaster *cache,bool force,bool cyr)
 {
-    const VsGame *v=&variantShelf;VsLayout l=vsLayout(v->size);
+    const VsGame *v=&variantShelf;
+    const uint16_t *keys=NULL;
+    unsigned language=(unsigned)langCur();
+#ifdef WP_NATIVE_HUNT
+    if(cyr){v=&cyrHunt.game.grid;keys=cyrHunt.game.tiles;language=(unsigned)S.language;}
+#else
+    (void)cyr;
+#endif
+    VsLayout l=vsLayout(v->size);
     bool left=S.hand==HAND_LEFT;
     int bx=vsBoardOffset(left),panel=vsPanelX(left);
-    unsigned language=(unsigned)langCur();
-    fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);
+    force|=vsRasterTheme(cache,language,ACCENT,GOLD_LT,GOLD_DK);
+    bool full=vsRasterBegin(cache,v->size,left,force);
+    if(full)fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);
     uint8_t marks[VS_CELLS];vsMarks(v,marks);
     for(unsigned c=0;c<v->cols;c++)for(unsigned r=0;r<v->rows;r++){
-        unsigned cell=c*v->rows+r;int x=bx+(int)(l.x+c*l.dx),y=(int)(l.y+r*l.dy+(c&1)*l.odd);
+        unsigned cell=c*v->rows+r;
+        uint16_t tile=keys?keys[cell]:v->tile[cell];
         bool selected=marks[cell]!=0;
         bool tail=selected&&marks[cell]==v->len;
         bool cursor=v->cursorActive&&v->cursor==cell&&!v->waiting;
         bool hint=v->hintShown&&v->hintCell==cell&&!v->waiting;
+        bool qu=!keys&&v->rules.qu&&tile=='q'-'a';
+        uint8_t style=(uint8_t)(selected|(tail<<1)|(cursor<<2)|(hint<<3)|(qu<<4));
+        if(!vsRasterCell(cache,cell,tile,style,full))continue;
+        int x=bx+(int)(l.x+c*l.dx),y=(int)(l.y+r*l.dy+(c&1)*l.odd);
         fillRect(x,y,(int)l.w,(int)l.h,hint?C(5,12,23):tail?C(16,16,5):selected?C(9,21,18):C(6,9,15));
         rectOutline(x,y,(int)l.w,(int)l.h,hint?C(16,25,31):cursor?WHITE:selected?GOLD_LT:GOLD_DK);
-        char label[3]={(char)('A'+v->tile[cell]),0,0};
-        if(v->rules.qu&&v->tile[cell]=='q'-'a')label[1]='U';
-        int scale=v->size==VS_SMALL?2:1;
-        drawTextCenter(x+(int)l.w/2,y+((int)l.h-7*scale)/2,label,selected?GOLD_LT:WHITE,scale);
+#ifdef WP_NATIVE_HUNT
+        if(keys){
+            int scale=v->size==VS_LARGE?1:2;
+            drawGlyph(x+((int)l.w-5*scale)/2,y+((int)l.h-7*scale)/2,fontGlyphCodepoint(tile),selected?GOLD_LT:WHITE,scale);
+        }else
+#endif
+        {
+            char label[3]={(char)('A'+tile),0,0};
+            if(qu)label[1]='U';
+            int scale=v->size==VS_SMALL?2:1;
+            drawTextCenter(x+(int)l.w/2,y+((int)l.h-7*scale)/2,label,selected?GOLD_LT:WHITE,scale);
+        }
     }
+    unsigned signature=v->len|((unsigned)v->hintUses<<7)|
+        ((unsigned)v->waiting<<9)|((unsigned)v->logOpen<<10);
+    if(!vsRasterPanel(cache,signature,full))return;
+    // All panel labels fit within this 46-pixel column. Clear only it,
+    // never the adjacent board. The inactive bank retains its own state.
+    fillRect(panel,0,46,SCREEN_H,BLACK);
     char info[18];siprintf(info,"%u/%u",v->len,v->cells);
     drawTextCenter(panel+23,20,info,GOLD_LT,1);
-    drawTextCenter(panel+23,36,"LOG",v->logOpen?GOLD_LT:ACCENT,1);
-    variantButton(panel,48,vhLabel(language,VH_SIZE),ACCENT);
-    variantHintButton(v,panel);
-    variantButton(panel,94,vhLabel(language,v->waiting?VH_NEXT:VH_SUBMIT),ACCENT);
-    variantButton(panel,131,vhLabel(language,VH_CLEAR),GOLD_DK);
+#ifdef WP_NATIVE_HUNT
+    if(keys){
+        bool uk=language==LANG_UK;
+        drawTextCenter(panel+23,36,"СЛОВА",v->logOpen?GOLD_LT:ACCENT,1);
+        variantButton(panel,48,uk?"РОЗМІР":"РАЗМЕР",ACCENT);
+        variantHintButton(v,panel);
+        variantButton(panel,94,v->waiting?(uk?"ДАЛІ":"ДАЛЕЕ"):"OK",ACCENT);
+        variantButton(panel,131,uk?"ОЧИСТ.":"СБРОС",GOLD_DK);
+    }else
+#endif
+    {
+        drawTextCenter(panel+23,36,"LOG",v->logOpen?GOLD_LT:ACCENT,1);
+        variantButton(panel,48,vhLabel(language,VH_SIZE),ACCENT);
+        variantHintButton(v,panel);
+        variantButton(panel,94,vhLabel(language,v->waiting?VH_NEXT:VH_SUBMIT),ACCENT);
+        variantButton(panel,131,vhLabel(language,VH_CLEAR),GOLD_DK);
+    }
     drawTextCenter(panel+23,162,"D-PAD",DIM_TEXT,1);
     drawTextCenter(panel+23,172,"SELECT",ACCENT,1);
     drawTextCenter(panel+23,182,"START",DIM_TEXT,1);
 }
+
 static void variantWordRows(const char *word,int y,u16 color)
 {
     char line[33];unsigned len=(unsigned)strlen(word);
@@ -4798,6 +4815,7 @@ static void stepTally(const Game *g)
 // a while (a language's three files come off the ROM filesystem). The next gfxFrame redraws the top screen.
 void gfxLoading(const char *name)
 {
+    huntRaster[0].valid=huntRaster[1].valid=false;
     const int savedX0 = boardX0;
     boardX0 = 0;
     for (int pass = 0; pass < 2; pass++) {
@@ -5219,16 +5237,18 @@ void gfxFrame(const Game *g)
     if(g->state!=ST_CYR_HUNT)cyrHuntBankValid=0;
     if(g->state==ST_CYR_HUNT){
         unsigned bank=(unsigned)backBank&1u,bit=1u<<bank;
-        if(!(cyrHuntBankValid&bit)||cyrHuntBankEpoch[bank]!=cyrHunt.game.grid.epoch){
-            drawCyrHuntBoard();cyrHuntBankEpoch[bank]=cyrHunt.game.grid.epoch;cyrHuntBankValid|=bit;
+        if(!(cyrHuntBankValid&bit)||!huntRaster[bank].valid||cyrHuntBankEpoch[bank]!=cyrHunt.game.grid.epoch){
+            drawHuntBoard(&huntRaster[bank],!(cyrHuntBankValid&bit),true);
+            cyrHuntBankEpoch[bank]=cyrHunt.game.grid.epoch;cyrHuntBankValid|=bit;
         }
         PROF(0); PROF(1); PROF(2); PROF(3); PROF(4);
     } else
 #endif
     if(g->state==ST_VARIANT){
         unsigned bank=(unsigned)backBank&1u,bit=1u<<bank;
-        if(!(variantBankValid&bit)||variantBankEpoch[bank]!=variantShelf.epoch){
-            drawVariantBoard();variantBankEpoch[bank]=variantShelf.epoch;variantBankValid|=bit;
+        if(!(variantBankValid&bit)||!huntRaster[bank].valid||variantBankEpoch[bank]!=variantShelf.epoch){
+            drawHuntBoard(&huntRaster[bank],!(variantBankValid&bit),false);
+            variantBankEpoch[bank]=variantShelf.epoch;variantBankValid|=bit;
         }
         PROF(0); PROF(1); PROF(2); PROF(3); PROF(4);
     } else if(g->state==ST_LEGEND){
@@ -5241,9 +5261,10 @@ void gfxFrame(const Game *g)
 #ifdef WP_CJK_MAIN
     if(g->state==ST_CJK_PLAY||g->state==ST_NATIVE_HUNT){
         unsigned bank=(unsigned)backBank&1u,bit=1u<<bank;
-        if(!(cjkBankValid&bit)||cjkBankEpoch[bank]!=cjkEpoch){
+        if(!(cjkBankValid&bit)||cjkBankEpoch[bank]!=cjkEpoch||
+           (g->state==ST_NATIVE_HUNT&&!huntRaster[bank].valid)){
 #ifdef WP_NATIVE_HUNT
-            if(g->state==ST_NATIVE_HUNT)cjkDrawHuntBank(cur,bank,!(cjkBankValid&bit));
+            if(g->state==ST_NATIVE_HUNT)cjkDrawHuntBank(cur,&huntRaster[bank],!(cjkBankValid&bit));
             else
 #endif
                 cjkDraw(cur,false,0,SCREEN_H);

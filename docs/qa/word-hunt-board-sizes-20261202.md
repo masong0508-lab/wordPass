@@ -576,3 +576,19 @@ transition, validates the target adjacency and identifies the exact lost
 tile while retaining the original four-frame hold and two-frame release.
 No claim of a fixed input regression or measured hardware FPS is made
 until the new ROM finishes verification.
+
+## Follow-up: shared changed-tile rendering across all Hunt languages
+
+The native raster host regression passed 1,441,792 exact scaled pixel
+comparisons and 1,413 changed-cell draws versus 39,936 full draws.
+Move its two physical-bank caches into the main renderer and reuse them
+for Latin, Cyrillic and CJK Hunt. Latin and Cyrillic now share their
+existing geometry, colors, label handling and tile loop; only changed
+cells and panel state repaint. Cache identity includes the locale,
+handedness, size and exact palette values. Loading screens explicitly
+invalidate both banks. The same two caches serve every language rather
+than allocating separate copies; only small palette/locale metadata is
+added. Existing native test coverage now checks shared theme identity.
+All word, score, audio and save formats remain unchanged. The previous
+combined build's emulator result and full validation of this extension
+remain outstanding.
