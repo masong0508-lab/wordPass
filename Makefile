@@ -123,6 +123,9 @@ export VPATH := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir))\
 export DEPSDIR := $(CURDIR)/$(BUILD)
 
 CFILES   := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+ifneq ($(WP_LONG_INVENTORY),1)
+CFILES := $(filter-out long_growth_store.c,$(CFILES))
+endif
 ifneq ($(WP_21_MAIN),1)
 CFILES := $(filter-out native_hunt.c cyr_hunt.c,$(CFILES))
 endif
@@ -239,6 +242,8 @@ check: check-lockdown-ramp
 	python3 tools/lang/stage_long_growth.py --selftest
 	gcc -std=c11 -O2 -Wall -Wextra -Werror -Isource tools/check/long_growth_test.c -o $(BUILD)/long_growth_check
 	$(BUILD)/long_growth_check
+	gcc -std=gnu11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/long_growth_store_test.c source/long_growth_store.c -o $(BUILD)/long_growth_store_check
+	cd $(BUILD) && ./long_growth_store_check
 	mkdir -p $(BUILD)
 	gcc -std=c11 -O2 -Wall -Wextra -Werror -Isource tools/check/music_mix_test.c -o $(BUILD)/music_mix_check
 	$(BUILD)/music_mix_check
@@ -412,7 +417,7 @@ $(OUTPUT).elf: $(OFILES)
 ifeq ($(WP_CJK_MAIN),1)
 # Cold control paths use Thumb size optimization; keep frame renderer,
 # board physics, dictionaries, audio and hot cache code at the former flags.
-main.o guide.o settings.o ui.o script_preview.o script_career.o script_daily.o script_checkpoint.o cjk_core.o cjk_pack.o cjk_text.o cjk_integrated.o: CFLAGS += -mthumb -Os
+main.o guide.o settings.o ui.o script_preview.o script_career.o script_daily.o script_checkpoint.o cjk_core.o cjk_pack.o cjk_text.o cjk_integrated.o long_growth_store.o: CFLAGS += -mthumb -Os
 endif
 $(OFILES_SOURCES) : $(HFILES)
 

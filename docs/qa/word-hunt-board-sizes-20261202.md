@@ -543,3 +543,16 @@ checks every embedded file against the exact staging digest and the RAM
 budget includes the optional active Latin image. All 640 selections are
 retained, rather than relaxing the memory limit. New ROM verification is
 pending; the previous bent-path host regression passed.
+
+## Follow-up: remove full printf dependency from optional dictionary loader
+
+Revision 6435068 passed its host and native staging checks, but the DS
+budget report showed that the new snprintf calls linked _dtoa_r and
+_svfprintf_r and reduced the Ukrainian reserve to 28,309 bytes. Move the
+cold file loader into a separately size-optimized module and build paths
+with bounded byte copies, not formatted I/O. All 640 selected additions
+and the 64 KiB reserve gate remain unchanged. The host loader test opens
+real temporary WLG1 files, checks locale switching, caching, missing and
+corrupt file fallback, wrong-locale rejection, and reset. The ROM check
+continues rejecting full float printf helpers. A new combined build must
+confirm the linker reserve; no recovered byte count is claimed yet.

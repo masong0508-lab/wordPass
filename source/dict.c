@@ -26,44 +26,18 @@ static int longLanguage = -1;
 #include "long_index.h"
 #ifdef WP_LONG_INVENTORY
 #include "long_growth.h"
-#include "long_growth_reader.h"
-#include <stdlib.h>
-#include <stdio.h>
+#include "long_growth_store.h"
 _Static_assert((int)WLG_LOCALES==(int)LANG_COUNT,"long-growth locale mismatch");
-static unsigned char *longGrowth;
-static size_t longGrowthBytes;
-static bool longGrowthTried;
-static void longGrowthClose(void){
-    free(longGrowth);longGrowth=NULL;longGrowthBytes=0;longGrowthTried=false;
-}
+static WlgStore longGrowth;
 static void longGrowthEnsure(void){
-    if(longGrowthTried||longLanguage<0||longLanguage>=LANG_COUNT)return;
-    longGrowthTried=true;
-    unsigned size=wpLongGrowthMeta[longLanguage][0];
-    if(!size||size>WLG_HEADER+64u*67u)return;
-    char path[48];
+    if(longLanguage<0||longLanguage>=LANG_COUNT||longGrowth.tried)return;
 #ifdef ARM9
     const char *root="nitro:/lang/";
 #else
     const char *root="data/lang/";
 #endif
-    if(longLanguage==LANG_EN)snprintf(path,sizeof path,"%sen-long-growth.bin",root);
-    else snprintf(path,sizeof path,"%s%s/long-growth.bin",root,langCode(longLanguage));
-    int fd=open(path,O_RDONLY);
-    if(fd<0)return;
-    if(lseek(fd,0,SEEK_END)!=(off_t)size||lseek(fd,0,SEEK_SET)!=0){close(fd);return;}
-    unsigned char *data=malloc(size);
-    if(!data){close(fd);return;}
-    size_t got=0;
-    while(got<size){
-        ssize_t n=read(fd,data+got,size-got);
-        if(n<=0||(size_t)n>size-got)break;
-        got+=(size_t)n;
-    }
-    close(fd);
-    if(got!=size||wlgChecksum(data,size)!=wpLongGrowthMeta[longLanguage][1]||
-       !wlgValidate(data,size,(unsigned)longLanguage)){free(data);return;}
-    longGrowth=data;longGrowthBytes=size;
+    (void)wlgStoreEnsure(&longGrowth,root,langCode(longLanguage),(unsigned)longLanguage,
+                         wpLongGrowthMeta[longLanguage][0],wpLongGrowthMeta[longLanguage][1]);
 }
 #endif
 #define LONG_COUNT (sizeof longWords/sizeof *longWords)
@@ -79,7 +53,7 @@ const char *dictLongEntry(unsigned index)
     if(index<end-start)return longWords[longStable[start+index]].word;
 #ifdef WP_LONG_INVENTORY
     longGrowthEnsure();
-    return wlgAt(longGrowth,longGrowthBytes,(unsigned)longLanguage,index-(end-start));
+    return wlgStoreEntry(&longGrowth,index-(end-start));
 #else
     return NULL;
 #endif
@@ -107,7 +81,7 @@ static int longLookup(const char *word, int len)
     }
 #ifdef WP_LONG_INVENTORY
     longGrowthEnsure();
-    return wlgLookup(longGrowth,longGrowthBytes,(unsigned)longLanguage,normalized);
+    return wlgStoreLookup(&longGrowth,normalized);
 #else
     return 0;
 #endif
@@ -147,7 +121,7 @@ static bool tableInit(Table *t, const u8 *p, size_t bytes, const char *magic)
 void dictInit(void)
 {
 #ifdef WP_LONG_INVENTORY
-    longGrowthClose();
+    wlgStoreClose(&longGrowth);
 #endif
 #ifdef WP_LATIN_GROWTH
     dictExtraClose();
@@ -161,7 +135,7 @@ void dictInit(void)
 // image is not what it says it is.
 bool dictSetForLanguage(const u8 *p, size_t bytes, int language) {
 #ifdef WP_LONG_INVENTORY
-    longGrowthClose();
+    wlgStoreClose(&longGrowth);
 #endif
 #ifdef WP_LATIN_GROWTH
     dictExtraClose();
