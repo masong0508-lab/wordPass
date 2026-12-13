@@ -430,3 +430,16 @@ passed 245,760 touch points across the five supported picker counts.
 Emulator fixtures now use one shared coordinate helper and assert stable
 idle rendering on both screens and horizontal controller navigation.
 Full DS verification and hardware frame timings remain pending.
+
+## Follow-up: static challenge HUD optimization
+
+The Latin and Cyrillic Word Hunt and Legendary upper screens have no
+frame-driven animation. Stop the periodic top-screen slice rotation for
+these modes once their dirty slices settle. Include career records, Grand
+unlock progress, save status, and Legendary award flags in signatures so
+changes still invalidate the correct display. The lower screen cache is
+unchanged. Emulator coverage checks idle stability, log opening and exact
+board restoration. Also migrate the Cyrillic lifecycle test's remaining
+old chooser coordinates to the shared language selector helper. The
+previous revision passed host tests and DS compilation; this revision
+requires its own verification. No measured FPS improvement is claimed.

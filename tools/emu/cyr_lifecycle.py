@@ -5,7 +5,7 @@ import subprocess
 import sys
 import tempfile
 
-from wp import Emu, symbol
+from wp import Emu, symbol, language_pick_xy
 from fatrig import rom_file_range
 
 
@@ -98,7 +98,7 @@ def chooser(e, language, options=False):
     else:
         e.tap(55, 14, settle=6)
     need(e.state()['state'] == 8, 'language chooser did not open')
-    e.tap(80, 173 if language else 161, settle=18)
+    e.tap(*language_pick_xy(12 if language else 11), settle=18)
 
 
 def hotkey(e):

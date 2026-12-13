@@ -19,7 +19,7 @@ def main(rom,elf,out):
     assert e.state()['state']==ST_TITLE,'training gate bypassed'
     e.set_tutor(1);enter()
     assert e.state()['state']==ST_VARIANT
-    members=('size','cols','rows','cells','targetTiles','goals','len','score','solution','waiting','matched','hintUses','hintCell','hintShown','target','last')
+    members=('size','cols','rows','cells','targetTiles','goals','len','score','solution','waiting','matched','hintUses','hintCell','hintShown','target','last','logOpen')
     offsets=member_offsets(elf,'variantShelf',members)
     addr=symbol(elf,'variantShelf')
     def raw(name,n):
@@ -63,6 +63,21 @@ def main(rom,elf,out):
         e.press('X',settle=10)
         assert raw('waiting',1)==b'\x01' and before==(num('score'),num('goals'),word('target'))
     assert num('cells')==25
+    # Both LCDs must remain stable after the dirty slices/banks settle.
+    e.run(40)
+    first=e.emu.screenshot().convert('RGB').tobytes()
+    e.run(1)
+    assert first==e.emu.screenshot().convert('RGB').tobytes(),'idle Word Hunt redraw changed the screen'
+    # Opening the history must invalidate the static top screen, and
+    # closing it must restore the exact board without a redeal.
+    before=(num('score'),num('goals'),word('target'),raw('solution',num('targetTiles')))
+    e.tap(229,36,settle=20)
+    assert raw('logOpen',1)==b'\x01'
+    assert e.emu.screenshot().convert('RGB').tobytes()!=first
+    e.press('B',settle=20)
+    assert raw('logOpen',1)==b'\x00'
+    assert before==(num('score'),num('goals'),word('target'),raw('solution',num('targetTiles')))
+    assert e.emu.screenshot().convert('RGB').tobytes()==first,'closing log did not restore the HUD'
     e.press('R',settle=20);assert num('cells')==56
     e.press('R',settle=20);assert num('cells')==25,'large shelf unlocked prematurely'
     e.shot(str(out/'compact.png'))

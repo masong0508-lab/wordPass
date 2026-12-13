@@ -4897,16 +4897,34 @@ static void topSigs(const Game *g, u32 sig[4])
     }
 #ifdef WP_NATIVE_HUNT
     if(g->state==ST_CYR_HUNT){
-        for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=0xc1700000u+cyrHunt.game.grid.epoch;
+        u32 hash=hmix(0xc1700000u,cyrHunt.game.grid.epoch);
+        hash=hmix(hash,(u32)S.language);
+        hash=hmix(hash,(u32)variantLargeAvailable);
+        hash=hmix(hash,vhCompactProgress());
+        hash=hmix(hash,(u32)vhSaveError());
+        hash=hmix(hash,(u32)vhPersistent());
+        const VhRecord *r=vhGet((unsigned)S.language,cyrHunt.game.grid.size);
+        if(r)hash=hmix(hash,r->bestRun);
+        for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=hash;
         return;
     }
 #endif
     if(g->state==ST_VARIANT){
-        for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=0x5e170000u+variantShelf.epoch;
+        u32 hash=hmix(0x5e170000u,variantShelf.epoch);
+        hash=hmix(hash,(u32)langCur());
+        hash=hmix(hash,(u32)variantLargeAvailable);
+        hash=hmix(hash,vhCompactProgress());
+        hash=hmix(hash,(u32)vhSaveError());
+        hash=hmix(hash,(u32)vhPersistent());
+        const VhRecord *r=vhGet((unsigned)langCur(),variantShelf.size);
+        if(r){hash=hmix(hash,r->bestRun);hash=hmix(hash,r->targets);}
+        for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=hash;
         return;
     }
     if(g->state==ST_LEGEND){
-        for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=0x1e670000u+legendShelf.epoch;
+        u32 hash=hmix(0x1e670000u,legendShelf.epoch);
+        hash=hmix(hash,legendAwards);hash=hmix(hash,legendSavedAwards);
+        for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=hash;
         return;
     }
 #ifdef WP_CJK_MAIN
@@ -5343,8 +5361,10 @@ void gfxFrame(const Game *g)
     u32 sig[4]; topSigs(g, sig);
     for (int sl = 0; sl < 4; sl++) if (sig[sl] != topDrawn[sl]) topNeed |= 1 << sl;
     for (int sl = 0; sl < 4 && n < 2; sl++) if ((topNeed & (1 << sl)) && sliceFits(sl)) list[n++] = sl;
-    // CJK and the language chooser have no frame-driven HUD animation.
-    if(g->state!=ST_LANGPICK)
+    // Static HUDs are fully covered by their dirty signatures. Keep the
+    // periodic slice only for screens with frame-driven visual effects.
+    if(g->state!=ST_LANGPICK&&g->state!=ST_VARIANT&&
+       g->state!=ST_CYR_HUNT&&g->state!=ST_LEGEND)
 #ifdef WP_CJK_MAIN
     if(g->state!=ST_CJK_PLAY&&g->state!=ST_NATIVE_HUNT)
 #endif
