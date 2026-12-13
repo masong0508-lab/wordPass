@@ -4,14 +4,14 @@ from pathlib import Path
 import sys
 from fatrig import FatEmu, patch_dldi, make_card
 from wp import language_pick_xy
-from wp import TILE, ST_TITLE, ST_LANGPICK, ST_PLAY
+from wp import TILE, ST_TITLE, ST_LANGPICK, ST_PLAY, COLS, ROWS
 from elf_abi import member_offsets
 from wp import symbol
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'check'))
 from audit_rom_languages import nitro
 
 
-def main(rom,elf,output,flavor='nine'):
+def main(rom,elf,output,flavor='nine',long_inventory=None):
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'lang'))
     from expand_latin_candidates import decode, CODES
     from compact_latin import expand
@@ -33,6 +33,14 @@ def main(rom,elf,output,flavor='nine'):
             e.run(1)
         raise AssertionError((state,e.state()['state']))
     languages=tuple(CODES)+('fi','en') if flavor=='all11' else tuple(CODES)
+    long_rows={code:[] for code in languages}
+    if long_inventory:
+        for line in Path(long_inventory).read_text(encoding='utf-8').splitlines():
+            code,word,tiles,raw=line.split('\t')
+            assert code in long_rows and 21<=len(word)<=64
+            long_rows[code].append((word,int(tiles)))
+        assert any(long_rows.values()),"no staged long words"
+    tested_long=0
     for code in languages:
         idx=0 if code=='en' else 10 if code=='fi' else CODES.index(code)+1
         if e.state()['state']==ST_TITLE:e.tap(55,14,settle=12)
@@ -75,6 +83,38 @@ def main(rom,elf,output,flavor='nine'):
         e.shot(str(out/f'{code}-new-accepted.png'))
         # Reset the DS, preserving the saved language selection on the card.
         e.power_cycle(dismiss=False);wait(ST_TITLE)
+        if long_rows[code]:
+            # Submit an exact newly staged long word, not an old curated
+            # word or a synthetic string. Use a fresh shelf for each locale.
+            library(0);e.set_tutor(1)
+            e.tap(52,147,settle=18);wait(ST_PLAY)
+            e.set_heat(0);e.set_burn(0,99)
+            qu=code=='en' or bool(packed[f'lang/{code}/letters.bin'][4])
+            word,expected=max(long_rows[code],key=lambda row:(row[1],len(row[0]),row[0]))
+            spelling=word.replace('qu','q') if qu else word
+            assert len(spelling)==expected and expected<=COLS*ROWS,(code,word,expected)
+            path=[(c,r) for c in range(COLS) for r in (range(ROWS) if c%2==0 else range(ROWS-1,-1,-1))]
+            for (c,r),letter in zip(path,spelling):e.set_cell(c,r,TILE,letter)
+            e.run(30);e.chain(path[:expected])
+            before=e.state()
+            assert before['chainLen']==expected and before['chainScore']>0,(code,word,before)
+            e.shot(str(out/f'{code}-long-new-selected.png'))
+            e.press('A',settle=30)
+            for _ in range(4000):
+                if e.state()['turn']==before['turn']+1:break
+                e.run(1)
+            else:raise AssertionError((code,word,'long word did not score'))
+            after=e.state()
+            assert after['lastWordTier']==2 and after['score']==before['score']+before['chainScore']
+            go=member_offsets(elf,'G',('lastWord',))
+            base_addr=symbol(elf,'G')+go['lastWord']
+            stored=bytes(e.mem.unsigned[base_addr:base_addr+65]).split(b'\0',1)[0].decode('ascii')
+            assert stored==word,(code,stored,word)
+            tested_long+=1
+            e.power_cycle(dismiss=False);wait(ST_TITLE)
+    if long_inventory:
+        assert tested_long==sum(bool(rows) for rows in long_rows.values())
+        print(f'LONG INVENTORY EMULATOR OK: {tested_long} source-checked extended-word submissions')
     print(f'LATIN GROWTH EMULATOR OK: {len(languages)} appended-word submissions')
 
 

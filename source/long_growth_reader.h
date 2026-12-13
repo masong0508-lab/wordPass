@@ -9,17 +9,23 @@ static inline unsigned wlg16(const unsigned char *p){return p[0]|((unsigned)p[1]
 static inline const char *wlgAt(const unsigned char *data,size_t bytes,unsigned locale,unsigned index){
     if(!data||bytes<WLG_HEADER||memcmp(data,"WLG1",4)||locale>=WLG_LOCALES)return NULL;
     unsigned first=wlg16(data+4+2*locale),last=wlg16(data+6+2*locale);
-    if(last<first||index>=last-first)return NULL;
+    unsigned total=wlg16(data+4+2*WLG_LOCALES);
+    if(last<first||last>total||index>=last-first)return NULL;
+    size_t textStart=WLG_HEADER+2u*total;
     size_t slot=WLG_HEADER+2u*(first+index);
-    if(slot+2>bytes)return NULL;
+    if(textStart>bytes||slot+2>textStart)return NULL;
     unsigned pos=wlg16(data+slot);
-    if(pos<slot+2||pos>=bytes||!memchr(data+pos,0,bytes-pos))return NULL;
+    if(pos<textStart||pos>=bytes)return NULL;
+    // Scan at most 65 bytes, even for a malformed unterminated record.
+    size_t available=bytes-pos;
+    const unsigned char *end=memchr(data+pos,0,available<65?available:65);
+    if(!end||end-(data+pos)<21)return NULL;
     return (const char *)data+pos;
 }
 static inline int wlgLookup(const unsigned char *data,size_t bytes,unsigned locale,const char *word){
     if(!data||bytes<WLG_HEADER||memcmp(data,"WLG1",4)||locale>=WLG_LOCALES||!word)return 0;
     unsigned first=wlg16(data+4+2*locale),last=wlg16(data+6+2*locale);
-    if(last<first)return 0;
+    if(last<first||last>wlg16(data+4+2*WLG_LOCALES))return 0;
     unsigned lo=0,hi=last-first;
     while(lo<hi){
         unsigned mid=lo+(hi-lo)/2;

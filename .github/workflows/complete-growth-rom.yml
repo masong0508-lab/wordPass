@@ -254,7 +254,7 @@ jobs:
           sha256sum -c wordPass.nds.sha256
           test "$(cat SOURCE-REVISION.txt)" = "$GITHUB_SHA"
           case "$SUITE" in
-            latin) python3 tools/emu/test_latin_growth.py wordPass.nds wordPass.elf screenshots all11 ;;
+            latin) python3 tools/emu/test_latin_growth.py wordPass.nds wordPass.elf screenshots all11 build/long-growth-selected.tsv ;;
             native-hunt) python3 tools/emu/test_native_hunt.py wordPass.nds wordPass.elf screenshots growth ;;
             greek-first) python3 tools/emu/test_native_hunt.py wordPass.nds wordPass.elf screenshots growth greek-first ;;
             classic) python3 tools/emu/test_long_classic.py wordPass.nds wordPass.elf screenshots/long

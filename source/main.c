@@ -1016,16 +1016,23 @@ static bool variantPick(void)
     char previous[VS_WORD_MAX+1],chosen[VS_WORD_MAX+1]={0},sample[MAX_WORD+1];
     strcpy(previous,variantShelf.target);
     unsigned eligible=0,limit=vsRoundLimit(&variantShelf,false);
-    unsigned minimum=21,bestTiles=0;
+    unsigned bestTiles=0;
     // Three ordinary rounds followed by a shorter recovery round. On the
     // third round prioritize the longest eligible goal (reservoir ties).
     // Keep the full vocabulary available for manual submissions at all times.
     unsigned phase=variantShelf.goals%4u;
-    if(phase!=3u){
+    // The enumerator contains only exact rare spellings from the active
+    // dictionary. Skip it entirely if the rules cannot accept a long word.
+    // QU can make a 21+ letter spelling fit fewer than 21 physical tiles.
+    if(phase!=3u&&S.library==LIB_FULL&&
+       (langCur()!=LANG_EN||S.spelling==SPELL_BOTH)&&
+       limit*(variantShelf.rules.qu?2u:1u)>MAX_WORD){
         for(unsigned i=0;;i++){
             const char *word=dictLongEntry(i);if(!word)break;
             unsigned tiles=vsFit(&variantShelf,word);
-            if(tiles<minimum||tiles>limit||!strcmp(word,previous)||!variantAccept(word,(unsigned)strlen(word),NULL))continue;
+            if(tiles<3||tiles>limit||!strcmp(word,previous))continue;
+            // No redundant dictionary search: this is a validated entry
+            // from the very same locale table used by longLookup.
             if(phase==2u){
                 if(tiles<bestTiles)continue;
                 if(tiles>bestTiles){bestTiles=tiles;eligible=0;}

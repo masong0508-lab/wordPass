@@ -22,7 +22,14 @@ int main(void){
     assert(!wlgLookup(data,pos,1,words[0])&&!wlgLookup(data,pos,0,"notaword"));
     assert(!wlgAt(data,27,0,0)&&!wlgAt(data,pos,11,0)&&!wlgAt(data,pos,0,~0u));
     assert(!wlgAt(data,pos-1,1,0));
+    put16(data+28,30);assert(!wlgAt(data,pos,0,0)); // offset-table alias
     put16(data+28,65535);assert(!wlgAt(data,pos,0,0));
+    put16(data+28,34);
+    unsigned saved=wlg16(data+26);
+    put16(data+26,1);assert(!wlgAt(data,pos,0,0));
+    put16(data+26,saved);
+    memset(data+34,'a',65);assert(!wlgAt(data,sizeof data,0,0)); // bounded NUL search
+    data[34]='a';data[35]=0;assert(!wlgAt(data,pos,0,0)); // not a long word
     puts("LONG GROWTH READER QA: exact spellings, locale isolation and bounds");
     return 0;
 }

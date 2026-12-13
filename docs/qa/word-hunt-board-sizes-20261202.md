@@ -484,3 +484,18 @@ separately from 4,369,958 packed dictionary records. Source mappings and
 provenance ship with the artifact. Standard ROMs remain unchanged. The
 new entries are source-checked forms, not necessarily distinct headwords;
 actual selected counts and RAM/ROM/emulator checks are pending.
+
+## Follow-up: long-word runtime verification and selection cost
+
+The active locale's curated/generated long-word iterator is already an
+exact validated rare-word list. Word Hunt now skips its scan in Common
+library, English dialect-only mode, short recovery rounds, or when even
+Qu expansion cannot fit an extended spelling. Eligible scans no longer
+repeat binary dictionary searches for every candidate. Physical tile
+length remains authoritative, so a Qu-compressed long spelling may fit
+fewer than 21 tiles. The WLG1 reader bounds each terminator scan to 65
+bytes and rejects offsets into its index table. The combined Latin
+emulator suite now plants and submits a newly staged long word for every
+locale with additions, checks exact score, rare tier and the entire live
+word buffer. It continues exercising the original short supplements.
+These are new regression gates, not a claim that the pending ROM passed.
