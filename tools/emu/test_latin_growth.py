@@ -3,6 +3,7 @@
 from pathlib import Path
 import sys
 from fatrig import FatEmu, patch_dldi, make_card
+from wp import language_pick_xy
 from wp import TILE, ST_TITLE, ST_LANGPICK, ST_PLAY
 from elf_abi import member_offsets
 from wp import symbol
@@ -36,7 +37,7 @@ def main(rom,elf,output,flavor='nine'):
         idx=0 if code=='en' else 10 if code=='fi' else CODES.index(code)+1
         if e.state()['state']==ST_TITLE:e.tap(55,14,settle=12)
         wait(ST_LANGPICK)
-        e.tap(80,23+idx*12+5,settle=16);wait(ST_TITLE)
+        e.tap(*language_pick_xy(idx),settle=16);wait(ST_TITLE)
         assert e.state()['language']==idx
         library(0);e.set_tutor(1)
         e.tap(52,147,settle=18);wait(ST_PLAY);e.set_tutor(1)

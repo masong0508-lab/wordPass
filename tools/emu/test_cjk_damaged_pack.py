@@ -7,6 +7,7 @@ import sys
 
 from elf_abi import member_offsets
 from fatrig import FatEmu, cfg_fields, make_card, patch_dldi, read_cfg, rom_file_range
+from wp import language_pick_xy
 from wp import ST_LANGPICK, ST_PLAY, ST_TITLE, symbol
 
 
@@ -50,7 +51,7 @@ def case(rom, elf, output, kind):
         raise AssertionError((state, e.state()["state"]))
 
     wait(ST_LANGPICK)
-    e.tap(213, 23 + 21 * 7 + 9, settle=20)
+    e.tap(*language_pick_xy(20), settle=20)
     if e.state()["state"] == ST_TITLE:
         assert selected() == 20
         e.tap(52, 147, settle=60)
@@ -59,12 +60,12 @@ def case(rom, elf, output, kind):
     else:
         # A stronger startup probe may reject the pack before selection.
         assert e.state()["state"] == ST_LANGPICK and selected() == 0
-        e.tap(80, 28, settle=20)
+        e.tap(*language_pick_xy(0), settle=20)
         wait(ST_TITLE)
     assert cfg_fields(read_cfg(card))["language"] == 0, "fallback was not saved"
     e.tap(55, 14, settle=20)
     wait(ST_LANGPICK)
-    e.tap(213, 23 + 21 * 7 + 9, settle=20)
+    e.tap(*language_pick_xy(20), settle=20)
     assert e.state()["state"] == ST_LANGPICK and selected() == 0, "damaged pack remained selectable"
     e.press("B", settle=20)
     wait(ST_TITLE)

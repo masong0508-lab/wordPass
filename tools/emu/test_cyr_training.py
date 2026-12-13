@@ -2,6 +2,7 @@
 """Play the dedicated RU/UK tutorial on both real DS language packs."""
 from pathlib import Path
 import sys
+from wp import language_pick_xy
 from wp import Emu, symbol
 from elf_abi import member_offsets
 
@@ -49,7 +50,7 @@ def main(rom, output):
         raise AssertionError("cannot load language")
     for language, code in ((0, "ru"), (1, "uk")):
         e.tap(55, 14, settle=16)
-        e.tap(80, 173 if language else 161, settle=24)
+        e.tap(*language_pick_xy(12 if language else 11), settle=24)
         expect(language)
         e.tap(215, 12, settle=18)
         assert integer("scriptPreviewTraining") == 1

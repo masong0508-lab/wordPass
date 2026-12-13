@@ -8,6 +8,7 @@ from pathlib import Path
 from PIL import Image, ImageChops
 import struct
 import sys
+from wp import language_pick_xy
 from wp import Emu, symbol
 from elf_abi import member_offsets
 
@@ -124,21 +125,21 @@ def main(rom, output):
     e.tap(55, 14, settle=16)
     check(e.state()["state"] == 8, "title language badge did not open chooser")
     e.shot(str(out / "russian-ukrainian-chooser.png"))
-    # Preview-only rows 11 and 12: y=23+11*12+6 and 23+12*12+6.
+    # Preview-only IDs 11 and 12 occupy the first two right-column rows.
     # Source-backed 100k-word WPD4 images take longer to read and validate
     # synchronously on ARM9 than the tiny built-in demo. While that loader
     # is executing the menu state remains 8 and open-error is still zero.
     # Give it bounded emulator cycles to finish BEFORE interpreting an
     # unchanged state as a missed touch. Only retry a truly idle picker,
     # and never conceal a real loader failure.
-    e.tap(80, 161, settle=24)
+    e.tap(*language_pick_xy(11), settle=24)
     if "sourced" in Path(rom).name:
         for _ in range(24):  # at most 24 * 60 simulated frames
             if e.state()["state"] != 8 or get_int(e, "scriptPreviewOpenError"):
                 break
             e.run(60)
     if e.state()["state"] == 8 and not get_int(e, "scriptPreviewOpenError"):
-        e.tap(80, 161, hold=18, settle=60)
+        e.tap(*language_pick_xy(11), hold=18, settle=60)
         if "sourced" in Path(rom).name:
             for _ in range(24):
                 if e.state()["state"] != 8 or get_int(e, "scriptPreviewOpenError"):
@@ -654,7 +655,7 @@ def main(rom, output):
     # without first launching Russian and pressing X.
     e.tap(55, 14, settle=14)
     check(e.state()["state"] == 8, "returning title badge should reopen chooser")
-    e.tap(80, 173, settle=22)
+    e.tap(*language_pick_xy(12), settle=22)
     await_preview(1)
     check(e.state()["state"] == 9 and get_int(e, "scriptPreviewLanguage") == 1,
           "Українська DEMO option failed to start Ukrainian independently")
@@ -678,7 +679,7 @@ def main(rom, output):
     # L+SELECT offers UNRANKED Daily practice in the separate demo ROM.
     # On an emulator with no valid DS RTC, it must refuse the mode safely.
     e.tap(55, 14, settle=12)
-    e.tap(80, 161, settle=20)
+    e.tap(*language_pick_xy(11), settle=20)
     await_preview(0)
     check(e.state()["state"] == 9 and get_int(e, "scriptPreviewLanguage") == 0,
           "Daily practice requires a real Russian menu-selected board")

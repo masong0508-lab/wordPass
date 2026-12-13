@@ -3,6 +3,7 @@
 from pathlib import Path
 import sys
 from fatrig import FatEmu, patch_dldi, make_card
+from wp import language_pick_xy
 from wp import symbol, ST_TITLE, ST_LANGPICK
 from elf_abi import member_offsets
 
@@ -40,7 +41,7 @@ def main(rom, elf, output):
         if e.state()["state"]==ST_TITLE:
             e.tap(55,14,settle=12)
         wait_state(ST_LANGPICK)
-        e.tap(80,23+idx*12+5,settle=16)
+        e.tap(*language_pick_xy(idx),settle=16)
         wait_state(ST_TITLE)
         assert preference()==idx
         assert int(e.mem.unsigned[addr+so["languageChosen"]])==1
@@ -63,6 +64,16 @@ def main(rom, elf, output):
         e.press("START",settle=20)
         wait_state(ST_TITLE)
     assert e.state()["state"]==ST_LANGPICK
+    # The clean selector must stay stable when the two VRAM banks flip.
+    e.run(20)
+    first=e.emu.screenshot().convert("RGB").crop((0,192,256,384)).tobytes()
+    e.run(1)
+    assert first==e.emu.screenshot().convert("RGB").crop((0,192,256,384)).tobytes()
+    e.press("RIGHT",settle=8)
+    right=e.emu.screenshot().convert("RGB").crop((0,192,256,384)).tobytes()
+    assert right!=first,"right-column highlight did not move"
+    e.press("LEFT",settle=8)
+    assert first==e.emu.screenshot().convert("RGB").crop((0,192,256,384)).tobytes()
     select(11)
     assert not any(buffers()),"menu must not retain Unicode pack heap"
     e.shot(str(out/"ru-title.png"))

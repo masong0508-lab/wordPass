@@ -3,6 +3,7 @@
 from pathlib import Path
 import sys
 from fatrig import FatEmu, patch_dldi, make_card
+from wp import language_pick_xy
 from wp import symbol
 from elf_abi import member_offsets
 
@@ -13,7 +14,6 @@ from pack_format import decode_pack
 def main(rom,elf,output,flavor="16"):
     twenty=flavor in ("20","21")
     last=int(flavor) if twenty else 16
-    pick_step=21 if last==21 else 23
     out=Path(output);out.mkdir(parents=True,exist_ok=True)
     packed=nitro(Path(rom).read_bytes())
     native=[decode_pack(packed[f'cjk/{i}.bin']) for i in range(last-13)]
@@ -59,8 +59,7 @@ def main(rom,elf,output,flavor="16"):
     def select(i):
         if e.state()["state"]==0:e.tap(55,14,settle=12)
         wait(8)
-        if i>=13:e.tap(213,(23+pick_step*(i-13)+9) if twenty else (28+40*(i-13)+12),settle=12)
-        else:e.tap(80,23+i*12+5,settle=12)
+        e.tap(*language_pick_xy(i),settle=12)
         wait(0)
         assert int(e.mem.unsigned[symbol(elf,"S")+so["language"]])==i
     wait(8)

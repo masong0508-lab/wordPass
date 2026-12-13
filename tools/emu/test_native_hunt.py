@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import struct
 from fatrig import FatEmu, patch_dldi, make_card
+from wp import language_pick_xy
 from wp import symbol
 from elf_abi import member_offsets
 
@@ -40,8 +41,7 @@ def main(rom,elf,output,flavor='base',order='normal'):
     def select(i):
         if e.state()['state']==ST_TITLE:e.tap(55,14,settle=12)
         wait(ST_PICK)
-        if i<13:e.tap(80,23+i*12+5,settle=12)
-        else:e.tap(213,23+21*(i-13)+9,settle=12)
+        e.tap(*language_pick_xy(i),settle=12)
         wait(ST_TITLE)
         assert selected_language()==i
     def enter(state):

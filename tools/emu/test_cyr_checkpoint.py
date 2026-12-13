@@ -7,6 +7,7 @@ import re
 import struct
 import sys
 from fatrig import FatEmu, patch_dldi, make_card, card_files, read_cfg, Fat16
+from wp import language_pick_xy
 from wp import symbol
 from elf_abi import member_offsets
 
@@ -28,7 +29,7 @@ def enter(e, language):
     assert e.state()["state"] == 0, "checkpoint fixture requires title"
     e.tap(55, 14, settle=16)
     assert e.state()["state"] == 8
-    e.tap(80, 173 if language else 161, settle=24)
+    e.tap(*language_pick_xy(12 if language else 11), settle=24)
     expect(e, language)
 
 
