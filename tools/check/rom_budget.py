@@ -123,7 +123,12 @@ def _retail_pack(folder):
         raise BudgetInputError(f'{folder}/pools.bin: invalid WPP1 record lengths')
     if letters[4] > 1 or letters[5] or sum(letters[16:42]) != 100:
         raise BudgetInputError(f'{folder}/letters.bin: invalid WPL1 metadata/weights')
-    return {'dict.bin': len(dictionary), 'pools.bin': len(pools), 'letters.bin': len(letters)}
+    sizes={'dict.bin': len(dictionary), 'pools.bin': len(pools), 'letters.bin': len(letters)}
+    optional=folder/'long-growth.bin'
+    if optional.exists():
+        image=_resource(optional,b'WLG1',28,28+64*67)
+        sizes['long-growth.bin']=len(image)
+    return sizes
 
 
 def _preview_pack(folder):

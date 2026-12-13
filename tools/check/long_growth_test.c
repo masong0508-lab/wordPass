@@ -30,6 +30,17 @@ int main(void){
     put16(data+26,saved);
     memset(data+34,'a',65);assert(!wlgAt(data,sizeof data,0,0)); // bounded NUL search
     data[34]='a';data[35]=0;assert(!wlgAt(data,pos,0,0)); // not a long word
-    puts("LONG GROWTH READER QA: exact spellings, locale isolation and bounds");
+    // One locale only, with exact contiguous strings and sorted entries.
+    memset(data,0,sizeof data);memcpy(data,"WLG1",4);
+    for(unsigned i=2;i<=11;i++)put16(data+4+2*i,1);
+    put16(data+28,30);
+    strcpy((char *)data+30,words[2]);
+    size_t bytes=30+strlen(words[2])+1;
+    assert(wlgValidate(data,bytes,1)&&!wlgValidate(data,bytes,0));
+    assert(!wlgValidate(data,bytes-1,1)&&!wlgValidate(data,bytes+1,1));
+    uint32_t checksum=wlgChecksum(data,bytes);
+    data[30]='!';
+    assert(wlgChecksum(data,bytes)!=checksum&&!wlgValidate(data,bytes,1));
+    puts("LONG GROWTH READER QA: exact spellings, locale isolation, checksums and bounds");
     return 0;
 }

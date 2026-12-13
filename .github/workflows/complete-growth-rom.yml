@@ -184,7 +184,15 @@ jobs:
           report=json.load(open('build/long-growth-report.json'))
           assert p[:4]==b'WLG1' and hashlib.sha256(p).hexdigest()==report['sha256']
           assert 0<report['new_words']<=704 and len(p)==report['bytes']
-          assert Path('wordPass.nds').read_bytes().count(p)==1, 'extended long vocabulary not embedded exactly'
+          import sys
+          sys.path.insert(0,'tools/check')
+          from audit_rom_languages import nitro
+          files=nitro(Path('wordPass.nds').read_bytes())
+          actual={name for name in files if name.endswith('/long-growth.bin') or name=='lang/en-long-growth.bin'}
+          assert actual==set(report['files'])
+          for name,meta in report['files'].items():
+              assert len(files[name])==meta['bytes'] and hashlib.sha256(files[name]).hexdigest()==meta['sha256']
+          assert sum(meta['bytes'] for meta in report['files'].values())<=len(p)+11*28
           r['curated_extended_words']=report['curated_words']
           r['additional_source_checked_long_words']=report['new_words']
           r['extended_words_by_language']=report['counts']

@@ -118,11 +118,29 @@ def stage(latin, remaining, root, out, curated):
     payload=pack(groups)
     out.mkdir(parents=True,exist_ok=True)
     (out/"long-growth.bin").write_bytes(payload)
+    # Keep the complete inventory as a build/audit artifact, not linked
+    # ARM9 data. Each locale gets its own compact WLG1 image in NitroFS.
+    # Only the small expected-size/checksum table is linked into RAM.
+    files = {}
+    meta = []
+    for code in CODES:
+        if not groups[code]:
+            meta.append((0,0))
+            continue
+        subset = {c:groups[c] if c==code else [] for c in CODES}
+        image = pack(subset)
+        rel = "en-long-growth.bin" if code=="en" else f"{code}/long-growth.bin"
+        (root/rel).write_bytes(image)
+        checksum = 2166136261
+        for byte in image:
+            checksum = ((checksum ^ byte)*16777619)&0xffffffff
+        meta.append((len(image),checksum))
+        files["lang/"+rel]={"bytes":len(image),"sha256":sha(image)}
     with (out/"long_growth.h").open("w",encoding="ascii") as f:
-        f.write("/* Generated; exact source-checked long inventory. */\n")
-        f.write("static const unsigned char wpLongGrowth[] = {\n")
-        for i in range(0,len(payload),16):
-            f.write("    "+", ".join(str(x) for x in payload[i:i+16])+",\n")
+        f.write("/* Generated NitroFS long vocabulary identity table. */\n")
+        f.write("static const unsigned wpLongGrowthMeta[11][2] = {\n")
+        for size,checksum in meta:
+            f.write(f"    {{ {size}u, 0x{checksum:08x}u }},\n")
         f.write("};\n")
     with (out/"long-growth-selected.tsv").open("w",encoding="utf-8") as f:
         for code in CODES:
@@ -132,7 +150,7 @@ def stage(latin, remaining, root, out, curated):
             "new_words":sum(map(len,groups.values())),
             "curated_words":sum(map(len,existing.values())),
             "inventory_sources":{c:{"count":PINNED[c][0],"sha256":PINNED[c][1]} for c in CODES},
-            "bytes":len(payload),"sha256":sha(payload),
+            "bytes":len(payload),"sha256":sha(payload),"files":files,
             "status":"selected source-checked long forms; not additional WPD3 packed records"}
     (out/"long-growth-report.json").write_text(json.dumps(report,indent=2)+"\n")
     print("LONG GROWTH:",json.dumps(report["counts"]),report["new_words"],"new paths;",len(payload),"bytes")

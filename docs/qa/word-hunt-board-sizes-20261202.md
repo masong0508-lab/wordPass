@@ -526,3 +526,20 @@ reservation on failure. It is shared by all 21 Word Hunt language paths.
 A five-tile corner fixture is checked across 256 seeds, with uniqueness,
 adjacency, reservation preservation and disconnected-mask rollback tests.
 The new compiled regression and final ROM verification are pending.
+
+## Follow-up: restore original DS memory reserve
+
+The first combined long inventory build selected exactly 640 new words
+(64 in each non-English Latin locale; the English inventory was already
+covered by curated words). Its packed table was 19,343 bytes, but linking
+it into ARM9 left only 50,477 bytes of static reserve for Ukrainian,
+below the unchanged 65,536-byte gate. The table is now split into
+locale-only NitroFS images. A tiny generated size/checksum table remains
+linked; the active Latin locale alone loads its image on demand, bounded
+to 4,316 bytes, and the dictionary reset frees it before a language switch.
+English has no new image in this pinned inventory. Missing, changed or
+malformed files leave the original curated words usable. The ROM audit
+checks every embedded file against the exact staging digest and the RAM
+budget includes the optional active Latin image. All 640 selections are
+retained, rather than relaxing the memory limit. New ROM verification is
+pending; the previous bent-path host regression passed.
