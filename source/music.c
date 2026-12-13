@@ -13,6 +13,7 @@
 // and musicDebug() mirrors what was actually sent so tests can read the sequencer.
 #include "game.h"
 #include "songs.h"
+#include "music_mix.h"
 #include <stdlib.h>
 
 #define PATTERN 64             // 4 bars of 16ths (one 16th = stepFrames frames: 8 is 112.5 BPM, 5 is 180)
@@ -86,6 +87,7 @@ static int peekHookIdx;
 static int cascadeLeft, cascadeTimer, cascadeNote;
 static int lastWordStep = -100;
 static int lastSfx = -1, sfxCount;
+static unsigned melodyGain=MM_UNITY;
 
 // The tune is A A B A over four loops: the song's hookA twice, hookB, hookA again. Hook: scale degrees (1..14),
 // 0 = hold, 99 = rest. Chord roots per bar are degrees of the song's scale.
@@ -208,14 +210,14 @@ static int tapSemi(int k)       // k = 0..9
 }
 
 static const Sfx SFX_TAB[SFX_COUNT] = {
-    [SFX_TAP]      = { {12}, 1, 3, 12, 48, 1, 0, 0, 0, 0, 0, 0 },
-    [SFX_UNTAP]    = { {12}, 1, 2, 12, 36, 1, 0, 0, 0, 0, 0, 0 },
+    [SFX_TAP]      = { {12}, 1, 3, 12, 36, 1, 0, 0, 0, 0, 0, 0 },
+    [SFX_UNTAP]    = { {12}, 1, 2, 12, 26, 1, 0, 0, 0, 0, 0, 0 },
     [SFX_INVALID]  = { {13, 12, 13, 12}, 4, 3, 12, 60, 2, 0, 0, 0, 0, 0, 0 },
-    [SFX_PEEL]     = { {36}, 1, 1, 50, 40, 2, 0, 0, 3, 56, 32000, -6000 },
-    [SFX_SCORCH]   = { {18, 16, 13, 9, 6, 1}, 6, 2, 50, 60, 3, 0, 0, 14, 72, 20000, -1200 },
-    [SFX_IGNITE]   = { {0}, 0, 0, 0, 0, 3, 0, 0, 12, 50, 1500, 1300 },
-    [SFX_FIRESTEP] = { {0}, 0, 0, 0, 0, 2, 0, 0, 6, 58, 1200, -100 },
-    [SFX_MENU]     = { {24}, 1, 2, 50, 40, 2, 0, 0, 0, 0, 0, 0 },
+    [SFX_PEEL]     = { {36}, 1, 1, 50, 40, 2, 0, 0, 3, 56, 32000, -6000, 14 },
+    [SFX_SCORCH]   = { {18, 16, 13, 9, 6, 1}, 6, 2, 50, 60, 3, 0, 0, 14, 72, 20000, -1200, 5 },
+    [SFX_IGNITE]   = { {0}, 0, 0, 0, 0, 3, 0, 0, 12, 50, 1500, 1300, 4 },
+    [SFX_FIRESTEP] = { {0}, 0, 0, 0, 0, 2, 0, 0, 6, 58, 1200, -100, 9 },
+    [SFX_MENU]     = { {24}, 1, 2, 50, 30, 2, 0, 0, 0, 0, 0, 0 },
 };
 
 static bool startTone(const Sfx *s, int base, int prio)
@@ -261,6 +263,8 @@ static void tickNoise(void)
     int lvl = t->s.noiseVol - t->s.noiseDecay * t->frame;
     x->gate = lvl > 0; x->cur = x->sus = lvl > 0 ? lvl : 0; x->dec = 0; x->atk = 0; x->life = 0; x->slope = 0;
     x->baseHz = hz < 100 ? 100 : hz;
+    // Keep the authored wide hats, bring action noise nearer the centre.
+    vPan(x,t->prio==0?92:78);
     vFreq(x, x->baseHz);
     t->frame++;
 }
@@ -295,6 +299,7 @@ void musicBuildNotes(u16 *out)
 void musicInit(void)
 {
     musicBuildNotes(noteHz);
+    melodyGain=MM_UNITY;
     soundEnable();
     sfxTone.on = sfxNoise.on = false; sfxTone.prio = sfxNoise.prio = -1; lastSfx = -1; sfxCount = 0;
     static const u8 pan[NVOICE] = { 64, 64, 64, 72, 24, 70, 60, 92 };
@@ -353,6 +358,7 @@ static void newSong(int idx)
     rootNote = cur->root;
     leadOct = cur->leadOct;
     failPhase = FP_NONE; passMode = PM_NONE; fanfareLeft = 0; padAccent = 0; padBase = 0;
+    melodyGain=MM_UNITY;
     drumLevel = 0; drumDecay = 0; bassLife = 0;
     peekHookIdx = 0;
     lastStep = 255; pickupBars = 0;
@@ -407,7 +413,7 @@ void musicWord(int len, int score, bool burn)
 {
     wordChime(len, score);
     if (burn) {                                // through a flame: a steam hiss
-        Sfx h = { {0}, 0, 0, 0, 0, 2, 0, 0, 20, 44, 12000, -500, 0, 0 };
+        Sfx h = { {0}, 0, 0, 0, 0, 2, 0, 0, 20, 44, 12000, -500, 2, 0 };
         startNoise(&h, 2);
     }
     wordCount++;
@@ -663,11 +669,23 @@ static void voiceFrame(int v)
     if (cur->gain != 100 && (slow || v == V_PULSE)) t = t * cur->gain / 100;   // the song's own level
     if (peeking && slow) t = t / 5;                           // peek ducks everything but the pulse, the chime and the alarm
     if (mix == MIX_PAUSE) { if (slow) t = t / 4; else if (v == V_ALARM) t = t / 2; }
+    if (v==V_HOOK||v==V_PULSE)t=(int)mmMelody((unsigned)t,melodyGain,v==V_PULSE);
     if (t > 127) t = 127;
     if (!S.music) x->out = 0;
     else if (t < x->out) { int d = (mix == MIX_PAUSE && slow) ? 3 : 127; x->out = x->out - t > d ? x->out - d : t; }
     else if (t > x->out) { int u = (upFrames > 0 && slow) ? 8 : 127; x->out = t - x->out > u ? x->out + u : t; }
-    if (lastSent[v] != x->out) { soundSetVolume(x->id, (u8)x->out); lastSent[v] = (s16)x->out; }
+    // Hardware volume is sent after every voice has been mixed.
+}
+
+static void sendMix(void){
+    unsigned levels[NVOICE];
+    unsigned foreground=(1u<<V_ALARM)|(1u<<V_CHIME);
+    if(sfxNoise.prio>0)foreground|=1u<<V_NOISE2;
+    for(int v=0;v<NVOICE;v++)levels[v]=(unsigned)V[v].out;
+    mmHeadroom(levels,foreground);
+    for(int v=0;v<NVOICE;v++)if(lastSent[v]!=(s16)levels[v]){
+        soundSetVolume(V[v].id,(u8)levels[v]);lastSent[v]=(s16)levels[v];
+    }
 }
 
 // A blocking stretch is coming (a language load reads a megabyte or two with no frame in between, so musicTick does not
@@ -723,7 +741,11 @@ void musicTick(const Game *g)
 
     tickTone();
     tickNoise();
+    unsigned target=mmTarget(sfxTone.on?sfxTone.prio:0,sfxNoise.on?sfxNoise.prio:0,
+                             V[V_ALARM].gate);
+    melodyGain=mmApproach(melodyGain,target);
     for (int v = 0; v < NVOICE; v++) voiceFrame(v);
+    sendMix();
 }
 
 // What the sequencer last sent to the hardware (for tests: tools/emu/wp.py music()).

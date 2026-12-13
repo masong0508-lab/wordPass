@@ -513,12 +513,12 @@ static void musicTests(void)
         bool tap = true;
         for (int i = 0; i < 4; i++) {
             musicSfx(SFX_TAP, pitch[i]); mrun(1);
-            if (mdbg().hz[5] != nhz[want[i]] || mdbg().vol[5] != 48) tap = false;
+            if (mdbg().hz[5] != nhz[want[i]] || mdbg().vol[5] != 36) tap = false;
             mrun(30);
         }
         CHECK("TAP climbs the pentatonic by chain length and clamps at ten", tap);
         musicSfx(SFX_UNTAP, 0); mrun(1);
-        CHECK("UNTAP uses the same rule (minimum 1), softer and shorter", mdbg().hz[5] == nhz[72] && mdbg().vol[5] == 36);
+        CHECK("UNTAP uses the same rule (minimum 1), softer and shorter", mdbg().hz[5] == nhz[72] && mdbg().vol[5] == 26);
         mrun(30);
         c0 = mdbg().sfxCount;
         musicSfx(SFX_INVALID, 0); mrun(1);
@@ -528,14 +528,14 @@ static void musicTests(void)
         mrun(1);
         CHECK("PEEL: 3 frame noise rush from 32000 Hz and a one frame click", mdbg().hz[7] == 32000 && mdbg().vol[7] == 56 && mdbg().hz[5] == nhz[96] && mdbg().vol[5] == 40);
         mrun(1);
-        CHECK("PEEL noise falls 6000 Hz per frame", mdbg().hz[7] == 26000);
+        CHECK("PEEL noise falls 6000 Hz per frame with a tapered tail", mdbg().hz[7] == 26000 && mdbg().vol[7] == 42);
         mrun(30);
         musicSfx(SFX_IGNITE, 0); musicSfx(SFX_FIRESTEP, 0);
         CHECK("a firestep (prio 2) does not cut an ignite (prio 3)", mdbg().lastSfx == SFX_IGNITE);
         mrun(1);
         CHECK("IGNITE: 1500 Hz rising 1300 per frame at vol 50", mdbg().hz[7] == 1500 && mdbg().vol[7] == 50);
         mrun(1);
-        CHECK("IGNITE keeps rising", mdbg().hz[7] == 2800);
+        CHECK("IGNITE keeps rising with a controlled decay", mdbg().hz[7] == 2800 && mdbg().vol[7] == 46);
         mrun(30);
         c0 = mdbg().sfxCount;
         musicSfx(-1, 0); musicSfx(SFX_COUNT, 0);

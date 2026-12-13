@@ -429,3 +429,20 @@ or sparser, are in `tools/music/songs_src.py` (`gain`, `att`, the `bell` and `so
   (`seq`, `inv`) and written by hand otherwise; every B section and every bar 4 is written by hand. The bass riffs,
   chord walks and drum grooves are the sources' (analysis JSON) thinned into the engine's one-bar, 16-step form and
   tuned by hand; they are not transcriptions.
+
+### Runtime mix refinement
+
+The ten authored song arrangements and existing soundtrack previews are unchanged.
+The DS runtime uses a separate integer-only foreground mix: important word chimes,
+fire effects and fanfares briefly make space in the hook and pulse voices, with a
+fast gain attack and slower recovery. Bass, pad and drums retain the authored
+levels except when the aggregate 384-unit channel-volume budget limits the
+accompaniment. This is a conservative volume-sum bound, not a measured digital
+peak or guarantee about physical speaker clipping. Alarm and chime retain their
+foreground onset levels; action noise is brought closer to center while hats
+retain their original stereo pan. Tile taps, backtracking and menu clicks are
+softer, and peel, scorch, ignite, firestep and steam noise now taper instead of
+holding a flat level. The MUSIC toggle still mutes everything. The existing
+software soundtrack previews do not include gameplay sound effects or this
+runtime ducking/overlap policy. Host mix tests and updated sequencer expectations
+are included; hardware listening and new ROM verification remain outstanding.
