@@ -3762,6 +3762,7 @@ static void drawLongLiveWord(const char *word,u16 color)
 }
 #endif
 
+static void drawLangPickTop(const Game *g);
 static void drawTop(const Game *g)
 {
 #ifdef WP_NATIVE_HUNT
@@ -3777,6 +3778,7 @@ static void drawTop(const Game *g)
 #endif
     fillRect(0, 0, SCREEN_W, SCREEN_H, BLACK);
     if (g->state == ST_GUIDE) { drawTopGuide(g); return; }
+    if (g->state == ST_LANGPICK) { drawLangPickTop(g); return; }
     if (menuState(g->state)) {
         drawTopDots();
         drawTopTitle();
@@ -4699,6 +4701,19 @@ static const char *langPickName(int index){
     return "";
 #endif
 }
+static void drawLangPickTop(const Game *g){
+    // The upper screen is quiet while choosing: no title rain or HUD widgets.
+    drawTextCenter(128,28,"WORDPASS",GOLD_LT,2);
+    const char *name=langPickName(g->langPick);
+    bool ok=langPickAvailable(g->langPick);
+    drawTextCenter(128,85,name,ok?WHITE:DIM_TEXT,textWidth(name,2)<=236?2:1);
+    const char *status=!ok?"UNAVAILABLE":S.languageChosen&&S.language==g->langPick?"CURRENT LANGUAGE":"SELECT LANGUAGE";
+    drawTextCenter(128,111,status,ok?DIM_TEXT:FIRE2,1);
+    char line[24];unsigned available=0;
+    for(int i=0;i<PICK_COUNT;i++)if(langPickAvailable(i))available++;
+    sniprintf(line,sizeof line,"%u LANGUAGES",available);
+    drawTextCenter(128,155,line,ACCENT,1);
+}
 static void drawLangPick(const Game *g){
     fillRect(0,0,SCREEN_W,SCREEN_H,BLACK);
     const char *heading=menuLabel(UI_LP_TITLE);
@@ -4872,6 +4887,14 @@ static inline u32 hmix(u32 h, u32 v) { return (h ^ v) * 16777619u; }
 static u32 hstr(u32 h, const char *t) { while (*t) h = hmix(h, (u8)*t++); return h; }
 static void topSigs(const Game *g, u32 sig[4])
 {
+    if(g->state==ST_LANGPICK){
+        u32 hash=hmix(0x1a6c0000u,(u32)g->langPick);
+        hash=hmix(hash,(u32)S.language);
+        hash=hmix(hash,(u32)S.languageChosen);
+        for(int i=0;i<PICK_COUNT;i++)hash=hmix(hash,(u32)langPickAvailable(i));
+        for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=hash;
+        return;
+    }
 #ifdef WP_NATIVE_HUNT
     if(g->state==ST_CYR_HUNT){
         for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=0xc1700000u+cyrHunt.game.grid.epoch;
@@ -5311,6 +5334,7 @@ void gfxFrame(const Game *g)
     if(g->state==ST_LEGEND)kind=4;
     if(g->state==ST_VARIANT)kind=5;
     if(g->state==ST_CYR_HUNT)kind=6;
+    if(g->state==ST_LANGPICK)kind=7;
     if (kind != lastTopKind) { lastTopKind = kind; topNeed = 0xF; }
     // Slices whose content changed (the chain word, the score, a callout, the plaque) are drawn this very vblank,
     // before the 15 Hz rotation: the top screen then shows an event on the same frame as the touch screen. At most
@@ -5319,7 +5343,8 @@ void gfxFrame(const Game *g)
     u32 sig[4]; topSigs(g, sig);
     for (int sl = 0; sl < 4; sl++) if (sig[sl] != topDrawn[sl]) topNeed |= 1 << sl;
     for (int sl = 0; sl < 4 && n < 2; sl++) if ((topNeed & (1 << sl)) && sliceFits(sl)) list[n++] = sl;
-    // CJK has no frame-driven HUD animation; only dirty slices are needed.
+    // CJK and the language chooser have no frame-driven HUD animation.
+    if(g->state!=ST_LANGPICK)
 #ifdef WP_CJK_MAIN
     if(g->state!=ST_CJK_PLAY&&g->state!=ST_NATIVE_HUNT)
 #endif

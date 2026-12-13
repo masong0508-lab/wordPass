@@ -412,3 +412,21 @@ index with the existing packed-vocabulary audit. The original entry
 frame limit remains; the separate validation deadline is increased to
 account for smaller idle batches. No packed vocabulary counts or game
 modes are changed. The new revision still requires CI confirmation.
+
+## Follow-up: uniform language chooser
+
+All editions share 11 rows per column, a 13-pixel pitch and uniform row
+hitboxes. The full 21-language edition has an 11/10 column split; the
+11-language retail edition has one full-width column. Language IDs,
+preference persistence, availability checks and up/down cycling are
+unchanged. Left/right selects the counterpart when available. A single
+highlight and saved-language marker replace per-row framing and badges;
+preview status and load errors occupy a single footer. The top screen
+shows the selected language, current/unavailable status and availability
+count, without title animation. The touch banks render only on focus or
+saved selection changes (or a visible error); the top uses dirty slices
+rather than a periodic redraw. The standalone strict C11 geometry test
+passed 245,760 touch points across the five supported picker counts.
+Emulator fixtures now use one shared coordinate helper and assert stable
+idle rendering on both screens and horizontal controller navigation.
+Full DS verification and hardware frame timings remain pending.

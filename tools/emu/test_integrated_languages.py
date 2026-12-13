@@ -65,15 +65,16 @@ def main(rom, elf, output):
         wait_state(ST_TITLE)
     assert e.state()["state"]==ST_LANGPICK
     # The clean selector must stay stable when the two VRAM banks flip.
-    e.run(20)
-    first=e.emu.screenshot().convert("RGB").crop((0,192,256,384)).tobytes()
+    e.run(40)
+    first=e.emu.screenshot().convert("RGB").tobytes()
     e.run(1)
-    assert first==e.emu.screenshot().convert("RGB").crop((0,192,256,384)).tobytes()
-    e.press("RIGHT",settle=8)
-    right=e.emu.screenshot().convert("RGB").crop((0,192,256,384)).tobytes()
+    assert first==e.emu.screenshot().convert("RGB").tobytes(),"idle selector redrew differently between VRAM banks"
+    e.press("RIGHT",settle=12)
+    right=e.emu.screenshot().convert("RGB").tobytes()
     assert right!=first,"right-column highlight did not move"
-    e.press("LEFT",settle=8)
-    assert first==e.emu.screenshot().convert("RGB").crop((0,192,256,384)).tobytes()
+    e.press("LEFT",settle=12)
+    assert first==e.emu.screenshot().convert("RGB").tobytes(),"selector did not restore both screens"
+    e.shot(str(out/"uniform-language-picker.png"))
     select(11)
     assert not any(buffers()),"menu must not retain Unicode pack heap"
     e.shot(str(out/"ru-title.png"))
