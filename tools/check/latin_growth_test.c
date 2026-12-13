@@ -110,6 +110,10 @@ int main(int argc,char **argv)
         assert(dictExtraLookup("a!a",3)==0&&dictExtraLookup(sample,2)==0&&dictExtraLookup(sample,21)==0);
         assert(dictExtraLookup("zzzzzzzzzzzzzzzzzzzz",20)==0);
         samplePlay(sample);
+        // Save the real length count before deliberately corrupting header bytes.
+        int sampleLen=(int)strlen(sample);
+        u32 nwords=le32(s+4+4*(sampleLen-3));
+        assert(nwords);
         // Truncation and a bogus count must fail closed and clear the last hit.
         char tmp[]="/tmp/wordpass-growth-XXXXXX";int fd=mkstemp(tmp);assert(fd>=0);
         assert(write(fd,s,75)==75);close(fd);
@@ -120,9 +124,6 @@ int main(int argc,char **argv)
         // Cold lookup immediately after sampling another length: keep the
         // original comparison path but avoid rereading the sampled record.
         assert(dictExtraOpen(path));
-        int sampleLen=(int)strlen(sample);
-        u32 nwords=le32(s+4+4*(sampleLen-3));
-        assert(nwords);
         u32 ordinal=nwords/2;
         char picked[21];assert(dictExtraSampleWord(sampleLen,ordinal,picked));
         unsigned long long beforeSeek=seekCalls;
