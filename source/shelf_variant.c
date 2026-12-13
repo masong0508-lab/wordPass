@@ -137,6 +137,33 @@ unsigned vsBonusFree(const VsGame *s,const uint8_t reserved[VS_CELLS]){
     for(unsigned i=0;i<s->cells;i++)n+=!reserved[i];
     return n;
 }
+// Only used when the six straight directions cannot fit. A depth-five
+// search with a shared 256-node budget finds small bent corridors without
+// walking the whole board repeatedly. Mark only unused cells, restoring
+// every tentative mark on failure. No further RNG calls are required.
+static bool bonusBent(const VsGame *s,uint8_t reserved[VS_CELLS],
+                      unsigned cell,unsigned depth,unsigned n,unsigned dir,
+                      uint8_t route[VS_BONUS_MAX],unsigned *budget){
+    if(!*budget||reserved[cell])return false;
+    --*budget;
+    route[depth]=(uint8_t)cell;reserved[cell]=1;
+    if(depth+1==n)return true;
+    int col=(int)(cell/s->rows),row=(int)(cell%s->rows);
+    int shift=(col&1)?1:-1;
+    const int dc[6]={0,1,1,0,-1,-1};
+    const int dr[6]={1,0,shift,-1,0,shift};
+    unsigned heading=dir;
+    for(unsigned i=0;i<6&&*budget;i++){
+        int c=col+dc[heading],r=row+dr[heading];
+        if(c>=0&&r>=0&&c<(int)s->cols&&r<(int)s->rows){
+            unsigned next=(unsigned)c*s->rows+(unsigned)r;
+            if(!reserved[next]&&bonusBent(s,reserved,next,depth+1,n,heading,route,budget))return true;
+        }
+        if(++heading==6)heading=0;
+    }
+    reserved[cell]=0;
+    return false;
+}
 bool vsBonusRoute(VsGame *s,uint8_t reserved[VS_CELLS],unsigned n,uint8_t route[VS_BONUS_MAX]){
     if(!s||!reserved||!route||n<2||n>VS_BONUS_MAX||s->size>=VS_SIZE_COUNT||
        s->cols!=columns[s->size]||s->rows!=rows[s->size]||s->cells!=vsCapacity(s->size))return false;
@@ -176,6 +203,13 @@ bool vsBonusRoute(VsGame *s,uint8_t reserved[VS_CELLS],unsigned n,uint8_t route[
             }
             if(++cell==s->cells)cell=0;
         }
+    }
+    // Every successful old placement remains identical. Only boards
+    // with no usable straight route reach this bounded fallback.
+    unsigned budget=256,cell=start;
+    for(unsigned k=0;k<s->cells&&budget;k++){
+        if(!reserved[cell]&&bonusBent(s,reserved,cell,0,n,dir,route,&budget))return true;
+        if(++cell==s->cells)cell=0;
     }
     return false;
 }

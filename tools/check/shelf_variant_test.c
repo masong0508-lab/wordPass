@@ -98,6 +98,31 @@ int main(void){
     memset(narrow,1,sizeof narrow);narrow[0]=0;
     uint32_t unchanged=g.rng;
     assert(!vsBonusRoute(&g,narrow,2,route)&&g.rng==unchanged);
+    // A five-cell pocket with a bend: no full straight route exists.
+    // Every seed must find the valid corridor without touching the rest.
+    const unsigned bent[]={0,1,2,7,12};
+    for(unsigned seed=0;seed<256;seed++){
+        assert(vsGridBegin(&g,VS_SMALL,seed));
+        memset(narrow,2,sizeof narrow);
+        for(unsigned i=0;i<5;i++)narrow[bent[i]]=0;
+        assert(vsBonusRoute(&g,narrow,5,route));
+        bool used[VS_CELLS]={0};
+        for(unsigned i=0;i<5;i++){
+            assert(route[i]<g.cells&&!used[route[i]]&&narrow[route[i]]==1);
+            if(i)assert(vsAdjacent(&g,route[i-1],route[i]));
+            used[route[i]]=true;
+        }
+        for(unsigned i=0;i<g.cells;i++)assert(narrow[i]==(used[i]?1:2));
+    }
+    // Disconnected pockets cannot form a five-cell word. All tentative
+    // reservations must be rolled back even after unsuccessful branches.
+    memset(narrow,2,sizeof narrow);
+    const unsigned disconnected[]={0,1,12,13,24};
+    for(unsigned i=0;i<5;i++)narrow[disconnected[i]]=0;
+    uint8_t originalMask[VS_CELLS];memcpy(originalMask,narrow,sizeof narrow);
+    assert(!vsBonusRoute(&g,narrow,5,route));
+    assert(!memcmp(originalMask,narrow,sizeof narrow));
+    puts("BONUS BENT QA: 256 seeded bent corridors and exact failure rollback");
 
     assert(vsBegin(&g,VS_SMALL,10,&r)&&!vsDeal(&g,longWord));
     assert(!vsFit(&g,"qatar")&&vsFit(&g,"quartz")==5);

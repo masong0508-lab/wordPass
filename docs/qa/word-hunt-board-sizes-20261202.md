@@ -514,3 +514,15 @@ against the former algorithm across 9,216 seeded searches, including
 invalid suffix and duplicate-selection fixtures. The previous correct
 overlong-target recovery remains unchanged. Full build verification is
 pending.
+
+## Follow-up: bent hidden bonus paths
+
+Keep all six existing straight directions and their seeded search order.
+Only if none can fit the requested bonus spelling, search adjacent free
+cells for a bent route of at most five tiles. The fallback has a shared
+256-node budget per placement, consumes no additional random values,
+protects the main target and prior bonuses, and restores every temporary
+reservation on failure. It is shared by all 21 Word Hunt language paths.
+A five-tile corner fixture is checked across 256 seeds, with uniqueness,
+adjacency, reservation preservation and disconnected-mask rollback tests.
+The new compiled regression and final ROM verification are pending.
