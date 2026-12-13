@@ -12,7 +12,7 @@ int main(void){
         }
     }
     assert(!cjHuntMap(11));
-    CjHuntRaster bank[2]={{0}};
+    CjHuntRaster bank[2]={0};
     uint16_t keys[100];uint8_t style[100]={0};
     for(unsigned i=0;i<100;i++)keys[i]=(uint16_t)(0x4e00+i);
     unsigned updates=0,old=0;
