@@ -14,6 +14,7 @@
 #include "../../../source/native_hunt.h"
 #include "../../../source/shelf_career.h"
 #include "cjk_hunt_raster.h"
+#include "../../../source/shelf_hud.h"
 #endif
 #include <stdlib.h>
 unsigned char *cjkPack;
@@ -463,6 +464,18 @@ static void huntButton(int panel,int y,const char *label){
     ascii(panel+23-(int)strlen(label)*4,y+9,label,WHITE);
 }
 static void drawHuntLower(VsRaster *cache,bool full);
+void cjkHuntTopSignatures(uint32_t sig[4]){
+    const VsGame *v=&cjkHunt.grid;
+    const VhRecord *r=vhGet((unsigned)(lang+13),v->size);
+    uint32_t footer=vsHudMix(variantLargeAvailable,vhCompactProgress());
+    footer=vsHudMix(vsHudMix(footer,vhSaveError()),vhPersistent());
+    VsHudInfo info={.flavor=VS_HUD_NATIVE,.locale=(unsigned)(lang+13),
+        .prefix=nhTargetPrefix(&cjkHunt),.palette=0,
+        .target=vsHudBytes(cjkHunt.target,v->targetTiles*sizeof *cjkHunt.target),
+        .record=r?vsHudMix(1,r->bestRun):0,.footer=footer,
+        .definition=v->waiting&&cjkHunt.lastId>=0?(uint32_t)cjkHunt.lastId+1:0};
+    vsHudSignatures(v,&info,sig);
+}
 static void drawHunt(bool upper){
     const VsGame *v=&cjkHunt.grid;
     char msg[32];

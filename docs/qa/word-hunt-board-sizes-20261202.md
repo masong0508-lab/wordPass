@@ -608,3 +608,17 @@ motions, including local jitter, distant sweeps, gutters, canceled
 strokes and both hands. It retains the exhaustive existing pixel-map
 and full-board selection checks. Build and emulator verification are
 pending.
+
+## Follow-up: partial top-screen invalidation
+
+The prepared-stylus host run passed 98,304 exact strokes and 589,824
+pixel-map cases (3,309,826 probes versus 3,750,806). Lower LCD banks
+already repaint only changed tiles. The shared top HUD now separates
+header/target, score, live word, definition and record/save signatures
+instead of invalidating all four 48-row bands on every epoch. Native
+status and definition text cross band boundaries, so both affected bands
+remain dirty. The log still invalidates all bands, as do locale/palette
+changes. The live word retains conservative epoch invalidation for
+same-length selections. The new host regression covers the three HUD
+layouts, target/prefix, record, status, theme and log transitions.
+No save/content changes; compiled and emulator validation are pending.

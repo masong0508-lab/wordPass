@@ -5,6 +5,7 @@
 #include "legendary.h"
 #include "shelf_variant.h"
 #include "shelf_raster.h"
+#include "shelf_hud.h"
 #include "shelf_career.h"
 #include "shelf_labels.h"
 #ifdef WP_NATIVE_HUNT
@@ -4903,6 +4904,14 @@ static void applyWipe(bool dim)
 static u32 topDrawn[4], topSigNow[4];
 static inline u32 hmix(u32 h, u32 v) { return (h ^ v) * 16777619u; }
 static u32 hstr(u32 h, const char *t) { while (*t) h = hmix(h, (u8)*t++); return h; }
+// These colors are used in the Hunt border, headings and live state.
+static uint32_t huntHudPalette(void){
+    return vsHudMix(vsHudMix(ACCENT,GOLD_LT),GOLD_DK);
+}
+static uint32_t huntHudFooter(void){
+    uint32_t hash=vsHudMix(variantLargeAvailable,vhCompactProgress());
+    return vsHudMix(vsHudMix(hash,vhSaveError()),vhPersistent());
+}
 static void topSigs(const Game *g, u32 sig[4])
 {
     if(g->state==ST_LANGPICK){
@@ -4915,28 +4924,28 @@ static void topSigs(const Game *g, u32 sig[4])
     }
 #ifdef WP_NATIVE_HUNT
     if(g->state==ST_CYR_HUNT){
-        u32 hash=hmix(0xc1700000u,cyrHunt.game.grid.epoch);
-        hash=hmix(hash,(u32)S.language);
-        hash=hmix(hash,(u32)variantLargeAvailable);
-        hash=hmix(hash,vhCompactProgress());
-        hash=hmix(hash,(u32)vhSaveError());
-        hash=hmix(hash,(u32)vhPersistent());
-        const VhRecord *r=vhGet((unsigned)S.language,cyrHunt.game.grid.size);
-        if(r)hash=hmix(hash,r->bestRun);
-        for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=hash;
+        const NhGame *h=&cyrHunt.game;
+        const VsGame *v=&h->grid;
+        const VhRecord *r=vhGet((unsigned)S.language,v->size);
+        VsHudInfo info={.flavor=VS_HUD_CYR,.locale=(unsigned)S.language,
+            .prefix=nhTargetPrefix(h),.palette=huntHudPalette(),
+            .target=vsHudMix(vsHudBytes(h->target,v->targetTiles*sizeof *h->target),cyrHunt.targetMask),
+            .record=r?vsHudMix(1,r->bestRun):0,.footer=huntHudFooter()};
+        vsHudSignatures(v,&info,sig);
+        for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl];
         return;
     }
 #endif
     if(g->state==ST_VARIANT){
-        u32 hash=hmix(0x5e170000u,variantShelf.epoch);
-        hash=hmix(hash,(u32)langCur());
-        hash=hmix(hash,(u32)variantLargeAvailable);
-        hash=hmix(hash,vhCompactProgress());
-        hash=hmix(hash,(u32)vhSaveError());
-        hash=hmix(hash,(u32)vhPersistent());
-        const VhRecord *r=vhGet((unsigned)langCur(),variantShelf.size);
-        if(r){hash=hmix(hash,r->bestRun);hash=hmix(hash,r->targets);}
-        for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=hash;
+        const VsGame *v=&variantShelf;
+        const VhRecord *r=vhGet((unsigned)langCur(),v->size);
+        VsHudInfo info={.flavor=VS_HUD_LATIN,.locale=(unsigned)langCur(),
+            .prefix=vsTargetPrefix(v),.palette=huntHudPalette(),
+            .target=vsHudBytes(v->target,(unsigned)strlen(v->target)),
+            .record=r?vsHudMix(vsHudMix(1,r->bestRun),r->targets):0,
+            .footer=huntHudFooter()};
+        vsHudSignatures(v,&info,sig);
+        for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl];
         return;
     }
     if(g->state==ST_LEGEND){
@@ -4945,6 +4954,13 @@ static void topSigs(const Game *g, u32 sig[4])
         for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=hash;
         return;
     }
+#ifdef WP_NATIVE_HUNT
+    if(g->state==ST_NATIVE_HUNT){
+        cjkHuntTopSignatures(sig);
+        for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl];
+        return;
+    }
+#endif
 #ifdef WP_CJK_MAIN
     if(g->state==ST_CJK_PLAY||g->state==ST_NATIVE_HUNT){
         for(int sl=0;sl<4;sl++)topSigNow[sl]=sig[sl]=0xc4a00000u+cjkEpoch;

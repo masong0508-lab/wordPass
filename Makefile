@@ -255,6 +255,8 @@ check: check-lockdown-ramp
 	$(BUILD)/lang_picker_check
 	gcc -std=c11 -O2 -Wall -Wextra -Werror -Iexperiments/cjk/source experiments/cjk/test_hunt_raster.c -o $(BUILD)/cjk_hunt_raster_check
 	$(BUILD)/cjk_hunt_raster_check
+	gcc -std=c11 -O2 -Wall -Wextra -Werror -Isource tools/check/shelf_hud_test.c -o $(BUILD)/shelf_hud_check
+	$(BUILD)/shelf_hud_check
 	python3 tools/lang/index_long_words.py --check
 	python3 tools/lang/compact_latin.py --selftest
 	python3 tools/check/cjk_staging_test.py

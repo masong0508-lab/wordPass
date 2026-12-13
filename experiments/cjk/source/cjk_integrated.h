@@ -23,6 +23,7 @@ bool cjkHuntEnter(int locale,unsigned size,u32 seed,bool left,const char *cfg);
 // Called only with the matching cache of a persistent lower LCD bank.
 struct VsRaster;
 void cjkDrawHuntBank(u16 *target,struct VsRaster *cache,bool force);
+void cjkHuntTopSignatures(uint32_t sig[4]);
 #endif
 // Pure frontend cue: consumed once by the shared ARM9 audio engine.
 enum { CJ_AUDIO_NONE,CJ_AUDIO_TAP,CJ_AUDIO_UNTAP,CJ_AUDIO_INVALID,CJ_AUDIO_WORD };
