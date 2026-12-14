@@ -316,7 +316,12 @@ static bool walk(const CjGame *g,const CjWord *w,int cell,int d,uint64_t used,
 // Stack-only index of playable root tiles, ordered by codepoint then cell.
 // A 64-slot table holds at most 36 distinct glyphs, so probing always ends.
 // Each entry packs codepoint, first root index, and multiplicity (nonzero).
-typedef struct { uint32_t key[CJ_CELLS], glyph[64]; unsigned count; } HintRoots;
+typedef struct {
+    uint32_t key[CJ_CELLS], glyph[64];
+    uint64_t following[CJ_CELLS];
+    uint64_t followingReady;
+    unsigned count;
+} HintRoots;
 static unsigned glyphSlot(const HintRoots *roots,uint16_t cp){
     unsigned slot=(cp^(cp>>6))&63u;
     while(roots->glyph[slot]&&(roots->glyph[slot]>>16)!=cp)slot=(slot+1)&63u;
@@ -325,6 +330,7 @@ static unsigned glyphSlot(const HintRoots *roots,uint16_t cp){
 static void rootsBuild(const CjGame *g,HintRoots *roots){
     roots->count=0;
     memset(roots->glyph,0,sizeof roots->glyph);
+    roots->followingReady=0;
     for(int p=0;p<CJ_CELLS;p++)if(tileOK(g,p)){
         uint32_t key=((uint32_t)g->tile[p]<<6)|(unsigned)p;
         unsigned j=roots->count++;
@@ -339,10 +345,26 @@ static void rootsBuild(const CjGame *g,HintRoots *roots){
         i=end;
     }
 }
-// Reject words that cannot be made from the visible playable glyphs, even
-// without adjacency constraints. Count repeated characters separately: a
-// tile can occur only once in a chain. This spends no DFS budget and never
-// changes the dictionary or cell order of feasible candidates.
+// Cache the actual neighboring glyphs of one root group only when needed.
+// A bit names the first root index (0..35). Unused rows are never cleared.
+// Open holes cannot form an edge, while visible password diamonds can.
+static uint64_t rootsFollowing(const CjGame *g,HintRoots *roots,uint32_t entry){
+    unsigned start=(entry>>8)&255u,end=start+(entry&255u);
+    uint64_t ready=UINT64_C(1)<<start;
+    if(roots->followingReady&ready)return roots->following[start];
+    uint64_t result=0;
+    for(unsigned i=start;i<end;i++){
+        unsigned cell=roots->key[i]&63u;
+        for(const uint8_t *p=neighbors[cell];*p!=255;p++)if(tileOK(g,*p)){
+            uint32_t next=roots->glyph[glyphSlot(roots,g->tile[*p])];
+            result|=UINT64_C(1)<<((next>>8)&255u);
+        }
+    }
+    roots->followingReady|=ready;roots->following[start]=result;return result;
+}
+// Reject words with unavailable copies or a disconnected consecutive pair.
+// These necessary conditions spend no DFS budget and keep dictionary/cell
+// order intact. Passing them still requires a full unique-cell path search.
 static bool rootsHaveWord(const HintRoots *roots,const CjWord *word){
     for(unsigned d=1;d<word->len;d++){
         uint16_t cp=word->text[d];
@@ -352,10 +374,20 @@ static bool rootsHaveWord(const HintRoots *roots,const CjWord *word){
     }
     return true;
 }
-static bool findHint(CjGame *g,const HintRoots *roots,int urgent,uint64_t target,unsigned budget){
+// Keep the uncommon graph walk out of the short-word search's hot loop.
+static __attribute__((noinline)) bool rootsCanJoin(const CjGame *g,HintRoots *roots,const CjWord *word,uint32_t previous){
+    for(unsigned d=1;d<word->len;d++){
+        uint32_t entry=roots->glyph[glyphSlot(roots,word->text[d])];
+        if(!(rootsFollowing(g,roots,previous)&(UINT64_C(1)<<((entry>>8)&255u))))return false;
+        previous=entry;
+    }
+    return true;
+}
+static bool findHint(CjGame *g,HintRoots *roots,int urgent,uint64_t target,unsigned budget){
     unsigned minLen=0;
     if(urgent<0)for(uint64_t mask=target;mask;mask&=mask-1)minLen++;
     if(minLen>CJ_MAX)return false;
+    unsigned filterAfter=budget>128?budget-128:0;
     uint8_t path[CJ_MAX];
     for(unsigned w=0;w<g->lex->count&&budget;w++){
         const CjWord *word=&g->lex->words[w];
@@ -363,6 +395,9 @@ static bool findHint(CjGame *g,const HintRoots *roots,int urgent,uint64_t target
         uint16_t first=word->text[0];
         uint32_t entry=roots->glyph[glyphSlot(roots,first)];
         if(!entry||!rootsHaveWord(roots,word))continue;
+        // Usual two/three-glyph hints need no graph setup. Long candidates
+        // and a search which has begun spending work get the exact filter.
+        if((word->len>3||budget<filterAfter)&&!rootsCanJoin(g,roots,word,entry))continue;
         unsigned start=(entry>>8)&255u,end=start+(entry&255u);
         for(unsigned i=start;i<end&&budget;i++)
             if(walk(g,word,(int)(roots->key[i]&63),0,0,path,&budget,urgent,target)){

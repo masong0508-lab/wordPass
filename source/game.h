@@ -439,6 +439,7 @@ void poolWord(int theme, int len, int idx, char *out);        // out holds len +
 bool dictSampleWord(int len,u32 seed,char out[MAX_WORD+1]); // exact base word, not generated spelling
 const char *dictLongEntry(unsigned index);       // Active locale, source order; NULL at end
 int  dictLookup(const char *word, int len);   // 0 none, 1 common, 2 rare
+int  dictLookupCached(const char *word,int len); // manual selection; exact last-key cache
 #ifdef WP_LATIN_GROWTH
 // Optional file-backed expansion; base lookup and hint prefix index stay unchanged.
 bool dictExtraOpen(const char *path);
@@ -451,6 +452,7 @@ bool dictExtraSampleWord(int len,u32 seed,char out[MAX_WORD+1]);
 // Completed words still need the game's library and spelling acceptance check.
 bool dictHasPrefix(const char *prefix, int len, int minLen, int maxLen);
 int  dictSpelling(const char *word, int len); // 0 same everywhere, 1 American only, 2 British only
+int  dictSpellingCached(const char *word,int len); // manual selection; independent spelling cache
 
 // gfx.c
 void gfxInit(void);

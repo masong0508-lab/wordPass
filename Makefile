@@ -250,12 +250,14 @@ check: check-lockdown-ramp
 	mkdir -p $(BUILD)
 	gcc -std=c11 -O2 -Wall -Wextra -Werror -Isource tools/check/prefix_cache_test.c -o $(BUILD)/prefix_cache_check
 	$(BUILD)/prefix_cache_check
+	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -DWP_DICT_CACHE_QA -Itools/check/stub -Isource tools/check/dict_cache_test.c source/dict.c -o $(BUILD)/dict_cache_check
+	$(BUILD)/dict_cache_check
 	mkdir -p $(BUILD)
 	gcc -std=c11 -O2 -Wall -Wextra -Werror -Isource tools/check/lang_picker_test.c -o $(BUILD)/lang_picker_check
 	$(BUILD)/lang_picker_check
 	gcc -std=c11 -O2 -Wall -Wextra -Werror -Iexperiments/cjk/source experiments/cjk/test_hunt_raster.c -o $(BUILD)/cjk_hunt_raster_check
 	$(BUILD)/cjk_hunt_raster_check
-	gcc -std=c11 -O2 -Wall -Wextra -Werror -Isource tools/check/shelf_hud_test.c -o $(BUILD)/shelf_hud_check
+	gcc -std=c11 -O2 -Wall -Wextra -Werror -Isource tools/check/shelf_hud_test.c source/shelf_hud.c -o $(BUILD)/shelf_hud_check
 	$(BUILD)/shelf_hud_check
 	python3 tools/lang/index_long_words.py --check
 	python3 tools/lang/compact_latin.py --selftest
@@ -263,17 +265,17 @@ check: check-lockdown-ramp
 	mkdir -p $(BUILD)
 	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/legendary_test.c source/legendary.c -o $(BUILD)/legendary_check
 	cd $(BUILD) && ./legendary_check
-	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/shelf_variant_test.c source/shelf_variant.c -o $(BUILD)/shelf_variant_check
+	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/shelf_variant_test.c source/shelf_variant.c source/shelf_progress.c source/shelf_bonus.c -o $(BUILD)/shelf_variant_check
 	cd $(BUILD) && ./shelf_variant_check
-	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -DVS_TRACE_QA -Isource tools/check/shelf_input_test.c source/shelf_variant.c source/shelf_input.c -o $(BUILD)/shelf_input_check
+	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -DVS_TRACE_QA -Isource tools/check/shelf_input_test.c source/shelf_variant.c source/shelf_progress.c source/shelf_bonus.c source/shelf_input.c -o $(BUILD)/shelf_input_check
 	$(BUILD)/shelf_input_check
 	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/shelf_career_test.c source/shelf_career.c -o $(BUILD)/shelf_career_check
 	cd $(BUILD) && ./shelf_career_check
-	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/native_hunt_test.c source/native_hunt.c source/shelf_variant.c -o $(BUILD)/native_hunt_check
+	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/native_hunt_test.c source/native_hunt.c source/shelf_variant.c source/shelf_progress.c source/shelf_bonus.c -o $(BUILD)/native_hunt_check
 	$(BUILD)/native_hunt_check
-	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/shelf_hint_test.c source/shelf_variant.c source/native_hunt.c -o $(BUILD)/shelf_hint_check
+	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/shelf_hint_test.c source/shelf_variant.c source/shelf_progress.c source/shelf_bonus.c source/native_hunt.c -o $(BUILD)/shelf_hint_check
 	$(BUILD)/shelf_hint_check
-	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/shelf_rewards_test.c source/shelf_variant.c source/native_hunt.c -o $(BUILD)/shelf_rewards_check
+	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/shelf_rewards_test.c source/shelf_variant.c source/shelf_progress.c source/shelf_bonus.c source/native_hunt.c -o $(BUILD)/shelf_rewards_check
 	$(BUILD)/shelf_rewards_check
 	@mkdir -p $(BUILD)
 	gcc -std=gnu11 -Wall -Wextra -Wshadow -I tools/check/stub -I source -DCFG_PATH='"$(BUILD)/settings_test.cfg"' \
@@ -295,7 +297,7 @@ check: check-lockdown-ramp
 	python3 tools/lang/tiles_v2.py --selftest $(BUILD)
 	gcc -std=gnu11 -O2 -Wall -Wextra -Wshadow -I source tools/check/tiles_v2_test.c source/tiles_v2.c source/dict_v4.c -o $(BUILD)/tiles_v2_check
 	$(BUILD)/tiles_v2_check $(BUILD)/wpd4_ru.bin $(BUILD)/wpd4_uk.bin $(BUILD)/wpl2_ru.bin $(BUILD)/wpl2_uk.bin
-	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/cyr_hunt_test.c source/cyr_hunt.c source/native_hunt.c source/shelf_variant.c source/dict_v4.c source/tiles_v2.c -o $(BUILD)/cyr_hunt_check
+	gcc -std=c11 -O2 -Wall -Wextra -Wshadow -Werror -Isource tools/check/cyr_hunt_test.c source/cyr_hunt.c source/native_hunt.c source/shelf_variant.c source/shelf_progress.c source/shelf_bonus.c source/dict_v4.c source/tiles_v2.c -o $(BUILD)/cyr_hunt_check
 	$(BUILD)/cyr_hunt_check $(BUILD)/wpd4_ru.bin $(BUILD)/wpd4_uk_apostrophe.bin $(BUILD)/wpl2_ru.bin $(BUILD)/wpl2_uk.bin
 	gcc -std=gnu11 -O2 -Wall -Wextra -Wshadow -I source tools/check/script_board_test.c source/script_board.c source/tiles_v2.c source/dict_v4.c source/pools_v2.c -o $(BUILD)/script_board_check
 	$(BUILD)/script_board_check $(BUILD)/wpd4_ru.bin $(BUILD)/wpd4_uk.bin $(BUILD)/wpl2_ru.bin $(BUILD)/wpl2_uk.bin
@@ -421,7 +423,7 @@ $(OUTPUT).elf: $(OFILES)
 ifeq ($(WP_CJK_MAIN),1)
 # Cold control paths use Thumb size optimization; keep frame renderer,
 # board physics, dictionaries, audio and hot cache code at the former flags.
-main.o guide.o settings.o ui.o script_preview.o script_career.o script_daily.o script_checkpoint.o cjk_core.o cjk_pack.o cjk_text.o cjk_integrated.o long_growth_store.o: CFLAGS += -mthumb -Os
+main.o guide.o settings.o ui.o script_preview.o script_career.o script_daily.o script_checkpoint.o cjk_core.o cjk_pack.o cjk_text.o cjk_integrated.o long_growth_store.o shelf_hud.o shelf_progress.o shelf_bonus.o shelf_career.o long_career.o: CFLAGS += -mthumb -Os
 endif
 $(OFILES_SOURCES) : $(HFILES)
 
