@@ -979,29 +979,31 @@ static void endTurn(Game *g, int heatAdd)
 
 // A word counts if the dictionary knows it, the LIBRARY setting allows its tier and the
 // SPELLING setting allows its spelling (a word spelled the same everywhere always passes).
-static int wordAccepted(const char *w, int len)
+static int acceptedTier(const char *w,int len,int t,bool selected)
 {
-    int t = dictLookup(w, len);
     if (!t) return 0;
     if (S.library == LIB_COMMON && t == 2) return 0;
     if (S.spelling != SPELL_BOTH && langCur() == LANG_EN) {      // SPELLING is for English only
-        int v = dictSpelling(w, len);
+        int v = selected?dictSpellingCached(w,len):dictSpelling(w,len);
         if (v && v != S.spelling) return 0;
     }
     return t;
+}
+static int wordAccepted(const char *w,int len){
+    return acceptedTier(w,len,dictLookup(w,len),false);
 }
 
 // Which dialect rejected a dictionary word: 1 = American-only spelling under BRITISH, 2 = the
 // other way round, 0 = the spelling is not the reason.
 int boardWordSpelling(const char *w, int len)
 {
-    if (S.spelling == SPELL_BOTH || langCur() != LANG_EN || !dictLookup(w, len)) return 0;
-    int v = dictSpelling(w, len);
+    if (S.spelling == SPELL_BOTH || langCur() != LANG_EN || !dictLookupCached(w, len)) return 0;
+    int v = dictSpellingCached(w, len);
     return (v && v != S.spelling) ? v : 0;
 }
 
 bool boardWordOk(const char *w, int len) { return wordAccepted(w, len) != 0; }
-int  boardWordTier(const char *w, int len) { return dictLookup(w, len); }
+int  boardWordTier(const char *w, int len) { return dictLookupCached(w, len); }
 
 // Case-insensitive compare of a chain word against a ledger entry (entries are stored
 // lowercase; the compare tolerates either case so a poked or uppercase word still matches).
@@ -1073,7 +1075,7 @@ static int chainScoreDetail(const Game *g, char *w, int *lenOut, int *tierOut, i
     int len = strlen(w);
     // Dictionary recognition alone does not imply a safe playable record.
     if (len > LIVE_WORD_MAX || (len > MAX_WORD && !longClassic(g))) return 0;
-    int tier = wordAccepted(w, len);
+    int tier = acceptedTier(w,len,dictLookupCached(w,len),true);
 #ifdef WP_LATIN_GROWTH
     // Manual Classic validation only. Keep historical Daily, tutorials,
     // automatic opening generation and hot hint/search behavior unchanged.

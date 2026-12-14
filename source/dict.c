@@ -19,8 +19,21 @@ static const u8 recLen[MAX_LEN + 1] = { 0, 0, 0, 4, 4, 4, 4, 5, 6, 7, 7, 8, 8, 9
 
 // One sorted table per file: the dictionary (WPD3) and the spelling variants (WPV1) share a layout.
 static const u8 tightLen[MAX_LEN+1]={0,0,0,2,3,4,4,5,6,6,7,7,8,9,9,10,11,11,12,12,13};
-typedef struct { const u8 *base[MAX_LEN + 1]; u32 count[MAX_LEN + 1]; const u8 *width; } Table;
+typedef struct {
+    const u8 *base[MAX_LEN + 1];
+    u32 count[MAX_LEN + 1];
+    const u8 *width;
+    // Exact packed key, not a hash. Reuse the tier while a selected word
+    // stays unchanged; tableInit clears both positive and negative hits.
+    u8 lastKey[REC_MAX],lastLen,lastTier;
+} Table;
 static Table dict, variants;
+#ifdef WP_DICT_CACHE_QA
+unsigned long dictLookupProbes;
+#define DICT_PROBE() (++dictLookupProbes)
+#else
+#define DICT_PROBE() ((void)0)
+#endif
 static int longLanguage = -1;
 #include "long_words.h"
 #include "long_index.h"
@@ -165,7 +178,7 @@ static void packWord(const char *w, int len, u8 *out, int rec)
 // Binary search of one table: 0 = absent, else 1 + the tier bit (bit 0 of the last byte).
 static int tableLookup(const Table *t, const char *word, int len)
 {
-    if (len < MIN_LEN || len > MAX_LEN || !t->base[len]) return 0;
+    if (!word || len < MIN_LEN || len > MAX_LEN || !t->base[len]) return 0;
     const int rec = t->width[len];
     u8 key[REC_MAX];
     packWord(word, len, key, rec);
@@ -177,6 +190,7 @@ static int tableLookup(const Table *t, const char *word, int len)
         u32 k=((u32)key[0]<<8)|key[1];
         if(rec==3)k=(k<<8)|key[2];
         while(lo<=hi){
+            DICT_PROBE();
             int mid=lo+((hi-lo)>>1);
             const u8 *r=base+(size_t)mid*rec;
             u32 v=((u32)r[0]<<8)|r[1];
@@ -191,6 +205,7 @@ static int tableLookup(const Table *t, const char *word, int len)
         // Four-byte keys retain the original hot search path.
         u32 k = ((u32)key[0] << 24) | ((u32)key[1] << 16) | ((u32)key[2] << 8) | key[3];
         while (lo <= hi) {
+            DICT_PROBE();
             int mid = (lo + hi) >> 1;
             const u8 *r = base + mid * 4;
             u32 v = ((u32)r[0] << 24) | ((u32)r[1] << 16) | ((u32)r[2] << 8) | r[3];
@@ -202,6 +217,7 @@ static int tableLookup(const Table *t, const char *word, int len)
     }
     const int last = rec - 1;
     while (lo <= hi) {
+        DICT_PROBE();
         int mid = (lo + hi) >> 1;
         const u8 *r = base + (size_t)mid * rec;
         int cmp = memcmp(r, key, last);
@@ -210,6 +226,18 @@ static int tableLookup(const Table *t, const char *word, int len)
         if (cmp < 0) lo = mid + 1; else hi = mid - 1;
     }
     return 0;
+}
+
+// Only manual selection uses this cache. Bulk hint/dead-board searches
+// keep the original lookup path and do not evict the live selection.
+static int tableLookupCached(Table *t,const char *word,int len){
+    if(!word||len<MIN_LEN||len>MAX_LEN||!t->base[len])return 0;
+    unsigned rec=t->width[len];u8 key[REC_MAX];
+    packWord(word,len,key,(int)rec);
+    if(t->lastLen==len&&!memcmp(t->lastKey,key,rec))return t->lastTier;
+    memcpy(t->lastKey,key,rec);t->lastLen=(u8)len;
+    t->lastTier=(u8)tableLookup(t,word,len);
+    return t->lastTier;
 }
 
 // Sample a known packed headword by length and seed. Keep all published
@@ -235,6 +263,10 @@ bool dictSampleWord(int len,u32 seed,char out[MAX_WORD+1])
 int dictLookup(const char *word, int len) {
     if (len > MAX_LEN) return longLookup(word, len);
     return tableLookup(&dict, word, len);
+}
+int dictLookupCached(const char *word,int len){
+    if(len>MAX_LEN)return longLookup(word,len);
+    return tableLookupCached(&dict,word,len);
 }
 
 #ifdef WP_LATIN_GROWTH
@@ -441,3 +473,4 @@ bool dictHasPrefix(const char *prefix, int len, int minLen, int maxLen)
 
 // 0 = spelled the same everywhere (or unknown), 1 = American spelling only, 2 = British only
 int dictSpelling(const char *word, int len) { return tableLookup(&variants, word, len); }
+int dictSpellingCached(const char *word,int len){return tableLookupCached(&variants,word,len);}

@@ -68,14 +68,14 @@ static void checkHintBudget(void){
     // Exercise hash collisions and the highest possible BMP codepoint.
     // A collision must not masquerade as a second copy of a different glyph.
     words[0]=(CjWord){{0,0},2,"",""};
-    words[1]=(CjWord){{0,0x41,0xffff},3,"",""};
+    words[1]=(CjWord){{0,0x41,0xffff,0x4e00},4,"",""};
     assert(cjStart(&g,&lex,7));
     for(int i=0;i<CJ_CELLS;i++)g.tile[i]='X';
-    g.tile[0]=0;g.tile[1]=0x41;g.tile[2]=0xffff;
+    g.tile[0]=0;g.tile[1]=0x41;g.tile[2]=0xffff;g.tile[3]=0x4e00;
     assert(cjHint(&g)&&cjSelected(&g)==1);
 
-    // Keep an adversarial geometry-only case: every glyph is available, but
-    // the B is isolated by holes. The DFS limits still bound real searches.
+    // Every glyph exists, but the last A-B edge is blocked by open holes.
+    // Such words must not consume the search budget before a later real hint.
     for(unsigned i=0;i<128;i++)words[i]=(CjWord){{'A','A','A','A','A','B'},6,"",""};
     lex.count=128;
     assert(cjStartMode(&g,&lex,7,CJ_FIRE_NORMAL,1,0));
@@ -86,8 +86,59 @@ static void checkHintBudget(void){
     unsigned nonDue=cjHintVisits;
     g.burnTick=g.burnEvery-1;
     assert(!cjHint(&g));
+    printf("CJK DISCONNECTED HINTS: %u non-due and %u due DFS visits\n",nonDue,cjHintVisits);
+    assert(nonDue==0&&cjHintVisits==0);
+    words[128]=(CjWord){{'A','A'},2,"",""};lex.count=129;
+    CjGame before=g;
+    assert(cjHint(&g)&&cjSelected(&g)==128&&cjHintVisits<100);
+    before.len=g.len;memcpy(before.chain,g.chain,g.len);
+    assert(!memcmp(&g,&before,sizeof g));
+    assert(cjSubmit(&g)&&!g.loss);
+
+    // An opened password diamond restores the missing edge. A hint can
+    // cross it, whereas a blank opened tile above could not be used.
+    lex.count=128;
+    assert(cjStart(&g,&lex,7));
+    for(int i=0;i<CJ_CELLS;i++)g.tile[i]='A';
+    g.tile[0]='B';g.opened[1]=g.opened[6]=1;g.back[1]=0;g.back[6]=1;
+    assert(cjHint(&g)&&cjSelected(&g)==0);
+
+    // Pair feasibility cannot prove a whole path. The A-B edge exists in
+    // a small disconnected island, but no six-tile route can reach it.
+    // Keep the original DFS ceilings for candidates that pass the filter.
+    assert(cjStartMode(&g,&lex,7,CJ_FIRE_NORMAL,1,0));
+    for(int i=0;i<CJ_CELLS;i++)g.tile[i]='A';
+    g.tile[0]='B';g.opened[2]=g.opened[6]=g.opened[7]=1;
+    g.back[2]=g.back[6]=g.back[7]=0;
+    g.flame[5]=g.flame[11]=1;
+    assert(!cjHint(&g));nonDue=cjHintVisits;
+    g.burnTick=g.burnEvery-1;
+    assert(!cjHint(&g));
     printf("CJK HINT BUDGET: %u non-due and %u due DFS visits\n",nonDue,cjHintVisits);
     assert(nonDue==36000&&cjHintVisits==48000);
+}
+
+static void checkUniqueDisconnectedWords(void){
+    CjWord words[257]={0};unsigned count=0;
+    // Distinct candidates all use available glyphs once, but A cannot
+    // reach the isolated B. This is not dependent on duplicate entries.
+    for(unsigned a=0;a<7&&count<256;a++)for(unsigned b=0;b<7&&count<256;b++)
+        for(unsigned c=0;c<7&&count<256;c++)for(unsigned d=0;d<7&&count<256;d++){
+            if(a==b||a==c||a==d||b==c||b==d||c==d)continue;
+            words[count++]=(CjWord){{'A','B','C'+a,'C'+b,'C'+c,'C'+d},6,"",""};
+        }
+    assert(count==256);words[count]=(CjWord){{'A','A'},2,"",""};
+    CjLexicon lex={words,257,NULL,0};CjGame g;
+    assert(cjStart(&g,&lex,19));
+    for(int i=0;i<CJ_CELLS;i++)g.tile[i]='A';
+    for(unsigned i=0;i<7;i++)g.tile[8+i]=(uint16_t)('C'+i);
+    g.tile[0]='B';g.opened[1]=g.opened[6]=1;g.back[1]=g.back[6]=0;
+    CjGame before=g,expected=g;oldVisits=0;
+    assert(reference(&expected,-1)&&cjSelected(&expected)==256);
+    assert(!cjRecover(&g)&&!memcmp(&g,&before,sizeof g));
+    assert(cjHint(&g)&&cjSelected(&g)==256&&cjHintVisits<100);
+    assert(g.len==expected.len&&!memcmp(g.chain,expected.chain,g.len));
+    printf("CJK LATE HINT: 256 unique disconnected candidates skipped; %u DFS visits\n",cjHintVisits);
 }
 
 int main(void){
@@ -125,4 +176,5 @@ int main(void){
     assert(optimized<former/2);
     printf("CJK OPTIMIZATION OK: %u identical hints; %llu old vs %llu new DFS visits (not FPS); tutorial and legacy date checks\n",checked,former,optimized);
     checkHintBudget();
+    checkUniqueDisconnectedWords();
 }

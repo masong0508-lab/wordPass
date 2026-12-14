@@ -1,5 +1,15 @@
 # wordPass
 
+## Latest performance and gameplay pass
+
+The full-vocabulary candidate now has a more effective bounded native-language
+hint search, exact selected-word lookup caching, and a repaired original-DS
+memory budget. The eight-language hint sample uses 64.1% fewer path visits,
+while the combined build retains all 4,369,958 audited dictionary entries and
+its separately inventoried long-word additions. See the
+[December 13 upgrade record](docs/qa/wordpass-upgrades-20261213.md) for measured
+results, regression coverage and the limits of those measurements.
+
 ## Current integrated build: 21 languages
 
 Main now contains the complete pending tutorial and language-integration stack,
